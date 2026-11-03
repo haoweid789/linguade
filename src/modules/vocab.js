@@ -1,0 +1,268 @@
+/* 模块 1 · 单词练习：图文卡片 + 发音 + SM-2 间隔重复 + 自适应队列 */
+(function () {
+  const S = () => window.LD.Store.s, E = () => window.LD.Engine;
+  let queue = [], idx = 0, flipped = false, t0 = 0, done = [];
+
+  const Mod = {
+    title: "单词练习",
+    desc: "到期复习 + 自适应新词，HLR 半衰期模型 + SM-2 双调度，卡片显示记忆强度",
+    render(host, ctx) {
+      window.LD.Store.visit("vocab");
+      const due = E().dueCount();
+      const orphans = E().orphanDue();
+      const hlrDue = E().hlrDueList();
+      queue = E().buildQueue();
+      const back = E().backlogStats();
+      const lexiconCount = (window.LD_LEX || []).length;
+      const machineCount = window.LD_LEX_MACHINE && typeof window.LD_LEX_MACHINE.size === "number" ? window.LD_LEX_MACHINE.size : 0;
+      // 考试倒排：设置了考试日期时，把被压缩的到期词条提前到队首
+      const examDate = S().profile.examDate;
+      let examAdvance = 0;
+      if (examDate) {
+        const eq = E().examQueue(40, examDate);
+        const extra = eq.map(x => x.w).filter(w => !queue.some(q => q.de === w));
+        const extraItems = extra.map(w => E().entryOf(w, true)).filter(Boolean);
+        examAdvance = extraItems.length;
+        queue = extraItems.slice(0, Math.round(back.budget * 0.5)).concat(queue).slice(0, back.budget);
+      }
+      idx = 0; done = [];
+      if (!queue.length) {
+        host.innerHTML = `<div class="card card-pad empty"><div class="big">▤</div>
+          <strong>今日没有到期词条</strong><p>词库共 ${(window.LD_LEX || []).length} 词已进入复习周期。</p>
+          ${orphans.length ? `<div class="hint" style="margin-top:10px">另有 <b>${orphans.length}</b> 个本机记录到期的词不在当前词库中（可能来自旧版词库或其他设备恢复的档案），它们不计入到期数，也不会出现在队列里。</div>
+          <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn btn-ghost" id="dropOrphans">清理这些过期记录（${orphans.length}）</button></div>` : ""}
+          <div class="hint">今天的复习已经清空。可以预习新词、练一组听力，或查看错题巩固。</div>
+          <div class="btn-row" style="justify-content:center;margin-top:14px">
+            <button class="btn btn-primary" data-go="listening">练听力</button><button class="btn" data-go="notebook">复习错题</button><button class="btn btn-ghost" data-go="reading">做阅读</button></div></div>`;
+        host.querySelectorAll("[data-go]").forEach(b => b.onclick = () => ctx.go(b.dataset.go));
+        const drop = host.querySelector("#dropOrphans");
+        if (drop) drop.onclick = () => {
+          const n = window.LD.Store.dropOrphanCards();
+          toast(`已清理 ${n} 条不在当前词库中的复习记录`, "ok");
+          Mod.render(host, ctx);
+        };
+        return;
+      }
+      host.innerHTML = `
+        <div class="page-head"><h1>单词练习</h1>
+          <p>今日队列 ${queue.length} 词 · 到期复习 ${due} 个 · 词库总量 ${lexiconCount} 词${orphans.length ? ` · <span class="tag tag-warn" title="本机有复习记录，但当前词库里没有这些词">另有 ${orphans.length} 条记录待清理</span>` : ""}${machineCount ? ` · 机器对齐待抽检 ${machineCount} 条` : ""}${examDate ? ` · <span class="tag tag-blue">考试倒排已启用：${examAdvance} 词被提前</span>` : ""}</p>
+          ${back.deferred > 0 ? `<div class="hint vocab-backlog" style="margin-top:6px">按你设定的每日 ${S().profile.dailyMin || 30} 分钟，今天只排得下 ${back.budget} 张：${back.reviewSlots} 张复习 + ${back.newSlots} 个新词。<b>另有 ${back.deferred} 个到期词今天排不下</b>，它们仍会计入到期数并出现在后续队列里。<button type="button" class="inline-link" id="deferBacklog">把最不着急的 ${back.deferred} 个顺延两周</button></div>` : ""}</div>
+        <details class="card card-pad vocab-why" style="margin-bottom:14px">
+          <summary style="cursor:pointer;font-weight:600;font-size:14px">今天为什么练这 ${queue.length} 个词？</summary>
+          <div class="grid g3" style="margin-top:12px">
+            <div class="card card-pad stat"><div class="k">HLR 濒危</div><div class="v">${hlrDue.length}</div><div class="s">回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%</div></div>
+            <div class="card card-pad stat"><div class="k">SM-2 到期</div><div class="v">${due}</div><div class="s">已到复习日期</div></div>
+            <div class="card card-pad stat"><div class="k">自适应新词</div><div class="v">${queue.filter(q => !q.isDue).length}</div><div class="s">按等级与薄弱项加权</div></div>
+          </div>
+          ${hlrDue.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${hlrDue.slice(0, 4).map(x => `<span class="tag tag-warn">${x.w} · 回忆 ${x.p}%</span>`).join("")}</div>` : ""}
+          <div class="hint">队列顺序：HLR 濒危词（回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%，最危急优先）→ SM-2 到期词 → 按当前等级与薄弱项加权抽取的新词${examDate ? `；考试倒排把 ${examAdvance} 个晚于考期的词提前` : ""}。答对会延长半衰期，答错则减半——所以明天的队列会随你今天的表现变化。机器对齐标记表示该条释义仍待抽检，不代表已人工校订。</div>
+          <div class="hint" style="margin-top:6px">词库分布：${levelDistribution()}。等级为学习顺序参考（机器词条按词频估计，非官方 CEFR 认定）。</div>
+        </details>
+        <div class="grid" style="grid-template-columns:1fr 260px">
+          <div class="card">
+            <div class="vocab-stage" id="stage"></div>
+            <div class="progress-line"><i id="pg" style="width:0%"></i></div>
+            <div style="padding:12px 18px 16px;display:flex;justify-content:space-between;color:var(--text-3);font-size:12.5px">
+              <span id="leftHint">已学 0 / ${queue.length}</span><span id="efHint"></span>
+            </div>
+          </div>
+          <div class="card card-pad" style="align-self:flex-start">
+            <h4 style="margin:0 0 8px;font-size:13.5px">本次回顾</h4>
+            <div id="recap" class="hint">完成第一张卡片后显示。</div>
+            <div class="divider"><span>今日数据</span></div>
+            <div id="todayBox"></div>
+          </div>
+        </div>`;
+      paintStage(host, ctx);
+      paintToday(host);
+      const defer = host.querySelector("#deferBacklog");
+      if (defer) defer.onclick = () => {
+        const n = E().deferDue(back.deferred, 14);
+        toast(`已把 ${n} 个最不着急的到期词顺延两周；到期数会立即下降`, "ok");
+        Mod.render(host, ctx);
+      };
+    }
+  };
+
+  function paintToday(host) {
+    const s = S();
+    const todayLogs = s.log.filter(l => Date.now() - l.t < 86400000 && l.type === "vocab");
+    const acc = todayLogs.length ? Math.round(todayLogs.filter(l => l.ok).length / todayLogs.length * 100) : 0;
+    const hlrDue = E().hlrDueList().length;
+    host.querySelector("#todayBox").innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--text-3)">今日作答</span><b>${todayLogs.length}</b></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--text-3)">正确率</span><b>${acc}%</b></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--text-3)">今日分钟</span><b>${window.LD.Store.todayMinutes()}</b></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--text-3)">待复习</span><b>${E().dueCount()}</b></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--text-3)">濒临遗忘</span><b style="color:${hlrDue ? "var(--warn)" : "var(--ok)"}">${hlrDue}</b></div>
+      </div>
+      <div class="hint">「濒临遗忘」由 HLR 记忆模型推算：回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}% 的词会被优先排入队列。</div>`;
+  }
+
+  function paintStage(host, ctx) {
+    const stage = host.querySelector("#stage");
+    if (idx >= queue.length) return finishRound(host, ctx);
+    const c = queue[idx];
+    flipped = false; t0 = Date.now();
+    const artHtml = c.art && c.art !== "-" ? `<span class="vocab-art">${c.art}</span>` : "";
+    // 记忆强度（HLR 回忆概率，Duolingo strength meter 思路）
+    const hlrP = E().hlrRecall(c.de);
+    const band = E().hlrBand(hlrP);
+    const reason = c.isDue
+      ? (hlrP > 0 && hlrP < Math.round((S().cfg.retention || 0.9) * 100) ? `入队原因：HLR 回忆概率 ${hlrP}%（低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%）` : "入队原因：SM-2 到期复习")
+      : "入队原因：当前等级适配 + 薄弱项加权的新词";
+    const strengthHtml = hlrP > 0 ? `
+      <div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--text-3)">
+        记忆强度
+        <div class="dim-bar" style="width:130px;height:6px"><i style="width:${hlrP}%;background:${band.color}"></i></div>
+        <b style="color:${band.color}">${hlrP}% · ${band.nm}</b>
+      </div>` : "";
+    const formLabel = c.formOf
+      ? `<div class="hint" style="margin:4px 0 0">词形：${c.formOf} 的${c.formKind === "participle" ? "过去分词" : "复数"}${c.formKind === "plural" ? " · 原形将单独学习" : c.formKind === "plural-keep" ? " · 原形暂未单独收录" : ""}</div>`
+      : "";
+    stage.innerHTML = `
+      <div style="color:var(--text-3);font-size:12.5px">${c.lv} · ${posName(c.pos)} ${c.isDue ? "· <span class='tag tag-ok'>复习</span>" : "· <span class='tag'>新词</span>"} ${c.qa === "machine" ? '<span class="tag tag-warn" title="机器对齐词条，释义与等级仍需抽检">机器对齐 · 待抽检</span>' : ""}${c.reg === "colloquial" ? '<span class="tag tag-warn" title="口语 / 俚语用法，考试与正式写作不建议使用">口语 · 非正式</span>' : ""}${c.reg === "vulgar" ? '<span class="tag tag-danger" title="粗俗用语，不会进入新词队列；查词时请谨慎使用">粗俗 · 不建议考试用</span>' : ""}</div>
+      <div style="color:var(--text-3);font-size:12px;margin-top:3px">${reason}</div>
+      <div class="vocab-word" style="margin-top:10px">${artHtml}${c.de}</div>
+      <div class="vocab-phon">${phonetic(c.de)}${phonetic(c.de) ? '<span class="phon-note">规则推导音标 · 非词典标音</span>' : ""}</div>
+      ${formLabel}
+      ${strengthHtml}
+      <div id="reveal" style="display:none;width:100%;max-width:620px">
+        <div class="vocab-zh">${c.zh}</div>
+        ${c.ex ? `<div class="vocab-ex"><div class="de">${c.ex}</div><div class="zh">${c.exzh || ""}</div></div>` : `<div class="hint" style="margin-top:10px">暂无可靠例句${c.qa === "machine" ? "；机器例句未通过校验时宁可不显示" : ""}。</div>`}
+      </div>
+      <div class="vocab-actions">
+        <button class="btn" id="flipBtn">显示释义 (空格)</button>
+        <button class="btn" id="sayBtn">🔊 发音</button>
+      </div>
+      <div id="rate" style="display:none" class="rate-bar">
+        <div class="rate-btn" data-v="0">完全不会</div>
+        <div class="rate-btn" data-v="1">很吃力</div>
+        <div class="rate-btn" data-v="2">想起来了</div>
+        <div class="rate-btn" data-v="3">很轻松</div>
+      </div>
+      <details class="vocab-report">
+        <summary>发现词条有误？点这里报错</summary>
+        <div class="btn-row">
+          ${["释义", "例句", "等级", "音标", "词形"].map(f => `<button type="button" class="btn btn-sm" data-report="${f}">${f}</button>`).join("")}
+        </div>
+        <div class="hint" style="margin:6px 0 0">反馈只保存在本机，导出学习数据时会一并带走，方便后续人工校对。</div>
+      </details>`;
+    const flip = () => {
+      flipped = true;
+      host.querySelector("#reveal").style.display = "block";
+      host.querySelector("#rate").style.display = "flex";
+    };
+    host.querySelector("#flipBtn").onclick = flip;
+    host.querySelector("#sayBtn").onclick = () => speak(c.de);
+    host._flip = flip; host._rate = null;
+    stage.querySelectorAll("[data-report]").forEach(b => {
+      b.onclick = () => {
+        const n = window.LD.Store.reportContent(c.de, [b.dataset.report]);
+        b.disabled = true;
+        b.textContent = b.dataset.report + " ✓";
+        toast(`已记录「${b.dataset.report}」问题（本机共 ${n} 条反馈）；导出学习数据时会一并带走`, "ok");
+      };
+    });
+    [...stage.querySelectorAll(".rate-btn")].forEach(b => {
+      b.onclick = () => {
+        const v = +b.dataset.v, ms = Date.now() - t0;
+        E().rate(c.de, v);
+        const ok = v >= 2;
+        window.LD.Store.logAnswer({ type: "vocab", ability: "vocab", ok, ms, item: c.de, level: c.lv, skill: "v:" + c.de });
+        if (!ok) window.LD.Store.addWrong({ module: "单词", type: "vocab", wrong: c.de, right: `${c.art === "-" ? "" : c.art + " "}${c.de} — ${c.zh}`, source: c.ex || "", why: c.zh });
+        done.push({ ...c, v, ms });
+        idx++;
+        host.querySelector("#pg").style.width = (idx / queue.length * 100) + "%";
+        host.querySelector("#leftHint").textContent = `已学 ${idx} / ${queue.length}`;
+        const n = E().nextDifficulty(done.map(d => ({ ok: d.v >= 2, ms: d.ms })));
+        host.querySelector("#efHint").textContent = `自适应难度：L${n.level} · ${n.reason}`;
+        paintRecap(host); paintToday(host);
+        paintStage(host, ctx);
+      };
+    });
+  }
+
+  function paintRecap(host) {
+    host.querySelector("#recap").innerHTML = done.slice(-6).reverse().map(d => `
+      <div class="list-item" style="padding:7px 0">
+        <span class="${d.v >= 2 ? "badge-v" : "badge-x"}" style="width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:12px;background:${d.v >= 2 ? "var(--ok-soft)" : "var(--danger-soft)"};color:${d.v >= 2 ? "var(--ok)" : "var(--danger)"}">${d.v >= 2 ? "✓" : "✕"}</span>
+        <div class="main"><div class="t1">${d.art !== "-" ? d.art + " " : ""}${d.de}</div><div class="t2">${d.zh}</div></div>
+        <button class="btn btn-sm" onclick="window.LD.SpeechUtil.say('${d.de.replace(/'/g, "")}')">🔊</button>
+      </div>`).join("");
+  }
+
+  function finishRound(host, ctx) {
+    const st = host.querySelector("#stage");
+    const okN = done.filter(d => d.v >= 2).length;
+    const ms = Math.round(done.reduce((a, d) => a + d.ms, 0) / 1000);
+    window.LD.Store.addSession({ module: "vocab", ms: ms * 1000, count: done.length });
+    st.innerHTML = `
+      <div style="text-align:center;padding:20px 0">
+        <div style="font-size:40px">✅</div>
+        <h2 style="margin:10px 0 4px">本轮完成</h2>
+        <div style="color:var(--text-3)">${done.length} 词 · 掌握 ${okN} · 用时 ${Math.floor(ms / 60)} 分 ${ms % 60} 秒</div>
+        <div class="btn-row" style="justify-content:center;margin-top:18px">
+          <button class="btn btn-primary" id="again">再来一轮</button>
+          <button class="btn" id="toNote">查看错题本</button>
+          <button class="btn" id="toBoard">学情分析</button>
+        </div>
+      </div>`;
+    st.querySelector("#again").onclick = () => ctx.go("vocab");
+    st.querySelector("#toNote").onclick = () => ctx.go("notebook");
+    st.querySelector("#toBoard").onclick = () => ctx.go("analytics");
+  }
+
+  const posMap = { n: "名词", v: "动词", adj: "形容词", adv: "副词", conj: "连词", prep: "介词", phrase: "短语" };
+  const posName = p => posMap[p] || p || "";
+
+  function levelDistribution() {
+    const levels = (window.LD.Engine && LD.Engine.LEVELS) || ["A1", "A2", "B1", "B2", "C1", "C2"];
+    const n = {};
+    (window.LD_LEX || []).forEach(w => { n[w[4]] = (n[w[4]] || 0) + 1; });
+    return levels.filter(l => n[l]).map(l => `${l} ${n[l]}`).join(" · ");
+  }
+
+  /* 音标：统一走 src/phonetics.js 的规则式 G2P，避免词卡与发音专项两套结果 */
+  function phonetic(w) {
+    if (!w) return "";
+    try {
+      if (window.LD.Phonetics && window.LD.Phonetics.wordPhones) {
+        const p = window.LD.Phonetics.wordPhones(w).join("");
+        return p ? "/" + p + "/" : "";
+      }
+    } catch (e) { /* G2P 失败时宁可留空，也不回退到字母映射 */ }
+    return "";
+  }
+
+  /* 语音合成：rate 可调（听力模块的语速滑杆依赖此参数）；opts 支持指定音色/音高/播完回调/不清理队列 */
+  function speak(text, rate, opts) {
+    opts = opts || {};
+    if (!("speechSynthesis" in window)) {
+      if (opts.onend) opts.onend();
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "de-DE";
+    u.rate = rate || 0.92;
+    u.pitch = opts.pitch != null ? opts.pitch : 1;
+    if (opts.voice) u.voice = opts.voice;
+    if (!opts.keepQueue) speechSynthesis.cancel();
+    if (opts.onend) u.onend = opts.onend;
+    speechSynthesis.speak(u);
+  }
+
+  /* 德语语音包探测：无德语 voice 时 TTS 实际发不出声（听力模块据此给出安装指引） */
+  function deVoices() {
+    if (!("speechSynthesis" in window)) return [];
+    try { return (speechSynthesis.getVoices() || []).filter(v => /^de/i.test(v.lang || "")); }
+    catch (e) { return []; }
+  }
+
+  window.LD.SpeechUtil = { say: speak, phonetic, deVoices };
+  /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
+  Object.assign(Mod, { label: "单词练习", icon: "▤", group: "学习闭环", priority: "P0", order: 2, ds: "SM-2 间隔重复 + HLR 半衰期调度 + 自适应难度，图文卡片与发音" });
+  window.LD.define("vocab", Mod);
+  function toast(m, t) { window.LD.UI && window.LD.UI.toast(m, t); }
+})();

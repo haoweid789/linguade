@@ -1,0 +1,54 @@
+# LinguaDE · Git 忽略清单
+
+# 部署产物与密钥（务必不要提交）
+.auto-deploy/
+*.pem
+.env
+.env.local
+
+# 本地工具（便携 terraform 等）
+tools/terraform/
+
+# 内容管线原始语料缓存（Tatoeba / FreeDict / kaikki 等，体积大不入库）
+.content-cache/
+.knowledge-cache/
+
+# 词表富化缓存（构建期产物）
+.lexicon-cache/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+*.db
+*.sqlite
+*.sqlite3
+
+# 测试
+.pytest_cache/
+tests/_artifacts/
+test-results/
+playwright-report/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 说明：dist/index.html 是交付产物，**纳入版本管理**（离线分发的核心文件）
+# 证书文件（HTTPS）
+*.key
+deploy/certs/*.pem
+
+.demo-account.txt
+
+# TTS 批量生成产物（音频 + manifest，按需重新生成）
+tools/tts-out/
+
+# 本地备份与 QA 截图（不入库）
+.lexicon-backup-*/
+.uxfix-backup-*/
+.ui-preview/qa-*/

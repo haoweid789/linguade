@@ -1,0 +1,3 @@
+# LinguaDE · 开发/测试依赖（仅本地与 CI 使用，不进入运行时产物）
+playwright>=1.40
+pytest>=8.0
