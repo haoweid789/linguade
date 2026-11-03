@@ -71,8 +71,10 @@ def test_backend_failure_reason_visible_in_chat(page):
     page.wait_for_function(
         "() => document.querySelectorAll('.msg.ai').length >= 2 && !document.querySelector('#typing')")
     text = page.locator("#log").inner_text()
-    assert "【本地规则】后端 AI 失败" in text
-    assert "HTTP 501" in text and "后端未配置大模型" in text
+    # 学习者界面用白话说明失败原因（不出现裸 HTTP 状态码），见 src/core/ui.js netErr()
+    assert "【本地规则】后端不可用" in text
+    assert "后端还没有配置大模型" in text
+    assert "HTTP" not in text, "学习者界面不应出现裸状态码"
 
 
 def test_chat_page_has_no_connection_strip(page):

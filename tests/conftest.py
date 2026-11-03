@@ -110,7 +110,19 @@ def page(browser, site_url, errors):
     ctx.add_init_script("localStorage.setItem('linguade.v1', %s)" % json.dumps(json.dumps(SEED, ensure_ascii=False)))
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append("pageerror: %s" % e))
-    pg.on("console", lambda m: errors.append("console.%s: %s" % (m.type, m.text)) if m.type == "error" else None)
+
+    def _on_console(m):
+        if m.type != "error":
+            return
+        loc = getattr(m, "location", None) or {}
+        url = loc.get("url", "") if isinstance(loc, dict) else ""
+        # 测试服务器是纯静态托管（没有 /api），启动时后端探测的 /api/health 404 属预期降级；
+        # 其它 404／控制台错误照常计入，避免把真实缺资源放过去。
+        if "Failed to load resource" in m.text and "/api/health" in url:
+            return
+        errors.append("console.%s: %s" % (m.type, m.text))
+
+    pg.on("console", _on_console)
     pg.goto(site_url + "/index.html")
     pg.wait_for_selector(".nav-item", timeout=10000)
     yield pg
