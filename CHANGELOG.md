@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## [3.18.6] — 剔除非标准词头：Händetuch → Handtuch、siebenzig → siebzig
+
+### 内容
+- 词库里同时存在非标准拼写与规范形式：`Händetuch`/`Handtuch`、`siebenzig`/`siebzig`。两者释义、词性、等级完全相同，非标准形式会被当成独立的「新词」进队列。
+- 处理方式走治理入口：把 `händetuch`、`siebenzig` 加入 `tools/data/exam_vocab_overrides.json` 的 `drop` 列表（判定是 `lemma.lower() in drop`，必须小写），重跑 `import_german_exam_db.py`。规范词条原样保留，不丢释义与例句。
+- 词库总量 **5908 → 5906**（机器对齐 5336 → 5334；lexicon-10 3908 → 3906；人工 572 不变）。
+- 顺手扫了全库「同释义 + 同词性 + 同等级」的重复组 179 组：其余均为正常同义词（`anmachen`/`öffnen`、`Arbeit`/`Job`）或变格/变位形式（`dein`/`deine`、`er`/`ihm`/`ihn`、`bös`/`böse`），**没有其他非标准拼写**。
+
+### 验证
+- `import_german_exam_db.py` 重跑：**3906 词** / 例句 3906 有 0 无；`grep '"Händetuch"\|"siebenzig"'` = 0，`Handtuch` / `siebzig` 均在。
+- `tools/build.py` → 2412 KB、零外链；`check` / `smoke` / `test_content` 全绿。
+- 计数同步：`tests/flow_v21.py` 的词库总量断言 5908 → 5906；`README.md` 两处规模数字同步。
+- `pytest tests/flow*.py` **134 passed**。
+
+---
+
 ## [3.18.5] — B1–C2 全量逐条校对（379 条落库）
 
 把 3.18.3 只做到「A1/A2 全量 + B1–C2 高风险筛选」的部分补完：**B1 1323 / B2 419 / C1 608 / C2 627 逐条人工判读**，按每批 250 条推进，边判读边写覆盖表。
