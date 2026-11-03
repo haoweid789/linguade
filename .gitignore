@@ -51,4 +51,5 @@ tools/tts-out/
 # 本地备份与 QA 截图（不入库）
 .lexicon-backup-*/
 .uxfix-backup-*/
+%temp%/
 .ui-preview/qa-*/

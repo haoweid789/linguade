@@ -172,11 +172,10 @@
       let n = 0;
       answers.filter(a => !a.ok).forEach(a => {
         const q = qMap.get(a.id);
-        if (!q) return;
-        const i = q.opts.findIndex((o, idx) => idx === q.a) >= 0 ? q.a : 0;
+        if (!q || a.picked == null) return;
         window.LD.Store.addWrong({
-          module: "诊断", type: q.type, wrong: q.opts[q.a] === undefined ? "" : q.opts.find((_, idx) => idx !== q.a) || q.opts[0],
-          right: q.opts[q.a], source: q.q, why: q.why
+          module: "诊断", type: q.type, wrong: q.opts[a.picked], right: q.opts[q.a],
+          source: q.q, why: q.why
         });
         n++;
       });
@@ -187,7 +186,7 @@
     host.querySelector("#redoDiag").onclick = async () => {
       const proceed = await (window.LD.Auth && window.LD.Auth.resetDiagnosed ? window.LD.Auth.resetDiagnosed() : Promise.resolve(true));
       if (!proceed) return;
-      S().wrong = (S().wrong || []).filter(w => w.module !== "诊断");
+      /* 不擅自清理用户已存入错题本的诊断错题 */
       S().diagnosed = false;
       window.LD.Store.save();
       cur = 0; answers = []; started = Date.now();
