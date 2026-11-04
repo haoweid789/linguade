@@ -6,8 +6,35 @@
   const LD = (window.LD = window.LD || {});
   const cfg = () => LD.Store.s.cfg;
   const base = () => String(cfg().backend || "").replace(/\/+$/, "");
-  /* 地址留空 = 与站点同源（nginx 反代 /api），file:// 打开时无后端可用 */
-  const ready = () => !!base() || /^https?:$/.test(location.protocol);
+  /* 后端就绪状态：只认「探测结果」，不认协议正则。
+     显式配置了后端地址（或 nginx 反代同源部署、且已探测通过）才算 ready；
+     file:// 与纯静态托管（无 /api 或 /api 不可达）一律不谎称"后端可用"。 */
+  const probeState = { at: 0, ok: null };           // ok: null 未知 | true | false
+  const PROBE_TTL = 60000, PROBE_FAIL_TTL = 300000; // 成功 60s 内有效；失败缓存 5 分钟避免风暴
+  /* 同源 + 本地回环（e2e 静态服务器 / 本地静态托管）通常没有 /api：探测只会拿到 404 并污染控制台，
+     直接判为「无后端」。用 docker-compose 在 localhost 起整站、确实有 /api 时，请在设置里显式填写
+     后端地址（ready() 会直接信任，不再探测）。与 src/auth.js 的本地主机跳过同口径。 */
+  const LOOPBACK_HOST = /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\]|::1)$/i;
+  function probeHealth(timeoutMs) {
+    if (!/^https?:$/.test(location.protocol)) return Promise.resolve(false);
+    if (!base() && LOOPBACK_HOST.test(location.hostname || "")) return Promise.resolve(false);
+    const now = Date.now();
+    if (probeState.ok !== null && now - probeState.at < (probeState.ok ? PROBE_TTL : PROBE_FAIL_TTL)) {
+      return Promise.resolve(probeState.ok);
+    }
+    const t = withTimeout(timeoutMs || 1800);
+    return fetch(base() + "/api/health", { signal: t.signal })
+      .then(r => !!(r && r.ok))
+      .catch(() => false)
+      .then(ok => { t.done(); probeState.at = Date.now(); probeState.ok = ok; return ok; });
+  }
+  const healthState = () => {
+    if (base()) return "configured";                 // 显式配置了后端地址：信任用户，请求失败会如实报错
+    if (!/^https?:$/.test(location.protocol)) return "off";
+    return probeState.ok === true ? "ok" : probeState.ok === false ? "off" : "unknown";
+  };
+  /* 就绪 = 显式配置了地址，或（同源 + 最近一次探测通过） */
+  const ready = () => !!base() || healthState() === "ok";
   /* 后端契约必填的设备标识（backend/app/schemas.py 各请求模型均要求 open_id） */
   const oid = () => (LD.Store && LD.Store.s && LD.Store.s.open_id) || "";
 
@@ -231,5 +258,5 @@
     } catch (e) { return null; }
   }
 
-  LD.Backend = { ready, base, health, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
+  LD.Backend = { ready, base, health, healthState, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
 })();

@@ -310,3 +310,12 @@ def test_notebook_paginates_and_searches(page):
     page.wait_for_timeout(260)
     assert page.locator("#list .list-item").count() == 1, "搜索应只剩 1 条"
     assert "Wort44" in page.locator("#list").inner_text()
+
+
+def test_health_probe_skips_loopback(page, errors):
+    """同源本地回环（e2e / 本地静态托管）没有 /api：探测必须直接判否，不发请求、不产生 404 噪音"""
+    errors.clear()
+    ok = page.evaluate("() => window.LD.Backend.probeHealth(500)")
+    page.wait_for_timeout(300)
+    assert ok is False, "本地回环不应被判为后端可用"
+    assert errors == [], "本地回环探测不应产生控制台错误：%s" % errors[:2]

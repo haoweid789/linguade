@@ -85,7 +85,7 @@
         <div class="grid" style="grid-template-columns:1fr 260px">
           <div class="card card-pad" id="quiz"></div>
           <div class="card card-pad" style="align-self:flex-start">
-            <h4 style="margin:0 0 10px;font-size:13.5px">${TYPES[type].nm} · 规则要点</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">${TYPES[type].nm} · 规则要点</h2>
             <div id="cheat" style="font-size:12.5px;line-height:1.9;color:var(--text-2)"></div>
             <div class="divider"><span>本轮战绩</span></div>
             <div id="board"></div>

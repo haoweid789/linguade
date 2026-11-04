@@ -98,11 +98,11 @@
           </div>
           <div>
             <div class="card card-pad" style="margin-bottom:12px">
-              <h4 style="margin:0 0 10px;font-size:13.5px">题库（${TASKS.length}）</h4>
+              <h2 style="margin:0 0 10px;font-size:13.5px">题库（${TASKS.length}）</h2>
               <div id="taskList"></div>
             </div>
             <div class="card card-pad" style="margin-bottom:12px">
-              <h4 style="margin:0 0 10px;font-size:13.5px">历次成绩</h4>
+              <h2 style="margin:0 0 10px;font-size:13.5px">历次成绩</h2>
               ${(S().writingHist || []).slice(-6).reverse().map((h, i) => `
                 <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:12.5px">
                   <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(h.task)}">${esc(h.task)}</span>
@@ -112,7 +112,7 @@
                 </div>`).join("") || `<div class="hint" style="margin:0">还没有批改记录 —— 同一题改写重交，可看到分数对比徽标。</div>`}
             </div>
             <div class="card card-pad">
-              <h4 style="margin:0 0 10px;font-size:13.5px">评分维度说明</h4>
+              <h2 style="margin:0 0 10px;font-size:13.5px">评分维度说明</h2>
               <div style="font-size:12.5px;line-height:1.9;color:var(--text-2)">
                 <div>· <b>任务完成度</b>：结合要点证据、篇幅与段落结构；本地估分会抑制关键词堆砌</div>
                 <div>· <b>连贯性</b>：连接词密度与段落结构</div>
@@ -396,17 +396,17 @@
             ${dims.map(([n, v]) => `<div class="dim-row"><div class="n">${n}</div>
               <div class="dim-bar"><i style="width:${v}%"></i></div><div class="s">${v}</div></div>`).join("")}
           </div>
-          ${(r.coverage || []).length ? `<div class="report-sec"><h4>本地规则找到的要点线索</h4><div class="hint">这里只显示关键词线索，不代表语义判断或人工确认。</div>
+          ${(r.coverage || []).length ? `<div class="report-sec"><h2>本地规则找到的要点线索</h2><div class="hint">这里只显示关键词线索，不代表语义判断或人工确认。</div>
             ${r.coverage.map(c => `<div class="coverage-row"><span>${c.matched ? "✓" : "○"} ${esc(c.point)}</span><span class="tag ${c.matched ? "tag-ok" : "tag-warn"}">${c.matched ? `发现「${esc(c.keyword)}」` : "未发现预设关键词"}</span>${c.matched ? `<div class="de coverage-quote">${esc(c.sentence)}</div>` : ""}</div>`).join("")}</div>` : ""}
           ${compareHtml}
-          ${(r.strengths || []).length ? `<div class="report-sec"><h4>✅ 表现亮点</h4>${r.strengths.map(s => `<p>· ${s}</p>`).join("")}</div>` : ""}
-          ${(r.issues || []).length ? `<div class="report-sec"><h4>✎ 逐句批注</h4>
+          ${(r.strengths || []).length ? `<div class="report-sec"><h2>✅ 表现亮点</h2>${r.strengths.map(s => `<p>· ${s}</p>`).join("")}</div>` : ""}
+          ${(r.issues || []).length ? `<div class="report-sec"><h2>✎ 逐句批注</h2>
             ${r.issues.map(i => `<div class="corr-item" style="margin-top:8px"><div class="row">
               <span class="badge-x">✕</span><div style="flex:1">
               <div class="de wl-ctx" data-wctx="${wlAttr(i.sentence.slice(0, 120))}" style="font-size:13.5px">${wl(i.sentence)}</div>
               <div class="why">${esc(i.why)}${i.fix ? " ｜ 建议：" + `<span class="de wl-ctx" data-wctx="${wlAttr(i.fix.slice(0, 120))}">${wl(i.fix)}</span>` : ""}</div></div></div></div>`).join("")}</div>` : ""}
-          <div class="report-sec"><h4>🎯 改进建议</h4>${(r.advice || []).map(s => `<p>· ${esc(s)}</p>`).join("")}</div>
-          ${r.rewrite ? `<div class="report-sec"><h4>✍️ 改写示范</h4><p class="de" style="font-size:14px;line-height:1.8">${esc(r.rewrite)}</p></div>` : ""}
+          <div class="report-sec"><h2>🎯 改进建议</h2>${(r.advice || []).map(s => `<p>· ${esc(s)}</p>`).join("")}</div>
+          ${r.rewrite ? `<div class="report-sec"><h2>✍️ 改写示范</h2><p class="de" style="font-size:14px;line-height:1.8">${esc(r.rewrite)}</p></div>` : ""}
           <div class="btn-row" style="margin-top:12px">
             <button class="btn" id="saveW">存入错题本</button>
             <button class="btn" id="sample2">对照范文</button>

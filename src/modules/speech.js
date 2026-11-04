@@ -71,18 +71,23 @@
       const browserAsr = !!(window.SpeechRecognition || window.webkitSpeechRecognition) && /^https?:$/.test(location.protocol);
       const asrReady = !!(window.LD.ASR && LD.ASR.canRecord());
       const localCapture = !!(window.LD.ASR && LD.ASR.canCapture && LD.ASR.canCapture());
-      const mode = asrReady ? "auto" : browserAsr ? "browser" : localCapture ? "record" : "manual";
+      const hs = (window.LD.Backend && LD.Backend.healthState) ? LD.Backend.healthState() : "off";
+      const mode = hs === "unknown" ? "checking" : asrReady ? "auto" : browserAsr ? "browser" : localCapture ? "record" : "manual";
       const modeText = {
+        checking: "正在检测后端通道…（若后端已部署，几秒后这里会变成「就绪」）",
         auto: "华为云/后端 Whisper 转写已就绪：录音 → 转写 → 内容分 + 音素近似发音分。",
         browser: "浏览器语音识别：识别文本后评分；识别依赖云端时断网会失效。",
         record: "当前环境只能本地录音回放：请先录音回听，再手动转写文本评分；不声称自动评估发音。",
         manual: "当前环境无法录音：只能手动输入文本，评分为内容分，不评你的实际发音。"
       }[mode];
+      if (mode === "checking" && window.LD.Backend && LD.Backend.probeHealth) {
+        LD.Backend.probeHealth(1800).then(() => ctx.go("speech")).catch(() => ctx.go("speech"));
+      }
       host.innerHTML = `
         <div class="page-head"><h1>口语测评</h1>
           <p>跟读录音 → 转写 → 内容分与发音分分开报告；所有分数均为辅助参考，不代表官方水平认定。</p></div>
-        <div class="card card-pad" style="margin-bottom:14px;border-color:${mode === "auto" || mode === "browser" ? "var(--brand)" : "var(--accent)"};background:${mode === "auto" || mode === "browser" ? "var(--brand-soft)" : "var(--warn-soft)"}">
-          <div style="font-size:13px;line-height:1.75">${mode === "auto" || mode === "browser" ? "🎙" : "⚠"} ${modeText}</div>
+        <div class="card card-pad" style="margin-bottom:14px;border-color:${mode === "auto" || mode === "browser" ? "var(--brand)" : mode === "checking" ? "var(--line)" : "var(--accent)"};background:${mode === "auto" || mode === "browser" ? "var(--brand-soft)" : mode === "checking" ? "var(--panel-2)" : "var(--warn-soft)"}">
+          <div style="font-size:13px;line-height:1.75">${mode === "auto" || mode === "browser" ? "🎙" : mode === "checking" ? "…" : "⚠"} ${modeText}</div>
         </div>
         <div class="grid" style="grid-template-columns:1fr 320px">
           <div class="card card-pad">
@@ -110,11 +115,11 @@
           </div>
           <div>
             <div class="card card-pad" style="margin-bottom:12px">
-              <h4 style="margin:0 0 8px;font-size:13.5px">练习句单（共 ${pool().length} 句 · 精选 + 词库例句 + 内容包）</h4>
+              <h2 style="margin:0 0 8px;font-size:13.5px">练习句单（共 ${pool().length} 句 · 精选 + 词库例句 + 内容包）</h2>
               <div id="lineList" style="max-height:330px;overflow:auto"></div>
             </div>
             <div class="card card-pad">
-              <h4 style="margin:0 0 8px;font-size:13.5px">评分维度说明</h4>
+              <h2 style="margin:0 0 8px;font-size:13.5px">评分维度说明</h2>
               <div style="font-size:12.5px;line-height:1.9;color:var(--text-2)">
                 <div><b>内容分</b>：识别文本与原文的词错率（WER）+ 流利度</div>
                 <div><b>发音分</b>：转写文本 → 规则式音素序列对比（近似，不是声学模型）</div>

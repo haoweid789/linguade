@@ -22,7 +22,7 @@
 python tools/build.py        # 同步模块脚本段 + 打包单文件 dist/index.html
 python tools/check.py        # 一致性校验：模块注册 / 元数据 / index 脚本 / 外链 / 闭合
 node tools/smoke.mjs         # 装配冒烟：在 Node 里按序执行全部内联脚本
-python -m pytest tests -q    # 全量回归（153 项：134 e2e + 19 API/单元）
+python -m pytest tests -q    # 全量回归（154 项：135 e2e + 19 API/单元）
 python tools/test_content.py             # 内容产物校验：内容包 schema / 授权红线 / 词库中文释义
 python tools/content_pipeline.py --all   # 外部语料管线：Tatoeba → 跟读内容包（幂等可重跑）
 python tools/fetch_audio.py --write --fetch  # 真人录音进包：Tatoeba 音频 → dist/audio + 单文件内联
@@ -139,7 +139,7 @@ LD.define("ocrgrade", Object.assign({
 - `tools/check.py`：模块注册 / 元数据 / index 脚本 / 顺序 / 外链 / 脚本闭合；
 - `tools/smoke.mjs`：在 Node 中以最小 DOM 桩**按序执行全部内联脚本**，校验装配层（可捕获 `ReferenceError`、重复注册等静态检查发现不了的问题）；
 - `tools/test_content.py`：内容产物校验（内容包 schema / 授权红线 / 词库与词库册中文释义红线），已并入 `test.ps1` 第 3 步；
-- `tests/`：**十九套 Playwright e2e 共 134 项 + 19 项 API/单元 = 153 passed**（`flow` 10 / `v06` 5 / `v07` 6 / `v08` 10 / `v09` 4 / `v10` 5 / `v11` 19 / `v12` 4 / `v13` 5 / `v14` 5 / `v15` 3 / `v16` 6 / `v17` 6 / `v18` 2 / `v19` 6 / `v20` 4 / `v21` 15 / `v22` 3 / `v23` 16）——
+- `tests/`：**十九套 Playwright e2e 共 135 项 + 19 项 API/单元 = 154 passed**（`flow` 10 / `v06` 5 / `v07` 6 / `v08` 10 / `v09` 4 / `v10` 5 / `v11` 19 / `v12` 4 / `v13` 5 / `v14` 5 / `v15` 3 / `v16` 6 / `v17` 6 / `v18` 2 / `v19` 6 / `v20` 4 / `v21` 15 / `v22` 3 / `v23` 17）——
   `v07` 浏览器内实测 HLR 公式一致性、`v08` 校验沙盘四方可复现 + 全域 21 路由冒烟、`v09` 实证 AI 文本/语音链路真走后端、`v10` 实证图像批改链路、`v11` 实证学习者体验闭环（open_id 契约 / 诊断语义 / 数据迁移 / 移动端导航 / 模考 / 词库深度）、`v12` 实证内容池扩容（阅读包 / 词库册包导入契约）、`v13` 实证音素级发音诊断与 FSRS 目标保持率、`v14` 实证后端可选通道（音素评估 / 知识追踪）的契约与降级、`v19` 实证德语对话室（人设 / 音色语速 / 清空 / 生词快捷区 / 中文输入双路径）、`v20` 实证大模型连接诊断（未配置 / 已就绪 / 后端不可达 / 失败原因透出 / 顶部检测按钮成功与失败）、`v21` 实证 3.16.0 整改（首屏动作数 / 横幅今日忽略与次日重现 / 12px 小字下限 / 双语句对不内联 / 孤儿记录清理 / 错题按类型组卷 / 内联真人录音零请求播放）；
 - `tools/mock_backend.py`：零依赖 mock 后端，使 e2e **不依赖任何云凭证**；其请求体校验与 `schemas.py` 必填字段**逐一对齐**（缺字段即 422），前端契约断裂会被 e2e 拦截。
 

@@ -67,7 +67,7 @@
             </div>
           </div>
           <div class="card card-pad" style="align-self:flex-start">
-            <h4 style="margin:0 0 8px;font-size:13.5px">本次回顾</h4>
+            <h2 style="margin:0 0 8px;font-size:13.5px">本次回顾</h2>
             <div id="recap" class="hint">完成第一张卡片后显示。</div>
             <div class="divider"><span>今日数据</span></div>
             <div id="todayBox"></div>

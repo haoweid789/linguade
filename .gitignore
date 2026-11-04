@@ -53,3 +53,6 @@ tools/tts-out/
 .uxfix-backup-*/
 %temp%/
 .ui-preview/qa-*/
+
+# 测试输出残留（并行回归脚本会写这个文件）
+pytest-out.txt

@@ -248,7 +248,7 @@
         <div class="grid" style="grid-template-columns:1fr 260px">
           <div class="card card-pad" id="stage"></div>
           <div class="card card-pad" style="align-self:flex-start">
-            <h4 style="margin:0 0 10px;font-size:13.5px">${MODES[mode].nm}</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">${MODES[mode].nm}</h2>
             <div style="font-size:12.5px;line-height:1.9;color:var(--text-2)">${MODES[mode].desc}</div>
             <div class="divider"><span>本轮</span></div>
             <div id="board"></div>

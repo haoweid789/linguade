@@ -552,13 +552,13 @@
        - HLR 半衰期模型（本项目，复现 Duolingo Settles & Meeder, ACL 2016）
        - SM-2（SuperMemo 1987 原始规则：I(1)=1, I(2)=6, I(n)=I(n-1)×EF，EF∈[1.3,2.5]，q<3 重置）
        - Leitner 五盒系统（1972：间隔 1/2/4/8/16 天，答错降回第一盒）
-       - FSRS 三参数（稳定性 S / 难度 D / 可提取性 R；间隔 ≈ R 降到目标保持率 0.9 时的天数 S）
+       - DSR 三参数（自研简化，思路同 FSRS；稳定性 S / 难度 D，无难度均值回归，参数为经验值）
      每个词条有隐藏的「词质 h_true」（决定其记忆可达上限与初始稳定性），
      调度器只能按自己的规则决定何时复习；复习成功概率由真实记忆动力学
      p = 2^(-Δ/s) 决定（s 随成功复习增强、随失败衰减）。
      输出：总复习量 / 平均记忆保持率 / 遗忘事故率 / 峰值日负担 / 积压放弃。 */
 
-  /* FSRS 间隔：由稳定性 S 与目标保持率 R 反推下次复习天数（R=0.9 ⇒ S；R 高 ⇒ 更密） */
+  /* DSR 间隔：由稳定性 S 与目标保持率 R 反推下次复习天数（R=0.9 ⇒ S；R 高 ⇒ 更密） */
   function fsrsInterval(s, r) {
     const R = clamp(r || FSRS_DESIRED_R, 0.5, 0.99);
     return Math.max(0.5, s / FSRS_FACTOR * (Math.pow(R, 1 / FSRS_DECAY) - 1));
@@ -575,14 +575,14 @@
 
   const LEITNER_INTERVAL = [1, 2, 4, 8, 16];   // Leitner 五盒复习间隔（天）
   const HLR_DUE_AT = 0.9;                       // 回忆概率降到 90% 即触发复习
-  const FSRS_DESIRED_R = 0.9;                   // FSRS 默认目标保持率（此设定下间隔 ≈ 稳定性 S）
-  /* FSRS 间隔公式（Anki / FSRS-rs）：interval = S / FACTOR × (R^(1/DECAY) − 1)
+  const FSRS_DESIRED_R = 0.9;                   // DSR 默认目标保持率（此设定下间隔 ≈ 稳定性 S）
+  /* DSR 间隔公式（沿用 FSRS 论文形式，自研简化实现）：interval = S / FACTOR × (R^(1/DECAY) − 1)
      FACTOR = 0.9^(1/DECAY) − 1；DECAY = −0.5（FSRS-4.5 遗忘曲线形状）
      性质：R=0.9 时 interval = S；R 越高间隔越短（复习越密），R 越低间隔越长。 */
   const FSRS_DECAY = -0.5;
   const FSRS_FACTOR = Math.pow(0.9, 1 / FSRS_DECAY) - 1;
   const SCHED = ["hlr", "sm2", "leitner", "fsrs"];   // 沙盘对比的调度器集合
-  const SCHED_NM = { hlr: "HLR 半衰期模型", sm2: "SM-2", leitner: "Leitner 五盒", fsrs: "FSRS 三参数" };
+  const SCHED_NM = { hlr: "HLR 半衰期模型", sm2: "SM-2", leitner: "Leitner 五盒", fsrs: "DSR 调度器（简化）" };
   const RET_KEY = { hlr: "retHlr", sm2: "retSm2", leitner: "retLeitner", fsrs: "retFsrs" };
 
   function sandboxSim(opts) {
@@ -593,7 +593,7 @@
     const n = Math.max(10, opts.n || 100);
     const cap = opts.cap || 40;                 // 每日复习量上限（真实用户每日承受能力）
     const speed = opts.speed || "mid";          // fast / mid / slow：虚拟学生遗忘速度
-    const retention = clamp(opts.retention || FSRS_DESIRED_R, 0.7, 0.97);  // 沙盘 FSRS 目标保持率
+    const retention = clamp(opts.retention || FSRS_DESIRED_R, 0.7, 0.97);  // 沙盘 DSR 目标保持率
     const rng = mulberry32(seed);
     const expSample = mean => -Math.log(1 - rng()) * mean;
     const H = speed === "fast" ? { base: 1.2, scale: 2.2 }
@@ -633,7 +633,7 @@
           } else if (key === "leitner") {
             if (delta >= LEITNER_INTERVAL[st.box]) due.push({ i, pri: st.box });
           } else {
-            /* FSRS：按「目标保持率」反推下次复习间隔（Anki/FSRS-rs 公式），而非固定 0.9 */
+            /* DSR：按「目标保持率」反推下次复习间隔（FSRS 论文公式形式），而非固定 0.9 */
             const iv = fsrsInterval(st.s, retention);
             if (delta >= iv) due.push({ i, pri: -delta / iv });
           }
@@ -658,7 +658,7 @@
           } else if (key === "leitner") {
             st.box = ok ? Math.min(4, st.box + 1) : 0;              // 答错降回第一盒
           } else if (key === "fsrs") {
-            // FSRS 三参数：稳定性 S、难度 D(1–10)、可提取性 R
+            // DSR 三参数（自研简化，非真 FSRS）：稳定性 S、难度 D(1–10)
             const r = Math.pow(2, -delta / st.s);                  // 复习时刻的回忆概率
             if (ok) {
               const dFac = (11 - st.d) / 10;                       // 难度越低，稳定性增益越大

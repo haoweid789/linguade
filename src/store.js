@@ -255,12 +255,16 @@
     localBackupDay() {
       try { return localStorage.getItem("linguade.backup.day") || ""; } catch (e) { return ""; }
     },
-    /* 首页横幅「今天不再提示」：按本地日期记录，次日自动重新出现 */
+    /* 首页横幅「今天不再提示」：按本地日期记录，次日自动重新出现；
+       「不再提醒（永久）」：写下永久关闭标记，除非用户手动清；记录在浏览器本地 */
     bannerDismissed(key) {
-      try { return localStorage.getItem("linguade.banner." + key) === today(); } catch (e) { return false; }
+      try { return localStorage.getItem("linguade.banner." + key) === today() || localStorage.getItem("linguade.bannerforever." + key) === "1"; } catch (e) { return false; }
     },
     dismissBanner(key) {
       try { localStorage.setItem("linguade.banner." + key, today()); } catch (e) { }
+    },
+    dismissBannerForever(key) {
+      try { localStorage.setItem("linguade.bannerforever." + key, "1"); } catch (e) { }
     },
     markExported() { Store.s.lastExportAt = Date.now(); save(); },
     reportContent(de, fields) {

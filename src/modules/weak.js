@@ -53,7 +53,7 @@
 
         <div class="grid g2" style="margin-bottom:14px">
           <div class="card card-pad">
-            <h4 style="margin:0 0 10px;font-size:13.5px">当前弱点信号</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">当前弱点信号</h2>
             ${wp.byType.length ? `<table class="tbl"><thead><tr><th>题型</th><th>题量</th><th>正确率</th><th>状态</th></tr></thead><tbody>
               ${wp.byType.slice(0, 6).map(t => `<tr><td>${esc(t.key)}</td><td>${t.total}</td><td>${t.acc}%</td>
                 <td><span class="tag ${t.acc >= 80 ? "tag-ok" : t.acc >= 60 ? "tag-warn" : "tag-danger"}">${t.acc >= 80 ? "稳固" : t.acc >= 60 ? "波动" : "薄弱"}</span></td></tr>`).join("")}
@@ -64,7 +64,7 @@
             </div>
           </div>
           <div class="card card-pad">
-            <h4 style="margin:0 0 10px;font-size:13.5px">可组成的题目来源</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">可组成的题目来源</h2>
             <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
               <div class="list-item"><div class="main"><div class="t1">✕ 错题本待重练</div><div class="t2">自动沉淀的错题，优先正确率最低的题型</div></div><b>${sig.pending.length}</b></div>
               <div class="list-item"><div class="main"><div class="t1">▤ HLR 濒危词条</div><div class="t2">回忆概率已降到 ${Math.round((S().cfg.retention || 0.9) * 100)}% 以下的词</div></div><b>${sig.hlrDue.length}</b></div>

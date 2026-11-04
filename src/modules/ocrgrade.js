@@ -17,7 +17,14 @@
     desc: "手写/印刷德语照片 → 识别转录 → 语法纠错 / 练习批改 / 写作批改",
     render(host, ctx) {
       window.LD.Store.visit("ocrgrade");
-      const aiOn = window.LD.LLM.aiReady();
+      /* 三状态徽标：检测中 / 已就绪 / 未连接 —— 绝不写一个不存在的"就绪" */
+      const aiTagHtml = () => {
+        const hs = (window.LD.Backend && LD.Backend.healthState) ? LD.Backend.healthState() : "off";
+        if (hs === "configured" || hs === "ok") return `<span class="tag tag-ok" id="ocrAiTag" style="margin-left:auto">${window.LD.LLM.backendReady() ? "云端视觉大模型已就绪" : "直连视觉模型已就绪"}</span>`;
+        if (hs === "unknown") return `<span class="tag" id="ocrAiTag" style="margin-left:auto">正在检测后端…</span>`;
+        if (window.LD.LLM.ready()) return `<span class="tag tag-ok" id="ocrAiTag" style="margin-left:auto">直连视觉模型已就绪</span>`;
+        return `<span class="tag tag-warn" id="ocrAiTag" style="margin-left:auto">未连接后端 · 手写识别不可用</span>`;
+      };
       host.innerHTML = `
         <div class="page-head"><h1>拍照批改</h1>
           <p>把写在纸上的德语拍下来：一次调用同时完成「识别转录 + 批改」。手写体依赖 AI 通道（后端视觉大模型，或你在「设置」中直连的视觉模型）。</p></div>
@@ -26,7 +33,7 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
             <span style="font-size:12px;color:var(--text-3)">批改类型</span>
             ${MODES.map(m => `<div class="scene-chip ${mode === m.k ? "active" : ""}" data-mode="${m.k}" title="${m.hint}">${m.nm}</div>`).join("")}
-            <span class="tag ${aiOn ? "tag-ok" : "tag-warn"}" style="margin-left:auto">${aiOn ? (window.LD.LLM.backendReady() ? "云端视觉大模型已就绪" : "直连视觉模型已就绪") : "未启用 AI 通道"}</span>
+            ${aiTagHtml()}
           </div>
           <div class="upload-zone">
             <div class="upload-icon" aria-hidden="true">▧</div>
@@ -54,6 +61,13 @@
       input.onchange = () => pickImage(host, input.files && input.files[0]);
       host.querySelector("#ocrRun").onclick = () => run(host);
       host.querySelector("#ocrClear").onclick = () => { imageDataUrl = ""; lastResult = null; ctx.go("ocrgrade"); };
+      /* 探测完成后刷新徽标（用户在全站任一入口进入本页也可能赶上探测竞态） */
+      if (window.LD.Backend && LD.Backend.probeHealth) {
+        LD.Backend.probeHealth(1800).then(() => {
+          const tag = host.querySelector("#ocrAiTag");
+          if (tag) tag.outerHTML = aiTagHtml();
+        }).catch(() => {});
+      }
     }
   };
 
@@ -141,7 +155,7 @@
           <div style="display:flex;gap:6px">${conf}${srcTag}${corrected ? '<span class="tag tag-blue">按校正文本重批</span>' : ""}</div>
         </div>
         ${score}
-        <h4 style="margin:10px 0 6px;font-size:13.5px">转录原文（可编辑校对）</h4>
+        <h2 style="margin:10px 0 6px;font-size:13.5px">转录原文（可编辑校对）</h2>
         <textarea id="ocrTranscript" class="de" style="width:100%;min-height:90px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)">${esc(r.transcript || "")}</textarea>
         <div class="btn-row" style="margin-top:8px">
           <button class="btn btn-sm" id="ocrRecorrect">按校正文本重新批改</button>
@@ -152,8 +166,8 @@
           <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.9;color:var(--text-2)">${r.suggestions.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
         ${r.sample ? `<div class="divider"><span>德语示范</span></div><div class="de" style="font-size:13px;line-height:1.9;color:var(--text-2);white-space:pre-wrap">${esc(r.sample)}</div>` : ""}
       </div>
-      ${corr ? `<div class="card card-pad" style="margin-bottom:14px"><h4 style="margin:0 0 6px;font-size:13.5px">逐条修改（点右侧 ✕ 可加入错题本）</h4>${corr}</div>` : ""}
-      ${items ? `<div class="card card-pad"><h4 style="margin:0 0 6px;font-size:13.5px">逐题判定</h4>${items}</div>` : ""}`;
+      ${corr ? `<div class="card card-pad" style="margin-bottom:14px"><h2 style="margin:0 0 6px;font-size:13.5px">逐条修改（点右侧 ✕ 可加入错题本）</h2>${corr}</div>` : ""}
+      ${items ? `<div class="card card-pad"><h2 style="margin:0 0 6px;font-size:13.5px">逐题判定</h2>${items}</div>` : ""}`;
 
     host.querySelectorAll("[data-keep]").forEach(b => b.onclick = () => {
       const c = (r.corrections || [])[+b.dataset.keep];

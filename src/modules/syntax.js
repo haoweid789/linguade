@@ -59,11 +59,11 @@
           </div>
           <div>
             <div class="card card-pad" style="margin-bottom:12px">
-              <h4 style="margin:0 0 10px;font-size:13.5px">示例句</h4>
+              <h2 style="margin:0 0 10px;font-size:13.5px">示例句</h2>
               <div id="sampleList"></div>
             </div>
             <div class="card card-pad">
-              <h4 style="margin:0 0 10px;font-size:13.5px">图例</h4>
+              <h2 style="margin:0 0 10px;font-size:13.5px">图例</h2>
               <div style="display:flex;flex-wrap:wrap;gap:8px">
                 ${Object.keys(ROLE_COLOR).map(k => `<span class="tag" style="border-left:3px solid ${ROLE_COLOR[k]}">${k}</span>`).join("")}
               </div>
@@ -183,12 +183,12 @@
       </div>
       <div class="grid g2" style="margin-top:12px">
         <div class="card card-pad">
-          <h4 style="margin:0 0 10px;font-size:13.5px">结构判定</h4>
+          <h2 style="margin:0 0 10px;font-size:13.5px">结构判定</h2>
           ${r.structure.length ? r.structure.map(s => `<div style="font-size:13px;line-height:1.9">· <b>${s.k}</b>：${s.v}</div>`).join("")
         : `<div style="font-size:13px;color:var(--text-3)">简单句，注意动词第二位。</div>`}
         </div>
         <div class="card card-pad">
-          <h4 style="margin:0 0 10px;font-size:13.5px">成分分布</h4>
+          <h2 style="margin:0 0 10px;font-size:13.5px">成分分布</h2>
           <div id="roleBars"></div>
         </div>
       </div>`;

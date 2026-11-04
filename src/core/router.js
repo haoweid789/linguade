@@ -73,7 +73,7 @@
     return `<div class="card card-pad home-banner home-banner-${tone}" id="${id}" data-banner="${key}">
       <div class="banner-ic" aria-hidden="true">${icon}</div>
       <div class="banner-main"><div class="banner-title">${title}</div><div class="banner-body">${body}</div></div>
-      <div class="banner-acts">${action}<button type="button" class="banner-dismiss" data-banner-close="${key}">今天不再提示</button></div>
+      <div class="banner-acts">${action}<button type="button" class="banner-dismiss" data-banner-close="${key}">今天不再提示</button><button type="button" class="banner-dismiss banner-dismiss-forever" data-banner-forever="${key}" title="以后都不再显示这条提醒">不再提醒</button></div>
     </div>`;
   }
 
@@ -101,9 +101,11 @@
     const summary = packs.map(p => `${p.label} ${p.count || 0}${p.kind === "speech" && p.withAudio ? `（真人录音 ${p.withAudio}）` : ""}`).join(" · ");
     const shortLicense = l => /Tatoeba/i.test(l) ? "Tatoeba CC BY 2.0 FR（音频逐条许可）" : l;
     const licenses = [...new Set(packs.map(p => shortLicense(p.license || "")).filter(Boolean))].join(" / ");
+    /* 法务条款折叠到「来源与许可」里，不占学习者每天第一眼 */
+    const licDetails = licenses ? `<details class="banner-license"><summary>来源与许可</summary><div class="banner-license-body">${licenses} · 详见「关于 LinguaDE」。</div></details>` : "";
     return homeBanner("packBanner", "pack", "info", "📦",
       `${single ? "单文件版已内置" : "发现"} ${packs.length} 个内容包${total ? ` · 共 ${total} 条` : ""}`,
-      `${summary}${licenses ? `；许可：${licenses}` : ""}。${single ? "正文已随单文件打包，无需联网或配置后端。" : "导入后显示来源与许可。"}`,
+      `<div>${summary}。${single ? "正文已随单文件打包，无需联网或配置后端。" : "导入后显示来源与许可。"}</div>${licDetails}`,
       '<button class="btn btn-primary" id="importPacks">一键导入</button>');
   }
 
@@ -352,6 +354,12 @@
         const box = b.closest(".home-banner");
         if (box) box.remove();
         LD.UI.toast("今天不再提示，明天会重新出现", "ok");
+      });
+      host.querySelectorAll("[data-banner-forever]").forEach(b => b.onclick = () => {
+        LD.Store.dismissBannerForever(b.dataset.bannerForever);
+        const box = b.closest(".home-banner");
+        if (box) box.remove();
+        LD.UI.toast("已永久关闭这条提醒；需要恢复可在「设置 → 数据管理」中清除站点数据后重进", "ok");
       });
       const db = host.querySelector("#dueGoVocab");
       if (db) db.onclick = () => ctx.go("vocab");

@@ -25,12 +25,12 @@
           </div>
           <div>
             <div class="card card-pad" style="margin-bottom:12px">
-              <h4 style="margin:0 0 8px;font-size:13.5px">常见错误句库</h4>
+              <h2 style="margin:0 0 8px;font-size:13.5px">常见错误句库</h2>
               <div class="hint" style="margin-bottom:8px">点击直接填入左侧进行诊断练习，共 ${lib.length} 句。</div>
               <div id="libList" style="max-height:420px;overflow:auto"></div>
             </div>
             <div class="card card-pad">
-              <h4 style="margin:0 0 8px;font-size:13.5px">本模块规则覆盖</h4>
+              <h2 style="margin:0 0 8px;font-size:13.5px">本模块规则覆盖</h2>
               <div style="font-size:12.5px;line-height:2;color:var(--text-2)">
                 ${(window.LD_RULES.checks || []).map(c => `<div>· ${c.name}</div>`).join("")}
                 <div>· 完成时助动词（sein / haben）</div>
@@ -38,7 +38,7 @@
               </div>
             </div>
             <div class="card card-pad" style="margin-top:12px;border-color:var(--accent)">
-              <h4 style="margin:0 0 6px;font-size:13.5px">AI 知识点讲解</h4>
+              <h2 style="margin:0 0 6px;font-size:13.5px">AI 知识点讲解</h2>
               <div class="hint" style="margin:0 0 8px">按知识点生成中文讲解 + 3 道练习；AI 内容标注待校对。</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <select id="gAiPoint" style="flex:1;min-width:150px">
@@ -135,7 +135,7 @@
     if (!pts.length) return "";
     const levels = ["A1", "A2", "B1", "B2", "C1", "C2"].filter(lv => pts.some(p => p.lv === lv));
     return `<div class="card card-pad" style="margin-top:12px">
-      <h4 style="margin:0 0 6px;font-size:13.5px">语法速查 A1–C2</h4>
+      <h2 style="margin:0 0 6px;font-size:13.5px">语法速查 A1–C2</h2>
       <div class="hint" style="margin:0 0 8px">共 ${pts.length} 个语法点；按等级筛选，点击展开中文讲解、结构与例句。</div>
       <select id="gRefLevel" style="width:100%;margin-bottom:8px">
         <option value="">全部等级</option>

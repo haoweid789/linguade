@@ -380,7 +380,10 @@
         parsed.mode = mode;
         return parsed;
       })
-      .catch(e => ({ ok: false, reason: "failed", message: "图像批改失败：" + e.message }))
+      .catch(e => {
+        const friendly = window.LD.UI && window.LD.UI.netErr ? window.LD.UI.netErr(e) : String(e && e.message || e);
+        return { ok: false, reason: "failed", message: "图像批改失败：" + friendly };
+      })
       .finally(() => clearTimeout(timer));
   }
 

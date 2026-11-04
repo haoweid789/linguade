@@ -53,19 +53,33 @@
       try {
         const s = LD.Store.s;
         if (s.diagnosed || (s.log || []).length) return resolve();
-        if (!LD.Backend || !LD.Backend.ready()) return resolve();
-        LD.Backend.pullSync().then(j => {
-          if (j && j.snapshot && j.snapshot.diagnosed && LD.Store.restoreSnapshot(j.snapshot)) {
-            LD.UI.toast("已恢复云端学习档案", "ok");
-          }
-          resolve();
-        }).catch(() => resolve());
+        const doPull = () => {
+          if (!LD.Backend || !LD.Backend.ready()) return resolve();
+          LD.Backend.pullSync().then(j => {
+            if (j && j.snapshot && j.snapshot.diagnosed && LD.Store.restoreSnapshot(j.snapshot)) {
+              LD.UI.toast("已恢复云端学习档案", "ok");
+            }
+            resolve();
+          }).catch(() => resolve());
+        };
+        /* 先探测一次：探测通过才尝试接回云端档案，避免把未部署 /api 的静态托管当成后端 */
+        if (LD.Backend && LD.Backend.probeHealth) {
+          LD.Backend.probeHealth(1800).then(doPull).catch(doPull);
+        } else doPull();
+        return;
       } catch (e) { resolve(); }
     });
   }
 
   function bootApp() {
     if (LD.Store.s.cfg.theme === "dark") document.documentElement.classList.add("dark");
+
+    /* 后端就绪探测：后台跑一次并缓存；失败不影响任何功能（上层按离线口径展示） */
+    try {
+      if (LD.Backend && LD.Backend.probeHealth) {
+        LD.Backend.probeHealth(1800).catch(() => {});
+      }
+    } catch (e) { /* 探测失败不影响启动 */ }
 
     const check = LD.validateModules();
     if (check.noRender.length || check.noGroup.length || check.noOrder.length) {

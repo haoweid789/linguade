@@ -22,7 +22,7 @@
   --line-strong:#cdcec6;
   --text:#1f2328;
   --text-2:#4b514c;
-  --text-3:#6c736d;
+  --text-3:#5f665c;
   --brand:#2c3a55;       /* 墨蓝：正文链接与强调 */
   --brand-fill:#2c3a55;  /* 实心按钮底色：与白字对比度 ≥ 7 */
   --brand-hover:#222e45;
@@ -8444,12 +8444,16 @@ window.LD_PATH = [
     localBackupDay() {
       try { return localStorage.getItem("linguade.backup.day") || ""; } catch (e) { return ""; }
     },
-    /* 首页横幅「今天不再提示」：按本地日期记录，次日自动重新出现 */
+    /* 首页横幅「今天不再提示」：按本地日期记录，次日自动重新出现；
+       「不再提醒（永久）」：写下永久关闭标记，除非用户手动清；记录在浏览器本地 */
     bannerDismissed(key) {
-      try { return localStorage.getItem("linguade.banner." + key) === today(); } catch (e) { return false; }
+      try { return localStorage.getItem("linguade.banner." + key) === today() || localStorage.getItem("linguade.bannerforever." + key) === "1"; } catch (e) { return false; }
     },
     dismissBanner(key) {
       try { localStorage.setItem("linguade.banner." + key, today()); } catch (e) { }
+    },
+    dismissBannerForever(key) {
+      try { localStorage.setItem("linguade.bannerforever." + key, "1"); } catch (e) { }
     },
     markExported() { Store.s.lastExportAt = Date.now(); save(); },
     reportContent(de, fields) {
@@ -9677,13 +9681,13 @@ window.LD_PATH = [
        - HLR 半衰期模型（本项目，复现 Duolingo Settles & Meeder, ACL 2016）
        - SM-2（SuperMemo 1987 原始规则：I(1)=1, I(2)=6, I(n)=I(n-1)×EF，EF∈[1.3,2.5]，q<3 重置）
        - Leitner 五盒系统（1972：间隔 1/2/4/8/16 天，答错降回第一盒）
-       - FSRS 三参数（稳定性 S / 难度 D / 可提取性 R；间隔 ≈ R 降到目标保持率 0.9 时的天数 S）
+       - DSR 三参数（自研简化，思路同 FSRS；稳定性 S / 难度 D，无难度均值回归，参数为经验值）
      每个词条有隐藏的「词质 h_true」（决定其记忆可达上限与初始稳定性），
      调度器只能按自己的规则决定何时复习；复习成功概率由真实记忆动力学
      p = 2^(-Δ/s) 决定（s 随成功复习增强、随失败衰减）。
      输出：总复习量 / 平均记忆保持率 / 遗忘事故率 / 峰值日负担 / 积压放弃。 */
 
-  /* FSRS 间隔：由稳定性 S 与目标保持率 R 反推下次复习天数（R=0.9 ⇒ S；R 高 ⇒ 更密） */
+  /* DSR 间隔：由稳定性 S 与目标保持率 R 反推下次复习天数（R=0.9 ⇒ S；R 高 ⇒ 更密） */
   function fsrsInterval(s, r) {
     const R = clamp(r || FSRS_DESIRED_R, 0.5, 0.99);
     return Math.max(0.5, s / FSRS_FACTOR * (Math.pow(R, 1 / FSRS_DECAY) - 1));
@@ -9700,14 +9704,14 @@ window.LD_PATH = [
 
   const LEITNER_INTERVAL = [1, 2, 4, 8, 16];   // Leitner 五盒复习间隔（天）
   const HLR_DUE_AT = 0.9;                       // 回忆概率降到 90% 即触发复习
-  const FSRS_DESIRED_R = 0.9;                   // FSRS 默认目标保持率（此设定下间隔 ≈ 稳定性 S）
-  /* FSRS 间隔公式（Anki / FSRS-rs）：interval = S / FACTOR × (R^(1/DECAY) − 1)
+  const FSRS_DESIRED_R = 0.9;                   // DSR 默认目标保持率（此设定下间隔 ≈ 稳定性 S）
+  /* DSR 间隔公式（沿用 FSRS 论文形式，自研简化实现）：interval = S / FACTOR × (R^(1/DECAY) − 1)
      FACTOR = 0.9^(1/DECAY) − 1；DECAY = −0.5（FSRS-4.5 遗忘曲线形状）
      性质：R=0.9 时 interval = S；R 越高间隔越短（复习越密），R 越低间隔越长。 */
   const FSRS_DECAY = -0.5;
   const FSRS_FACTOR = Math.pow(0.9, 1 / FSRS_DECAY) - 1;
   const SCHED = ["hlr", "sm2", "leitner", "fsrs"];   // 沙盘对比的调度器集合
-  const SCHED_NM = { hlr: "HLR 半衰期模型", sm2: "SM-2", leitner: "Leitner 五盒", fsrs: "FSRS 三参数" };
+  const SCHED_NM = { hlr: "HLR 半衰期模型", sm2: "SM-2", leitner: "Leitner 五盒", fsrs: "DSR 调度器（简化）" };
   const RET_KEY = { hlr: "retHlr", sm2: "retSm2", leitner: "retLeitner", fsrs: "retFsrs" };
 
   function sandboxSim(opts) {
@@ -9718,7 +9722,7 @@ window.LD_PATH = [
     const n = Math.max(10, opts.n || 100);
     const cap = opts.cap || 40;                 // 每日复习量上限（真实用户每日承受能力）
     const speed = opts.speed || "mid";          // fast / mid / slow：虚拟学生遗忘速度
-    const retention = clamp(opts.retention || FSRS_DESIRED_R, 0.7, 0.97);  // 沙盘 FSRS 目标保持率
+    const retention = clamp(opts.retention || FSRS_DESIRED_R, 0.7, 0.97);  // 沙盘 DSR 目标保持率
     const rng = mulberry32(seed);
     const expSample = mean => -Math.log(1 - rng()) * mean;
     const H = speed === "fast" ? { base: 1.2, scale: 2.2 }
@@ -9758,7 +9762,7 @@ window.LD_PATH = [
           } else if (key === "leitner") {
             if (delta >= LEITNER_INTERVAL[st.box]) due.push({ i, pri: st.box });
           } else {
-            /* FSRS：按「目标保持率」反推下次复习间隔（Anki/FSRS-rs 公式），而非固定 0.9 */
+            /* DSR：按「目标保持率」反推下次复习间隔（FSRS 论文公式形式），而非固定 0.9 */
             const iv = fsrsInterval(st.s, retention);
             if (delta >= iv) due.push({ i, pri: -delta / iv });
           }
@@ -9783,7 +9787,7 @@ window.LD_PATH = [
           } else if (key === "leitner") {
             st.box = ok ? Math.min(4, st.box + 1) : 0;              // 答错降回第一盒
           } else if (key === "fsrs") {
-            // FSRS 三参数：稳定性 S、难度 D(1–10)、可提取性 R
+            // DSR 三参数（自研简化，非真 FSRS）：稳定性 S、难度 D(1–10)
             const r = Math.pow(2, -delta / st.s);                  // 复习时刻的回忆概率
             if (ok) {
               const dFac = (11 - st.d) / 10;                       // 难度越低，稳定性增益越大
@@ -10500,7 +10504,10 @@ window.LD_PATH = [
         parsed.mode = mode;
         return parsed;
       })
-      .catch(e => ({ ok: false, reason: "failed", message: "图像批改失败：" + e.message }))
+      .catch(e => {
+        const friendly = window.LD.UI && window.LD.UI.netErr ? window.LD.UI.netErr(e) : String(e && e.message || e);
+        return { ok: false, reason: "failed", message: "图像批改失败：" + friendly };
+      })
       .finally(() => clearTimeout(timer));
   }
 
@@ -10633,6 +10640,25 @@ window.LD_PATH = [
   const S = () => LD.Store.s;
   const fmtTime = t => t ? new Date(+t).toLocaleString("zh-CN") : "未知";
 
+  /* 网络错误 → 白话（学习者界面永不出现裸 HTTP 状态码；管理员诊断页另有原始细节） */
+  function netErr(e) {
+    const m = String((e && e.message) || e || "");
+    if (/Failed to fetch|NetworkError|Load failed|ERR_INTERNET|abort|timed? ?out|超时/i.test(m)) return "网络不通，或后端没有响应";
+    if (/后端未配置大模型/.test(m)) return "后端还没有配置大模型";
+    const http = m.match(/HTTP\s*(\d{3})/i);
+    if (http) {
+      const n = +http[1];
+      if (n === 404) return "后端接口不存在（网站可能没有部署 /api）";
+      if (n === 501) return "后端还没有配置大模型通道";
+      if (n === 422) return "请求被后端拒绝（格式不对）";
+      if (n === 400) return "请求被后端拒绝";
+      if (n === 401 || n === 403) return "没有通过后端的身份验证";
+      if (n >= 500) return "后端服务出错了，稍后再试";
+      return "请求没有成功";
+    }
+    return m || "未知原因";
+  }
+
   function toast(msg, type) {
     const wrap = document.getElementById("toastWrap");
     if (!wrap) return;
@@ -10715,7 +10741,7 @@ window.LD_PATH = [
       box.innerHTML = chip(!!h.ok, "后端") + chip(!!h.llm, "大模型") +
         chip(!!h.asr, "语音转写") + chip(!!h.redis, "Redis 缓存");
     }).catch(e => {
-      box.innerHTML = `<span class="tag tag-danger">后端不可达：${e.message}</span>`;
+      box.innerHTML = `<span class="tag tag-danger">后端不可达：${netErr(e)}</span>`;
     });
   }
 
@@ -10723,6 +10749,17 @@ window.LD_PATH = [
   function bindSettings() {
     const drawer = document.getElementById("settingsDrawer");
     const mask = document.getElementById("drawerMask");
+    if (drawer) {
+      /* 表单无障碍：.form-row 里 label 与控件没有 for/id 绑定，统一补 aria-label（屏幕阅读器可读） */
+      drawer.querySelectorAll(".form-row").forEach(row => {
+        const lab = row.querySelector("label");
+        const ctrl = row.querySelector("input, select, textarea");
+        if (lab && ctrl && !ctrl.getAttribute("aria-label")) {
+          const txt = String(lab.textContent || "").replace(/\s+/g, " ").trim();
+          if (txt) ctrl.setAttribute("aria-label", txt.replace(/\s*[▲▼?]*$/, ""));
+        }
+      });
+    }
     const backupStatus = document.getElementById("backupStatus");
     const paintBackupStatus = () => {
       if (!backupStatus) return;
@@ -10953,7 +10990,7 @@ window.LD_PATH = [
         const m = (r && r.merge) || { added: 0, updated: 0 };
         toast(`已同步：合并云端记录（新增 ${m.added} 条 · 更新 ${m.updated} 条）`, "ok");
         if (m.added || m.updated) setTimeout(() => location.reload(), 700);
-      }).catch(e => toast("同步失败：" + e.message, "err"))
+      }).catch(e => toast("同步失败：" + netErr(e), "err"))
         .finally(() => { syncBtn.disabled = false; });
     };
 
@@ -10977,7 +11014,7 @@ window.LD_PATH = [
     host.querySelectorAll("[data-tab]").forEach(b => { b.onclick = () => LD.router.go(b.dataset.tab); });
   }
 
-  LD.UI = { toast, updateChips, bindSettings, bindShell, moduleTabs };
+  LD.UI = { toast, updateChips, bindSettings, bindShell, moduleTabs, netErr };
 })();
 
 </script>
@@ -11871,7 +11908,7 @@ window.LD_PATH = [
     return `<div class="card card-pad home-banner home-banner-${tone}" id="${id}" data-banner="${key}">
       <div class="banner-ic" aria-hidden="true">${icon}</div>
       <div class="banner-main"><div class="banner-title">${title}</div><div class="banner-body">${body}</div></div>
-      <div class="banner-acts">${action}<button type="button" class="banner-dismiss" data-banner-close="${key}">今天不再提示</button></div>
+      <div class="banner-acts">${action}<button type="button" class="banner-dismiss" data-banner-close="${key}">今天不再提示</button><button type="button" class="banner-dismiss banner-dismiss-forever" data-banner-forever="${key}" title="以后都不再显示这条提醒">不再提醒</button></div>
     </div>`;
   }
 
@@ -11899,9 +11936,11 @@ window.LD_PATH = [
     const summary = packs.map(p => `${p.label} ${p.count || 0}${p.kind === "speech" && p.withAudio ? `（真人录音 ${p.withAudio}）` : ""}`).join(" · ");
     const shortLicense = l => /Tatoeba/i.test(l) ? "Tatoeba CC BY 2.0 FR（音频逐条许可）" : l;
     const licenses = [...new Set(packs.map(p => shortLicense(p.license || "")).filter(Boolean))].join(" / ");
+    /* 法务条款折叠到「来源与许可」里，不占学习者每天第一眼 */
+    const licDetails = licenses ? `<details class="banner-license"><summary>来源与许可</summary><div class="banner-license-body">${licenses} · 详见「关于 LinguaDE」。</div></details>` : "";
     return homeBanner("packBanner", "pack", "info", "📦",
       `${single ? "单文件版已内置" : "发现"} ${packs.length} 个内容包${total ? ` · 共 ${total} 条` : ""}`,
-      `${summary}${licenses ? `；许可：${licenses}` : ""}。${single ? "正文已随单文件打包，无需联网或配置后端。" : "导入后显示来源与许可。"}`,
+      `<div>${summary}。${single ? "正文已随单文件打包，无需联网或配置后端。" : "导入后显示来源与许可。"}</div>${licDetails}`,
       '<button class="btn btn-primary" id="importPacks">一键导入</button>');
   }
 
@@ -12151,6 +12190,12 @@ window.LD_PATH = [
         if (box) box.remove();
         LD.UI.toast("今天不再提示，明天会重新出现", "ok");
       });
+      host.querySelectorAll("[data-banner-forever]").forEach(b => b.onclick = () => {
+        LD.Store.dismissBannerForever(b.dataset.bannerForever);
+        const box = b.closest(".home-banner");
+        if (box) box.remove();
+        LD.UI.toast("已永久关闭这条提醒；需要恢复可在「设置 → 数据管理」中清除站点数据后重进", "ok");
+      });
       const db = host.querySelector("#dueGoVocab");
       if (db) db.onclick = () => ctx.go("vocab");
       const backupBtn = host.querySelector("#homeExportBackup");
@@ -12282,8 +12327,35 @@ window.LD_PATH = [
   const LD = (window.LD = window.LD || {});
   const cfg = () => LD.Store.s.cfg;
   const base = () => String(cfg().backend || "").replace(/\/+$/, "");
-  /* 地址留空 = 与站点同源（nginx 反代 /api），file:// 打开时无后端可用 */
-  const ready = () => !!base() || /^https?:$/.test(location.protocol);
+  /* 后端就绪状态：只认「探测结果」，不认协议正则。
+     显式配置了后端地址（或 nginx 反代同源部署、且已探测通过）才算 ready；
+     file:// 与纯静态托管（无 /api 或 /api 不可达）一律不谎称"后端可用"。 */
+  const probeState = { at: 0, ok: null };           // ok: null 未知 | true | false
+  const PROBE_TTL = 60000, PROBE_FAIL_TTL = 300000; // 成功 60s 内有效；失败缓存 5 分钟避免风暴
+  /* 同源 + 本地回环（e2e 静态服务器 / 本地静态托管）通常没有 /api：探测只会拿到 404 并污染控制台，
+     直接判为「无后端」。用 docker-compose 在 localhost 起整站、确实有 /api 时，请在设置里显式填写
+     后端地址（ready() 会直接信任，不再探测）。与 src/auth.js 的本地主机跳过同口径。 */
+  const LOOPBACK_HOST = /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\]|::1)$/i;
+  function probeHealth(timeoutMs) {
+    if (!/^https?:$/.test(location.protocol)) return Promise.resolve(false);
+    if (!base() && LOOPBACK_HOST.test(location.hostname || "")) return Promise.resolve(false);
+    const now = Date.now();
+    if (probeState.ok !== null && now - probeState.at < (probeState.ok ? PROBE_TTL : PROBE_FAIL_TTL)) {
+      return Promise.resolve(probeState.ok);
+    }
+    const t = withTimeout(timeoutMs || 1800);
+    return fetch(base() + "/api/health", { signal: t.signal })
+      .then(r => !!(r && r.ok))
+      .catch(() => false)
+      .then(ok => { t.done(); probeState.at = Date.now(); probeState.ok = ok; return ok; });
+  }
+  const healthState = () => {
+    if (base()) return "configured";                 // 显式配置了后端地址：信任用户，请求失败会如实报错
+    if (!/^https?:$/.test(location.protocol)) return "off";
+    return probeState.ok === true ? "ok" : probeState.ok === false ? "off" : "unknown";
+  };
+  /* 就绪 = 显式配置了地址，或（同源 + 最近一次探测通过） */
+  const ready = () => !!base() || healthState() === "ok";
   /* 后端契约必填的设备标识（backend/app/schemas.py 各请求模型均要求 open_id） */
   const oid = () => (LD.Store && LD.Store.s && LD.Store.s.open_id) || "";
 
@@ -12507,7 +12579,7 @@ window.LD_PATH = [
     } catch (e) { return null; }
   }
 
-  LD.Backend = { ready, base, health, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
+  LD.Backend = { ready, base, health, healthState, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
 })();
 
 </script>
@@ -12724,7 +12796,7 @@ window.LD_PATH = [
 
   function pick(i, q, box, oBox, ctx) {
     const ok = i === q.a;
-    answers.push({ id: q.id, ok, type: q.type, ability: q.ability, ms: Date.now() - started });
+    answers.push({ id: q.id, ok, type: q.type, ability: q.ability, ms: Date.now() - started, picked: i });
     /* 诊断是「测量」不是「练习」：type=diagnose 不进每日任务，noXP 不产生经验值，
        避免新用户首日任务被诊断答案点亮、XP 虚高（真实练习的成长感知被稀释） */
     window.LD.Store.logAnswer({ type: "diagnose", ability: q.ability, ok, ms: 12000, item: q.id, noXP: true });
@@ -12778,9 +12850,9 @@ window.LD_PATH = [
         <div class="card card-pad stat"><div class="k">建议每日投入</div><div class="v">${min}<small>分钟</small></div><div class="s">系统已写入设置</div></div>
       </div>
       <div class="grid g2" style="margin-top:14px">
-        <div class="card card-pad"><h4 style="margin:0 0 10px">能力雷达</h4><div id="rd"></div></div>
+        <div class="card card-pad"><h2 style="margin:0 0 10px">能力雷达</h2><div id="rd"></div></div>
         <div class="card card-pad">
-          <h4 style="margin:0 0 10px">接下来的动作</h4>
+          <h2 style="margin:0 0 10px">接下来的动作</h2>
           <ol style="margin:0;padding-left:18px;line-height:2;font-size:13.5px">
             <li>优先补足薄弱项：<b>${focus.join("、")}</b></li>
             <li>已为你在「单词练习」生成今日 ${Math.min(20, 10 + correct)} 词的个性化队列</li>
@@ -12831,11 +12903,10 @@ window.LD_PATH = [
       let n = 0;
       answers.filter(a => !a.ok).forEach(a => {
         const q = qMap.get(a.id);
-        if (!q) return;
-        const i = q.opts.findIndex((o, idx) => idx === q.a) >= 0 ? q.a : 0;
+        if (!q || a.picked == null) return;
         window.LD.Store.addWrong({
-          module: "诊断", type: q.type, wrong: q.opts[q.a] === undefined ? "" : q.opts.find((_, idx) => idx !== q.a) || q.opts[0],
-          right: q.opts[q.a], source: q.q, why: q.why
+          module: "诊断", type: q.type, wrong: q.opts[a.picked], right: q.opts[q.a],
+          source: q.q, why: q.why
         });
         n++;
       });
@@ -12846,7 +12917,7 @@ window.LD_PATH = [
     host.querySelector("#redoDiag").onclick = async () => {
       const proceed = await (window.LD.Auth && window.LD.Auth.resetDiagnosed ? window.LD.Auth.resetDiagnosed() : Promise.resolve(true));
       if (!proceed) return;
-      S().wrong = (S().wrong || []).filter(w => w.module !== "诊断");
+      /* 不擅自清理用户已存入错题本的诊断错题 */
       S().diagnosed = false;
       window.LD.Store.save();
       cur = 0; answers = []; started = Date.now();
@@ -12931,7 +13002,7 @@ window.LD_PATH = [
             </div>
           </div>
           <div class="card card-pad" style="align-self:flex-start">
-            <h4 style="margin:0 0 8px;font-size:13.5px">本次回顾</h4>
+            <h2 style="margin:0 0 8px;font-size:13.5px">本次回顾</h2>
             <div id="recap" class="hint">完成第一张卡片后显示。</div>
             <div class="divider"><span>今日数据</span></div>
             <div id="todayBox"></div>
@@ -13160,12 +13231,12 @@ window.LD_PATH = [
           </div>
           <div>
             <div class="card card-pad" style="margin-bottom:12px">
-              <h4 style="margin:0 0 8px;font-size:13.5px">常见错误句库</h4>
+              <h2 style="margin:0 0 8px;font-size:13.5px">常见错误句库</h2>
               <div class="hint" style="margin-bottom:8px">点击直接填入左侧进行诊断练习，共 ${lib.length} 句。</div>
               <div id="libList" style="max-height:420px;overflow:auto"></div>
             </div>
             <div class="card card-pad">
-              <h4 style="margin:0 0 8px;font-size:13.5px">本模块规则覆盖</h4>
+              <h2 style="margin:0 0 8px;font-size:13.5px">本模块规则覆盖</h2>
               <div style="font-size:12.5px;line-height:2;color:var(--text-2)">
                 ${(window.LD_RULES.checks || []).map(c => `<div>· ${c.name}</div>`).join("")}
                 <div>· 完成时助动词（sein / haben）</div>
@@ -13173,7 +13244,7 @@ window.LD_PATH = [
               </div>
             </div>
             <div class="card card-pad" style="margin-top:12px;border-color:var(--accent)">
-              <h4 style="margin:0 0 6px;font-size:13.5px">AI 知识点讲解</h4>
+              <h2 style="margin:0 0 6px;font-size:13.5px">AI 知识点讲解</h2>
               <div class="hint" style="margin:0 0 8px">按知识点生成中文讲解 + 3 道练习；AI 内容标注待校对。</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <select id="gAiPoint" style="flex:1;min-width:150px">
@@ -13270,7 +13341,7 @@ window.LD_PATH = [
     if (!pts.length) return "";
     const levels = ["A1", "A2", "B1", "B2", "C1", "C2"].filter(lv => pts.some(p => p.lv === lv));
     return `<div class="card card-pad" style="margin-top:12px">
-      <h4 style="margin:0 0 6px;font-size:13.5px">语法速查 A1–C2</h4>
+      <h2 style="margin:0 0 6px;font-size:13.5px">语法速查 A1–C2</h2>
       <div class="hint" style="margin:0 0 8px">共 ${pts.length} 个语法点；按等级筛选，点击展开中文讲解、结构与例句。</div>
       <select id="gRefLevel" style="width:100%;margin-bottom:8px">
         <option value="">全部等级</option>
@@ -13441,7 +13512,7 @@ window.LD_PATH = [
         </div>
         <div class="chat-room">
           <aside class="card card-pad chat-set">
-            <h4 class="chat-panel-title">对话设置</h4>
+            <h2 class="chat-panel-title">对话设置</h2>
             <div class="set-label">人设选择</div>
             <div id="personas">${PERSONAS.map(p => `
               <button class="persona-item" data-persona="${p.id}" aria-pressed="false">
@@ -13471,7 +13542,7 @@ window.LD_PATH = [
           </section>
 
           <aside class="card card-pad chat-vocab">
-            <h4 class="chat-panel-title">生词本快捷区</h4>
+            <h2 class="chat-panel-title">生词本快捷区</h2>
             <button class="btn btn-block" id="addWordBtn">加入单词本</button>
             <form id="quickWordForm" class="quick-word-form" hidden>
               <input id="quickWordIn" placeholder="输入德语单词…" autocomplete="off">
@@ -14000,26 +14071,26 @@ window.LD_PATH = [
             <div class="dim-bar"><i style="width:${v}%"></i></div><div class="s">${v}</div></div>`).join("")}
         </div>
         <div class="grid g2" style="margin-top:16px">
-          <div class="report-sec"><h4>📊 错误类型分布</h4>
+          <div class="report-sec"><h2>📊 错误类型分布</h2>
             ${rep.errorTypes.length ? `<div id="crBars"></div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${rep.errorTypes.map(e => `<span class="tag ${e.type === topType ? "tag-warn" : ""}">${esc(e.type)} × ${e.n}</span>`).join("")}</div>`
         : `<p>本轮没有发现明显语法问题。</p>`}
           </div>
-          <div class="report-sec"><h4>🔁 重复错误</h4>
+          <div class="report-sec"><h2>🔁 重复错误</h2>
             ${rep.repeats.length ? rep.repeats.map(r => `<p>· ${esc(r.wrong || r.why)}（${r.n} 次）${r.fix ? `<span style="color:var(--text-3)"> → ${esc(r.fix)}</span>` : ""}</p>`).join("")
         : `<p>没有重复出现同一错误。</p>`}
           </div>
         </div>
-        <div class="report-sec"><h4>📒 本轮新词（${rep.newWords.length}）</h4>
+        <div class="report-sec"><h2>📒 本轮新词（${rep.newWords.length}）</h2>
           ${rep.newWords.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${rep.newWords.map(w => `<span class="tag"><b class="de">${esc(w.de)}</b>${w.zh ? " " + esc(w.zh) : ""}</span>`).join("")}</div>`
         : `<p>本轮没有收藏生词 —— 点击对话中的德语单词即可收藏。</p>`}
         </div>
-        <div class="report-sec"><h4>🎯 下一步</h4>
+        <div class="report-sec"><h2>🎯 下一步</h2>
           <div class="btn-row">${rep.next.map(n => `<button class="btn btn-sm" data-cr-go="${esc(n.route)}"${n.scene ? ` data-cr-scene="${esc(n.scene)}"` : ""}>${esc(n.text)}</button>`).join("")}</div>
         </div>
-        ${rep.advice && rep.advice.length ? `<div class="report-sec"><h4>🧭 教练建议</h4>${rep.advice.map(a => `<p>· ${esc(a)}</p>`).join("")}</div>` : ""}
-        ${rep.rewrite ? `<div class="report-sec"><h4>✍️ 改写示范</h4><p class="de" style="font-size:14px;line-height:1.8">${esc(rep.rewrite)}</p></div>` : ""}
-        <div class="report-sec"><h4>📝 总评</h4><p>${esc(rep.summary)}</p></div>
+        ${rep.advice && rep.advice.length ? `<div class="report-sec"><h2>🧭 教练建议</h2>${rep.advice.map(a => `<p>· ${esc(a)}</p>`).join("")}</div>` : ""}
+        ${rep.rewrite ? `<div class="report-sec"><h2>✍️ 改写示范</h2><p class="de" style="font-size:14px;line-height:1.8">${esc(rep.rewrite)}</p></div>` : ""}
+        <div class="report-sec"><h2>📝 总评</h2><p>${esc(rep.summary)}</p></div>
         <div class="btn-row" style="margin-top:14px">
           <button class="btn btn-primary" id="crAgain">再来一轮</button>
           <button class="btn" id="crWeak">去弱点突破</button>
@@ -14097,7 +14168,7 @@ window.LD_PATH = [
       .catch(e => {
         const t = host.querySelector("#typing"); if (t) t.remove();
         sending = false;
-        toast(`中文翻译不可用：${e.message}。请用德语输入，或在设置中配置 AI 通道。`, "err");
+        toast(`中文翻译不可用：${window.LD.UI && window.LD.UI.netErr ? window.LD.UI.netErr(e) : String(e && e.message || e)}。请用德语输入，或在设置中配置 AI 通道。`, "err");
       });
   }
 
@@ -14147,8 +14218,9 @@ window.LD_PATH = [
         /* 不再自动写入错题本：规则误报不应固化为"错题"，用户可自行存入 */
       }
       if (backendErr) {
-        const reason = String(backendErr.message || backendErr).slice(0, 160);
-        tip = `【本地规则】后端 AI 失败：${reason}` + (tip ? " ｜ " + tip : "");
+        const friendly = window.LD.UI && window.LD.UI.netErr ? window.LD.UI.netErr(backendErr) : String(backendErr && backendErr.message || backendErr);
+        const reason = String(friendly).slice(0, 80);
+        tip = `【本地规则】后端不可用：${reason}` + (tip ? " ｜ " + tip : "");
       } else if (!real.length && !tip) {
         tip = persona().tip;
       }
@@ -14300,18 +14372,23 @@ window.LD_PATH = [
       const browserAsr = !!(window.SpeechRecognition || window.webkitSpeechRecognition) && /^https?:$/.test(location.protocol);
       const asrReady = !!(window.LD.ASR && LD.ASR.canRecord());
       const localCapture = !!(window.LD.ASR && LD.ASR.canCapture && LD.ASR.canCapture());
-      const mode = asrReady ? "auto" : browserAsr ? "browser" : localCapture ? "record" : "manual";
+      const hs = (window.LD.Backend && LD.Backend.healthState) ? LD.Backend.healthState() : "off";
+      const mode = hs === "unknown" ? "checking" : asrReady ? "auto" : browserAsr ? "browser" : localCapture ? "record" : "manual";
       const modeText = {
+        checking: "正在检测后端通道…（若后端已部署，几秒后这里会变成「就绪」）",
         auto: "华为云/后端 Whisper 转写已就绪：录音 → 转写 → 内容分 + 音素近似发音分。",
         browser: "浏览器语音识别：识别文本后评分；识别依赖云端时断网会失效。",
         record: "当前环境只能本地录音回放：请先录音回听，再手动转写文本评分；不声称自动评估发音。",
         manual: "当前环境无法录音：只能手动输入文本，评分为内容分，不评你的实际发音。"
       }[mode];
+      if (mode === "checking" && window.LD.Backend && LD.Backend.probeHealth) {
+        LD.Backend.probeHealth(1800).then(() => ctx.go("speech")).catch(() => ctx.go("speech"));
+      }
       host.innerHTML = `
         <div class="page-head"><h1>口语测评</h1>
           <p>跟读录音 → 转写 → 内容分与发音分分开报告；所有分数均为辅助参考，不代表官方水平认定。</p></div>
-        <div class="card card-pad" style="margin-bottom:14px;border-color:${mode === "auto" || mode === "browser" ? "var(--brand)" : "var(--accent)"};background:${mode === "auto" || mode === "browser" ? "var(--brand-soft)" : "var(--warn-soft)"}">
-          <div style="font-size:13px;line-height:1.75">${mode === "auto" || mode === "browser" ? "🎙" : "⚠"} ${modeText}</div>
+        <div class="card card-pad" style="margin-bottom:14px;border-color:${mode === "auto" || mode === "browser" ? "var(--brand)" : mode === "checking" ? "var(--line)" : "var(--accent)"};background:${mode === "auto" || mode === "browser" ? "var(--brand-soft)" : mode === "checking" ? "var(--panel-2)" : "var(--warn-soft)"}">
+          <div style="font-size:13px;line-height:1.75">${mode === "auto" || mode === "browser" ? "🎙" : mode === "checking" ? "…" : "⚠"} ${modeText}</div>
         </div>
         <div class="grid" style="grid-template-columns:1fr 320px">
           <div class="card card-pad">
@@ -14339,11 +14416,11 @@ window.LD_PATH = [
           </div>
           <div>
             <div class="card card-pad" style="margin-bottom:12px">
-              <h4 style="margin:0 0 8px;font-size:13.5px">练习句单（共 ${pool().length} 句 · 精选 + 词库例句 + 内容包）</h4>
+              <h2 style="margin:0 0 8px;font-size:13.5px">练习句单（共 ${pool().length} 句 · 精选 + 词库例句 + 内容包）</h2>
               <div id="lineList" style="max-height:330px;overflow:auto"></div>
             </div>
             <div class="card card-pad">
-              <h4 style="margin:0 0 8px;font-size:13.5px">评分维度说明</h4>
+              <h2 style="margin:0 0 8px;font-size:13.5px">评分维度说明</h2>
               <div style="font-size:12.5px;line-height:1.9;color:var(--text-2)">
                 <div><b>内容分</b>：识别文本与原文的词错率（WER）+ 流利度</div>
                 <div><b>发音分</b>：转写文本 → 规则式音素序列对比（近似，不是声学模型）</div>
@@ -14876,7 +14953,7 @@ window.LD_PATH = [
         <div class="grid" style="grid-template-columns:1fr 260px">
           <div class="card card-pad" id="stage"></div>
           <div class="card card-pad" style="align-self:flex-start">
-            <h4 style="margin:0 0 10px;font-size:13.5px">${MODES[mode].nm}</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">${MODES[mode].nm}</h2>
             <div style="font-size:12.5px;line-height:1.9;color:var(--text-2)">${MODES[mode].desc}</div>
             <div class="divider"><span>本轮</span></div>
             <div id="board"></div>
@@ -15420,7 +15497,7 @@ window.LD_PATH = [
         <div class="grid" style="grid-template-columns:1fr 260px">
           <div class="card card-pad" id="quiz"></div>
           <div class="card card-pad" style="align-self:flex-start">
-            <h4 style="margin:0 0 10px;font-size:13.5px">${TYPES[type].nm} · 规则要点</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">${TYPES[type].nm} · 规则要点</h2>
             <div id="cheat" style="font-size:12.5px;line-height:1.9;color:var(--text-2)"></div>
             <div class="divider"><span>本轮战绩</span></div>
             <div id="board"></div>
@@ -15640,7 +15717,7 @@ window.LD_PATH = [
 
         <div class="grid g2" style="margin-bottom:14px">
           <div class="card card-pad">
-            <h4 style="margin:0 0 10px;font-size:13.5px">当前弱点信号</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">当前弱点信号</h2>
             ${wp.byType.length ? `<table class="tbl"><thead><tr><th>题型</th><th>题量</th><th>正确率</th><th>状态</th></tr></thead><tbody>
               ${wp.byType.slice(0, 6).map(t => `<tr><td>${esc(t.key)}</td><td>${t.total}</td><td>${t.acc}%</td>
                 <td><span class="tag ${t.acc >= 80 ? "tag-ok" : t.acc >= 60 ? "tag-warn" : "tag-danger"}">${t.acc >= 80 ? "稳固" : t.acc >= 60 ? "波动" : "薄弱"}</span></td></tr>`).join("")}
@@ -15651,7 +15728,7 @@ window.LD_PATH = [
             </div>
           </div>
           <div class="card card-pad">
-            <h4 style="margin:0 0 10px;font-size:13.5px">可组成的题目来源</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">可组成的题目来源</h2>
             <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
               <div class="list-item"><div class="main"><div class="t1">✕ 错题本待重练</div><div class="t2">自动沉淀的错题，优先正确率最低的题型</div></div><b>${sig.pending.length}</b></div>
               <div class="list-item"><div class="main"><div class="t1">▤ HLR 濒危词条</div><div class="t2">回忆概率已降到 ${Math.round((S().cfg.retention || 0.9) * 100)}% 以下的词</div></div><b>${sig.hlrDue.length}</b></div>
@@ -16162,36 +16239,36 @@ window.LD_PATH = [
           <div class="card card-pad stat"><div class="k">待复习词条</div><div class="v">${due}</div><div class="s">间隔重复队列</div></div>
         </div>
         <div class="grid g2" style="margin-bottom:14px">
-          <div class="card card-pad"><h4 style="margin:0 0 10px;font-size:13.5px">近 14 天正确率趋势</h4><div id="trend"></div></div>
-          <div class="card card-pad"><h4 style="margin:0 0 10px;font-size:13.5px">六维能力画像</h4>
+          <div class="card card-pad"><h2 style="margin:0 0 10px;font-size:13.5px">近 14 天正确率趋势</h2><div id="trend"></div></div>
+          <div class="card card-pad"><h2 style="margin:0 0 10px;font-size:13.5px">六维能力画像</h2>
             <div id="radar"></div>
             <div class="hint" style="text-align:center;margin-top:-6px">最薄弱：${weak.weakest.map(w => nameOf(w.key)).join(" / ")}</div></div>
         </div>
         <div class="grid g2" style="margin-bottom:14px">
           <div class="card card-pad">
-            <h4 style="margin:0 0 10px;font-size:13.5px">分类正确率</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">分类正确率</h2>
             ${weak.byType.length ? `<table class="tbl"><thead><tr><th>类型</th><th>题量</th><th>正确率</th><th>状态</th></tr></thead><tbody>
-              ${weak.byType.map(t => `<tr><td>${t.key}</td><td>${t.total}</td><td>${t.acc}%</td>
+              ${weak.byType.map(t => `<tr><td>${typeLabel(t.key)}</td><td>${t.total}</td><td>${t.acc}%</td>
                 <td><span class="tag ${t.acc >= 80 ? "tag-ok" : t.acc >= 60 ? "tag-warn" : "tag-danger"}">${t.acc >= 80 ? "稳固" : t.acc >= 60 ? "波动" : "薄弱"}</span></td></tr>`).join("")}
             </tbody></table>` : `<div class="empty"><div class="big">▥</div><strong>暂无分类数据</strong><p>先去做一轮练习，正确率分类会自动生成。</p></div>`}
           </div>
           <div class="card card-pad">
-            <h4 style="margin:0 0 10px;font-size:13.5px">近 8 周学习时长（分钟）</h4><div id="weekBars"></div>
+            <h2 style="margin:0 0 10px;font-size:13.5px">近 8 周学习时长（分钟）</h2><div id="weekBars"></div>
           </div>
         </div>
         <div class="grid g2" style="margin-bottom:14px">
           <div class="card card-pad">
-            <h4 style="margin:0 0 10px;font-size:13.5px">BKT 知识点掌握度分布</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">BKT 知识点掌握度分布</h2>
             <div id="mastery"></div>
             <div class="hint" style="text-align:center">共 ${m.n} 个知识点 · 已达掌握阈值（≥95%）${m.mastered} 个</div>
           </div>
           <div class="card card-pad">
-            <h4 style="margin:0 0 10px;font-size:13.5px">最需要优先复习的知识点</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">最需要优先复习的知识点</h2>
             <div id="weakSkills"></div>
           </div>
         </div>
         <div class="card card-pad" style="margin-bottom:14px">
-          <h4 style="margin:0 0 10px;font-size:13.5px">成就徽章 <span class="tag">${badges.filter(b => b.got).length} / ${badges.length}</span></h4>
+          <h2 style="margin:0 0 10px;font-size:13.5px">成就徽章 <span class="tag">${badges.filter(b => b.got).length} / ${badges.length}</span></h2>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
             ${badges.map(b => `
               <div style="padding:10px;border-radius:10px;border:1px solid ${b.got ? "var(--brand)" : "var(--line)"};background:${b.got ? "var(--brand-soft)" : "var(--panel-2)"};opacity:${b.got ? 1 : .55}">
@@ -16203,7 +16280,7 @@ window.LD_PATH = [
           <div class="hint" style="margin-top:8px">徽章记录里程碑（连胜 / 词汇量 / 模块覆盖 / 特殊时段学习），全部本地保存；连胜冻结与复活记录计入「不屈连胜」。</div>
         </div>
         <div class="card card-pad">
-          <h4 style="margin:0 0 10px;font-size:13.5px">近 10 周学习热力图</h4>
+          <h2 style="margin:0 0 10px;font-size:13.5px">近 10 周学习热力图</h2>
           <div id="heat" style="display:flex;gap:3px;flex-wrap:wrap"></div>
           <div style="display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;color:var(--text-3)">
             <span>少</span>
@@ -16259,9 +16336,12 @@ window.LD_PATH = [
   const level = v => v === 0 ? 0 : v < 15 ? 1 : v < 30 ? 2 : v < 60 ? 3 : 4;
   const heatColor = l => ["var(--line-soft)", "#e4e8ee", "#c3ccd9", "#8b9bb3", "#5b6f90"][l];
   const nameOf = k => ({ vocab: "词汇", grammar: "语法", reading: "阅读", listening: "听力", speaking: "口语", writing: "写作" }[k] || k);
+  /* 题型/模块 key 的中文名（分类正确率表用） */
+  const typeLabel = k => ({ vocab: "单词", grammar: "句法纠错", chat: "对话室", speaking: "口语", listening: "听力", reading: "阅读", writing: "写作", speech: "口语测评", drill: "专项训练", phonetics: "发音", diagnose: "能力诊断", notebook: "错题本", sandbox: "算法沙盘", ocrgrade: "拍照批改", mockexam: "全真模考", interview: "AI 面试", weak: "弱点突破" }[k] || k);
   const skillName = k => {
-    const [pre, val] = k.split(":");
-    return ({ v: "词汇 ", g: "语法点 ", art: "冠词 ", verb: "变位 ", aux: "助动词 ", prep: "介词 ", chat: "对话 ", speak: "口语 ", write: "写作 ", hear: "听力 " }[pre] || "") + (val || k);
+    const [pre, valRaw] = k.split(":");
+    const val = String(valRaw || "").replace(/^[a-z]{2,4}$/, s => s.toUpperCase());   // aps → APS
+    return ({ v: "词汇 ", g: "语法点 ", art: "冠词 ", verb: "变位 ", aux: "助动词 ", prep: "介词 ", chat: "对话 ", speak: "口语 ", write: "写作 ", hear: "听力 ", g2: "语法点 " }[pre] || "") + (val || k);
   };
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
@@ -16622,11 +16702,11 @@ window.LD_PATH = [
           </div>
           <div>
             <div class="card card-pad" style="margin-bottom:12px">
-              <h4 style="margin:0 0 10px;font-size:13.5px">示例句</h4>
+              <h2 style="margin:0 0 10px;font-size:13.5px">示例句</h2>
               <div id="sampleList"></div>
             </div>
             <div class="card card-pad">
-              <h4 style="margin:0 0 10px;font-size:13.5px">图例</h4>
+              <h2 style="margin:0 0 10px;font-size:13.5px">图例</h2>
               <div style="display:flex;flex-wrap:wrap;gap:8px">
                 ${Object.keys(ROLE_COLOR).map(k => `<span class="tag" style="border-left:3px solid ${ROLE_COLOR[k]}">${k}</span>`).join("")}
               </div>
@@ -16746,12 +16826,12 @@ window.LD_PATH = [
       </div>
       <div class="grid g2" style="margin-top:12px">
         <div class="card card-pad">
-          <h4 style="margin:0 0 10px;font-size:13.5px">结构判定</h4>
+          <h2 style="margin:0 0 10px;font-size:13.5px">结构判定</h2>
           ${r.structure.length ? r.structure.map(s => `<div style="font-size:13px;line-height:1.9">· <b>${s.k}</b>：${s.v}</div>`).join("")
         : `<div style="font-size:13px;color:var(--text-3)">简单句，注意动词第二位。</div>`}
         </div>
         <div class="card card-pad">
-          <h4 style="margin:0 0 10px;font-size:13.5px">成分分布</h4>
+          <h2 style="margin:0 0 10px;font-size:13.5px">成分分布</h2>
           <div id="roleBars"></div>
         </div>
       </div>`;
@@ -16868,11 +16948,11 @@ window.LD_PATH = [
           </div>
           <div>
             <div class="card card-pad" style="margin-bottom:12px">
-              <h4 style="margin:0 0 10px;font-size:13.5px">题库（${TASKS.length}）</h4>
+              <h2 style="margin:0 0 10px;font-size:13.5px">题库（${TASKS.length}）</h2>
               <div id="taskList"></div>
             </div>
             <div class="card card-pad" style="margin-bottom:12px">
-              <h4 style="margin:0 0 10px;font-size:13.5px">历次成绩</h4>
+              <h2 style="margin:0 0 10px;font-size:13.5px">历次成绩</h2>
               ${(S().writingHist || []).slice(-6).reverse().map((h, i) => `
                 <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:12.5px">
                   <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(h.task)}">${esc(h.task)}</span>
@@ -16882,7 +16962,7 @@ window.LD_PATH = [
                 </div>`).join("") || `<div class="hint" style="margin:0">还没有批改记录 —— 同一题改写重交，可看到分数对比徽标。</div>`}
             </div>
             <div class="card card-pad">
-              <h4 style="margin:0 0 10px;font-size:13.5px">评分维度说明</h4>
+              <h2 style="margin:0 0 10px;font-size:13.5px">评分维度说明</h2>
               <div style="font-size:12.5px;line-height:1.9;color:var(--text-2)">
                 <div>· <b>任务完成度</b>：结合要点证据、篇幅与段落结构；本地估分会抑制关键词堆砌</div>
                 <div>· <b>连贯性</b>：连接词密度与段落结构</div>
@@ -17166,17 +17246,17 @@ window.LD_PATH = [
             ${dims.map(([n, v]) => `<div class="dim-row"><div class="n">${n}</div>
               <div class="dim-bar"><i style="width:${v}%"></i></div><div class="s">${v}</div></div>`).join("")}
           </div>
-          ${(r.coverage || []).length ? `<div class="report-sec"><h4>本地规则找到的要点线索</h4><div class="hint">这里只显示关键词线索，不代表语义判断或人工确认。</div>
+          ${(r.coverage || []).length ? `<div class="report-sec"><h2>本地规则找到的要点线索</h2><div class="hint">这里只显示关键词线索，不代表语义判断或人工确认。</div>
             ${r.coverage.map(c => `<div class="coverage-row"><span>${c.matched ? "✓" : "○"} ${esc(c.point)}</span><span class="tag ${c.matched ? "tag-ok" : "tag-warn"}">${c.matched ? `发现「${esc(c.keyword)}」` : "未发现预设关键词"}</span>${c.matched ? `<div class="de coverage-quote">${esc(c.sentence)}</div>` : ""}</div>`).join("")}</div>` : ""}
           ${compareHtml}
-          ${(r.strengths || []).length ? `<div class="report-sec"><h4>✅ 表现亮点</h4>${r.strengths.map(s => `<p>· ${s}</p>`).join("")}</div>` : ""}
-          ${(r.issues || []).length ? `<div class="report-sec"><h4>✎ 逐句批注</h4>
+          ${(r.strengths || []).length ? `<div class="report-sec"><h2>✅ 表现亮点</h2>${r.strengths.map(s => `<p>· ${s}</p>`).join("")}</div>` : ""}
+          ${(r.issues || []).length ? `<div class="report-sec"><h2>✎ 逐句批注</h2>
             ${r.issues.map(i => `<div class="corr-item" style="margin-top:8px"><div class="row">
               <span class="badge-x">✕</span><div style="flex:1">
               <div class="de wl-ctx" data-wctx="${wlAttr(i.sentence.slice(0, 120))}" style="font-size:13.5px">${wl(i.sentence)}</div>
               <div class="why">${esc(i.why)}${i.fix ? " ｜ 建议：" + `<span class="de wl-ctx" data-wctx="${wlAttr(i.fix.slice(0, 120))}">${wl(i.fix)}</span>` : ""}</div></div></div></div>`).join("")}</div>` : ""}
-          <div class="report-sec"><h4>🎯 改进建议</h4>${(r.advice || []).map(s => `<p>· ${esc(s)}</p>`).join("")}</div>
-          ${r.rewrite ? `<div class="report-sec"><h4>✍️ 改写示范</h4><p class="de" style="font-size:14px;line-height:1.8">${esc(r.rewrite)}</p></div>` : ""}
+          <div class="report-sec"><h2>🎯 改进建议</h2>${(r.advice || []).map(s => `<p>· ${esc(s)}</p>`).join("")}</div>
+          ${r.rewrite ? `<div class="report-sec"><h2>✍️ 改写示范</h2><p class="de" style="font-size:14px;line-height:1.8">${esc(r.rewrite)}</p></div>` : ""}
           <div class="btn-row" style="margin-top:12px">
             <button class="btn" id="saveW">存入错题本</button>
             <button class="btn" id="sample2">对照范文</button>
@@ -17715,7 +17795,7 @@ window.LD_PATH = [
         </div>
 
         <div class="card card-pad" style="align-self:flex-start;position:sticky;top:76px">
-          <h4 style="margin:0 0 8px;font-size:13.5px">${QTYPES[0].ic} 题型说明</h4>
+          <h2 style="margin:0 0 8px;font-size:13.5px">${QTYPES[0].ic} 题型说明</h2>
           ${QTYPES.map(qt => `<div style="margin-bottom:10px">
             <div style="font-weight:600;font-size:13px">${qt.nm}</div>
             <div style="font-size:12px;color:var(--text-3);line-height:1.7">${qt.desc}</div></div>`).join("")}
@@ -17884,7 +17964,7 @@ window.LD_PATH = [
 </script>
 <script>
 /* 模块 · 算法沙盘：可复现的调度算法对比实验台
-   用同一个确定性虚拟学生（seeded PRNG）同时驱动 HLR / SM-2 / Leitner / FSRS 四套调度器，
+   用同一个确定性虚拟学生（seeded PRNG）同时驱动 HLR / SM-2 / Leitner / DSR 四套调度器，
    把「算法创新」从文字主张变成评委可亲自点击验证的交互证据。
    模拟规则见 engine.js §10 sandboxSim；同参数结果完全可复现。 */
 (function () {
@@ -17899,7 +17979,7 @@ window.LD_PATH = [
     { k: "hlr", nm: "HLR 半衰期模型", color: "#2c3a55", ours: true, rule: "回忆概率 p = 2^(-Δ/h)；p 降到 90% 触发复习。答对半衰期增长（前两次 ×1.9，之后 ×1.35，边际递减），答错减半。复现 Duolingo（Settles & Meeder, ACL 2016）。" },
     { k: "sm2", nm: "SM-2 间隔重复", color: "#f0a020", rule: "SuperMemo 1987 原始规则：I(1)=1 天、I(2)=6 天、I(n)=I(n-1)×EF；EF 初始 2.5、下限 1.3；评分低于 3 重置。Anki 2006–2023 默认算法。" },
     { k: "leitner", nm: "Leitner 五盒系统", color: "#e05252", rule: "1972 年纸质闪卡系统数字化：五个盒子间隔 1/2/4/8/16 天，答对升盒、答错降回第一盒。同盒卡片一视同仁，不按卡片难度定时。" },
-    { k: "fsrs", nm: "FSRS 三参数", color: "#15803d", rule: "稳定性 S / 难度 D / 可提取性 R 三参数：按目标保持率 R（左上方可拖动，70–97%）反推复习间隔 interval = S / FACTOR × (R^(1/DECAY) − 1)，答对时「难度越低、增益越大」地提升 S，答错则稳定性大幅回落并抬升 D。Anki 2023 起的默认算法。" }
+    { k: "fsrs", nm: "DSR 调度器（自研简化 · 思路同 FSRS）", color: "#15803d", rule: "稳定性 S / 难度 D / 可提取性 R 三参数：按目标保持率 R（左上方可拖动，70–97%）反推复习间隔 interval = S / FACTOR × (R^(1/DECAY) − 1)，答对时「难度越低、增益越大」地提升 S，答错则稳定性大幅回落并抬升 D。⚠ 这是教学演示的简化实现（无难度均值回归、参数为经验值），不代表真实 FSRS（Anki 2023 默认）的性能。" }
   ];
 
   let cfg = { seed: 42, days: 60, newPerDay: 5, speed: "mid", retention: 0.9 };
@@ -17907,13 +17987,13 @@ window.LD_PATH = [
 
   const Mod = {
     title: "算法沙盘",
-    desc: "可复现模拟 HLR / SM-2 / Leitner / FSRS 四种调度算法的记忆保持差异",
+    desc: "可复现模拟 HLR / SM-2 / Leitner / DSR（自研简化）四种调度算法的记忆保持差异",
     render(host, ctx) {
       window.LD.Store.visit("sandbox");
       lastSim = E().sandboxSim(cfg);
       host.innerHTML = `
         <div class="page-head"><h1>算法沙盘 · 调度算法对比实验台</h1>
-          <p>把「我们的调度算法更好」变成你可以亲自验证的结论：同一个虚拟学生、同一批词条、同一条随机序列，同时跑四套调度器（HLR / SM-2 / Leitner / FSRS），比较记忆保持与复习负担。</p></div>
+          <p>把「我们的调度算法更好」变成你可以亲自验证的结论：同一个虚拟学生、同一批词条、同一条随机序列，同时跑四套调度器（HLR / SM-2 / Leitner / DSR），比较记忆保持与复习负担。</p><p class="hint" style="margin:8px 0 0;color:var(--text-3)">注意：DSR 是教学演示的简化实现，不是 Anki 2023 默认的真 FSRS；结论仅供理解算法差异，不作为选型依据。</p></div>
 
         <div class="card card-pad" style="margin-bottom:14px">
           <h3 style="margin:0 0 10px;font-size:15px">实验参数</h3>
@@ -17937,7 +18017,7 @@ window.LD_PATH = [
               </div>
             </div>
             <div>
-              <div style="font-size:12px;color:var(--text-3);margin-bottom:6px">FSRS 目标保持率 R（70–97%）</div>
+              <div style="font-size:12px;color:var(--text-3);margin-bottom:6px">DSR 目标保持率 R（70–97%）</div>
               <div style="display:flex;align-items:center;gap:8px">
                 <input type="range" id="retIn" min="70" max="97" step="1" value="${Math.round(cfg.retention * 100)}" style="width:150px">
                 <b id="retVal" style="font-size:13px;min-width:38px">${Math.round(cfg.retention * 100)}%</b>
@@ -17980,7 +18060,7 @@ window.LD_PATH = [
     const sim = lastSim, w = sim.worlds;
     const v = E().sandboxVerdict(sim);
     box.innerHTML = `
-      <div class="hint" style="margin:0 0 12px">当前沙盘 FSRS 目标保持率 R = <b>${Math.round(sim.cfg.retention * 100)}%</b> —— 间隔按 Anki / FSRS-rs 公式 <code>interval = S / FACTOR × (R^(1/DECAY) − 1)</code> 从稳定性反推：R 越高复习越密（保持率越高），R 越低间隔越长（省复习但遗忘事故会上升）。真实学习中的 HLR 提醒阈值可在设置里调整。</div>
+      <div class="hint" style="margin:0 0 12px">当前沙盘 DSR 目标保持率 R = <b>${Math.round(sim.cfg.retention * 100)}%</b> —— 间隔按 FSRS 论文的间隔公式 <code>interval = S / FACTOR × (R^(1/DECAY) − 1)</code> 从稳定性反推：R 越高复习越密（保持率越高），R 越低间隔越长（省复习但遗忘事故会上升）。真实学习中的 HLR 提醒阈值可在设置里调整。</div>
       <div class="grid g4" style="margin-bottom:14px">
         ${ALGOS.map(a => `
           <div class="card card-pad" style="${a.ours ? "border-color:var(--brand)" : ""}">
@@ -18007,34 +18087,34 @@ window.LD_PATH = [
 
       <div class="grid g2" style="margin-bottom:14px">
         <div class="card card-pad">
-          <h4 style="margin:0 0 8px;font-size:13.5px">每日复习量曲线（题/天）</h4>
+          <h2 style="margin:0 0 8px;font-size:13.5px">每日复习量曲线（题/天）</h2>
           <div id="chartRev"></div>
           <div style="display:flex;gap:14px;justify-content:center;margin-top:6px;font-size:12px">
             ${ALGOS.map(a => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${a.color};margin-right:4px"></i>${a.nm}</span>`).join("")}
           </div>
         </div>
         <div class="card card-pad">
-          <h4 style="margin:0 0 8px;font-size:13.5px">每日全库平均记忆保持率（%）</h4>
+          <h2 style="margin:0 0 8px;font-size:13.5px">每日全库平均记忆保持率（%）</h2>
           <div id="chartRet"></div>
           <div class="hint" style="text-align:center">保持率 = 当日全部已学词条按真实记忆动力学计算的平均回忆概率</div>
         </div>
       </div>
 
       <div class="card card-pad" style="margin-bottom:14px;border-color:var(--brand)">
-        <h4 style="margin:0 0 8px;font-size:14px">实验结论（由本组实测数字自动生成）</h4>
+        <h2 style="margin:0 0 8px;font-size:14px">实验结论（由本组实测数字自动生成）</h2>
         <div style="font-size:15px;font-weight:600;color:var(--brand);margin-bottom:6px">${v.headline}</div>
         <div style="font-size:13px;color:var(--text-2);line-height:1.9">${v.detail}</div>
         <div class="hint" style="margin-top:8px">${v.note}</div>
       </div>
 
       <div class="card card-pad">
-        <h4 style="margin:0 0 8px;font-size:14px">如何读这组实验</h4>
+        <h2 style="margin:0 0 8px;font-size:14px">如何读这组实验</h2>
         <div style="font-size:13px;color:var(--text-2);line-height:1.95">
           <div>· <b>为什么比较「保持率」而不只看复习量</b>：复习越少越省时间，但如果复习时内容已经忘光（遗忘事故率高），省下的时间会以「重新学」的形式还回去。三个指标的平衡才是调度质量。</div>
           <div>· <b> Leitner 的典型问题</b>：固定间隔不区分卡片难度与个人遗忘速度——难词和简单词同盒同等待遇，要么复习过早（浪费）、要么过晚（事故）。</div>
           <div>· <b>SM-2 的典型问题</b>：EF 是全局经验系数，无法感知「这个学生就是忘得快」；本实验中可见其复习时平均回忆概率明显偏低，即大量复习发生在遗忘之后。</div>
           <div>· <b>HLR 的思路</b>：为每个词独立估计半衰期 h，在 p 降到阈值前恰好安排复习——答对延长间隔、答错立即回收，天然自适应学生差异。</div>
-          <div>· <b>FSRS 的思路</b>：用「稳定性 S」统一表示记忆可保持时长，再让「难度 D」决定每次成功的增益——与 HLR 同属自适应路线，但显式建模了逐词的难度差异。</div>
+          <div>· <b>DSR 的思路</b>：用「稳定性 S」统一表示记忆可保持时长，再让「难度 D」决定每次成功的增益——与 HLR 同属自适应路线，但显式建模了逐词的难度差异。</div>
           <div>· <b>可复现性</b>：随机种子固定时整场模拟逐位一致；更换种子或参数后结论可能变化，欢迎自行实验——这正是开源算法的可验证性。</div>
         </div>
       </div>`;
@@ -18068,7 +18148,7 @@ window.LD_PATH = [
   }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "算法沙盘", icon: "⚗", group: "智能内核", priority: "P1", order: 15, nav: "more", ds: "可复现模拟 HLR / SM-2 / Leitner / FSRS 四种调度算法的记忆保持差异" });
+  Object.assign(Mod, { label: "算法沙盘", icon: "⚗", group: "智能内核", priority: "P1", order: 15, nav: "more", ds: "可复现模拟 HLR / SM-2 / Leitner / DSR 四种调度算法的记忆保持差异" });
   window.LD.define("sandbox", Mod);
 })();
 
@@ -18116,7 +18196,7 @@ window.LD_PATH = [
     const host2 = host.querySelector("#history");
     host2.innerHTML = `
       <div class="card card-pad" style="margin-top:14px">
-        <h4 style="margin:0 0 10px;font-size:13.5px">历史面试记录（${hist.length}）</h4>
+        <h2 style="margin:0 0 10px;font-size:13.5px">历史面试记录（${hist.length}）</h2>
         ${hist.length ? `<table class="tbl"><thead><tr><th>时间</th><th>类型</th><th>题量</th><th>总分</th><th>操作</th></tr></thead><tbody>
           ${hist.slice(0, 8).map(h => `<tr><td>${new Date(h.t).toLocaleString("zh-CN")}</td>
             <td>${h.mode === "aps" ? "APS 面谈" : h.mode === "zulassung" ? "入学面试" : "混合模拟"}</td>
@@ -18253,18 +18333,18 @@ window.LD_PATH = [
             <div class="dim-bar"><i style="width:${v}%"></i></div><div class="s">${v}</div></div>`).join("")}
         </div>
         <div class="grid g2" style="margin-top:16px">
-          <div class="report-sec"><h4>✅ 表现亮点</h4>${(rep.strengths || []).map(s => `<p>· ${s}</p>`).join("")}</div>
-          <div class="report-sec"><h4>⚠️ 主要风险</h4>${(rep.risks || []).map(s => `<p>· ${s}</p>`).join("")}</div>
+          <div class="report-sec"><h2>✅ 表现亮点</h2>${(rep.strengths || []).map(s => `<p>· ${s}</p>`).join("")}</div>
+          <div class="report-sec"><h2>⚠️ 主要风险</h2>${(rep.risks || []).map(s => `<p>· ${s}</p>`).join("")}</div>
         </div>
-        <div class="report-sec"><h4>🎯 针对性改进建议</h4>${(rep.advice || []).map(s => `<p>· ${s}</p>`).join("")}</div>
-        ${rep.rewrite ? `<div class="report-sec"><h4>✍️ 改写示范</h4><p class="de" style="font-size:14.5px">${rep.rewrite}</p></div>` : ""}
+        <div class="report-sec"><h2>🎯 针对性改进建议</h2>${(rep.advice || []).map(s => `<p>· ${s}</p>`).join("")}</div>
+        ${rep.rewrite ? `<div class="report-sec"><h2>✍️ 改写示范</h2><p class="de" style="font-size:14.5px">${rep.rewrite}</p></div>` : ""}
         <div class="btn-row" style="margin-top:14px">
           <button class="btn btn-primary" id="againBtn">再来一轮</button>
           <button class="btn" id="toChatBtn">到对话里继续练</button>
         </div>
       </div>
       <div class="card card-pad" style="margin-top:14px">
-        <h4 style="margin:0 0 10px;font-size:13.5px">本题逐题回顾</h4>
+        <h2 style="margin:0 0 10px;font-size:13.5px">本题逐题回顾</h2>
         ${(rec.items || []).map(it => `<div class="list-item" style="align-items:flex-start">
           <div class="main"><div class="t1" style="font-size:13px">Q：${it.q}</div>
           <div class="t2" style="white-space:normal">A：${it.a || "（未作答）"}</div></div>
@@ -18341,13 +18421,13 @@ window.LD_PATH = [
       </div>
       ${examPlanHtml()}
       ${hist.length ? `<div class="card card-pad">
-        <h4 style="margin:0 0 10px;font-size:13.5px">历史模考（${hist.length}）</h4>
+        <h2 style="margin:0 0 10px;font-size:13.5px">历史模考（${hist.length}）</h2>
         <table class="tbl"><thead><tr><th>时间</th><th>读</th><th>听</th><th>写</th><th>写作题目</th><th>说</th><th>综合 TDN</th></tr></thead><tbody>
         ${hist.map(h => `<tr><td>${new Date(h.t).toLocaleString("zh-CN")}</td>
           <td>${h.pct.lesen}%</td><td>${h.pct.hoeren}%</td><td>${h.pct.schreiben}%</td><td>${esc((window.LD_WRITING_BANK || []).find(x => x.id === h.writeTask)?.title || "—")}</td><td>${h.pct.sprechen}%</td>
           <td><b style="color:${h.overall >= 4 ? "var(--ok)" : h.overall >= 3 ? "var(--warn)" : "var(--danger)"}">TDN ${h.overall}</b></td></tr>`).join("")}
         </tbody></table></div>` : `<div class="card card-pad">
-          <h4 style="margin:0 0 10px;font-size:13.5px">历史模考（0）</h4>
+          <h2 style="margin:0 0 10px;font-size:13.5px">历史模考（0）</h2>
           <div class="empty"><div class="big">◷</div><strong>还没有模考记录</strong><p>完成一次整卷后，这里会保存四节正确率与 TDN 估分。</p></div>
         </div>`}`;
     host.querySelector("#mxStart").onclick = () => { secIdx = 0; startSection(host, ctx); };
@@ -18722,7 +18802,7 @@ window.LD_PATH = [
           <div class="s">${result.pct[s.id]}%</div></div>`).join("")}
       </div>
       <div class="card card-pad" style="margin-top:14px">
-        <h4 style="margin:0 0 8px;font-size:14px">下一步建议</h4>
+        <h2 style="margin:0 0 8px;font-size:14px">下一步建议</h2>
         <ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:2;color:var(--text-2)">
           <li>最弱一节是 <b>${nm[weak.id]}</b>（${result.pct[weak.id]}%）—— 优先安排对应模块的专项训练；</li>
           <li>写作估分基于要点覆盖，请到「写作批改」模块用大模型做逐句精批；</li>
@@ -18774,7 +18854,14 @@ window.LD_PATH = [
     desc: "手写/印刷德语照片 → 识别转录 → 语法纠错 / 练习批改 / 写作批改",
     render(host, ctx) {
       window.LD.Store.visit("ocrgrade");
-      const aiOn = window.LD.LLM.aiReady();
+      /* 三状态徽标：检测中 / 已就绪 / 未连接 —— 绝不写一个不存在的"就绪" */
+      const aiTagHtml = () => {
+        const hs = (window.LD.Backend && LD.Backend.healthState) ? LD.Backend.healthState() : "off";
+        if (hs === "configured" || hs === "ok") return `<span class="tag tag-ok" id="ocrAiTag" style="margin-left:auto">${window.LD.LLM.backendReady() ? "云端视觉大模型已就绪" : "直连视觉模型已就绪"}</span>`;
+        if (hs === "unknown") return `<span class="tag" id="ocrAiTag" style="margin-left:auto">正在检测后端…</span>`;
+        if (window.LD.LLM.ready()) return `<span class="tag tag-ok" id="ocrAiTag" style="margin-left:auto">直连视觉模型已就绪</span>`;
+        return `<span class="tag tag-warn" id="ocrAiTag" style="margin-left:auto">未连接后端 · 手写识别不可用</span>`;
+      };
       host.innerHTML = `
         <div class="page-head"><h1>拍照批改</h1>
           <p>把写在纸上的德语拍下来：一次调用同时完成「识别转录 + 批改」。手写体依赖 AI 通道（后端视觉大模型，或你在「设置」中直连的视觉模型）。</p></div>
@@ -18783,7 +18870,7 @@ window.LD_PATH = [
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
             <span style="font-size:12px;color:var(--text-3)">批改类型</span>
             ${MODES.map(m => `<div class="scene-chip ${mode === m.k ? "active" : ""}" data-mode="${m.k}" title="${m.hint}">${m.nm}</div>`).join("")}
-            <span class="tag ${aiOn ? "tag-ok" : "tag-warn"}" style="margin-left:auto">${aiOn ? (window.LD.LLM.backendReady() ? "云端视觉大模型已就绪" : "直连视觉模型已就绪") : "未启用 AI 通道"}</span>
+            ${aiTagHtml()}
           </div>
           <div class="upload-zone">
             <div class="upload-icon" aria-hidden="true">▧</div>
@@ -18811,6 +18898,13 @@ window.LD_PATH = [
       input.onchange = () => pickImage(host, input.files && input.files[0]);
       host.querySelector("#ocrRun").onclick = () => run(host);
       host.querySelector("#ocrClear").onclick = () => { imageDataUrl = ""; lastResult = null; ctx.go("ocrgrade"); };
+      /* 探测完成后刷新徽标（用户在全站任一入口进入本页也可能赶上探测竞态） */
+      if (window.LD.Backend && LD.Backend.probeHealth) {
+        LD.Backend.probeHealth(1800).then(() => {
+          const tag = host.querySelector("#ocrAiTag");
+          if (tag) tag.outerHTML = aiTagHtml();
+        }).catch(() => {});
+      }
     }
   };
 
@@ -18898,7 +18992,7 @@ window.LD_PATH = [
           <div style="display:flex;gap:6px">${conf}${srcTag}${corrected ? '<span class="tag tag-blue">按校正文本重批</span>' : ""}</div>
         </div>
         ${score}
-        <h4 style="margin:10px 0 6px;font-size:13.5px">转录原文（可编辑校对）</h4>
+        <h2 style="margin:10px 0 6px;font-size:13.5px">转录原文（可编辑校对）</h2>
         <textarea id="ocrTranscript" class="de" style="width:100%;min-height:90px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)">${esc(r.transcript || "")}</textarea>
         <div class="btn-row" style="margin-top:8px">
           <button class="btn btn-sm" id="ocrRecorrect">按校正文本重新批改</button>
@@ -18909,8 +19003,8 @@ window.LD_PATH = [
           <ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.9;color:var(--text-2)">${r.suggestions.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
         ${r.sample ? `<div class="divider"><span>德语示范</span></div><div class="de" style="font-size:13px;line-height:1.9;color:var(--text-2);white-space:pre-wrap">${esc(r.sample)}</div>` : ""}
       </div>
-      ${corr ? `<div class="card card-pad" style="margin-bottom:14px"><h4 style="margin:0 0 6px;font-size:13.5px">逐条修改（点右侧 ✕ 可加入错题本）</h4>${corr}</div>` : ""}
-      ${items ? `<div class="card card-pad"><h4 style="margin:0 0 6px;font-size:13.5px">逐题判定</h4>${items}</div>` : ""}`;
+      ${corr ? `<div class="card card-pad" style="margin-bottom:14px"><h2 style="margin:0 0 6px;font-size:13.5px">逐条修改（点右侧 ✕ 可加入错题本）</h2>${corr}</div>` : ""}
+      ${items ? `<div class="card card-pad"><h2 style="margin:0 0 6px;font-size:13.5px">逐题判定</h2>${items}</div>` : ""}`;
 
     host.querySelectorAll("[data-keep]").forEach(b => b.onclick = () => {
       const c = (r.corrections || [])[+b.dataset.keep];
@@ -19502,19 +19596,33 @@ window.LD_PATH = [
       try {
         const s = LD.Store.s;
         if (s.diagnosed || (s.log || []).length) return resolve();
-        if (!LD.Backend || !LD.Backend.ready()) return resolve();
-        LD.Backend.pullSync().then(j => {
-          if (j && j.snapshot && j.snapshot.diagnosed && LD.Store.restoreSnapshot(j.snapshot)) {
-            LD.UI.toast("已恢复云端学习档案", "ok");
-          }
-          resolve();
-        }).catch(() => resolve());
+        const doPull = () => {
+          if (!LD.Backend || !LD.Backend.ready()) return resolve();
+          LD.Backend.pullSync().then(j => {
+            if (j && j.snapshot && j.snapshot.diagnosed && LD.Store.restoreSnapshot(j.snapshot)) {
+              LD.UI.toast("已恢复云端学习档案", "ok");
+            }
+            resolve();
+          }).catch(() => resolve());
+        };
+        /* 先探测一次：探测通过才尝试接回云端档案，避免把未部署 /api 的静态托管当成后端 */
+        if (LD.Backend && LD.Backend.probeHealth) {
+          LD.Backend.probeHealth(1800).then(doPull).catch(doPull);
+        } else doPull();
+        return;
       } catch (e) { resolve(); }
     });
   }
 
   function bootApp() {
     if (LD.Store.s.cfg.theme === "dark") document.documentElement.classList.add("dark");
+
+    /* 后端就绪探测：后台跑一次并缓存；失败不影响任何功能（上层按离线口径展示） */
+    try {
+      if (LD.Backend && LD.Backend.probeHealth) {
+        LD.Backend.probeHealth(1800).catch(() => {});
+      }
+    } catch (e) { /* 探测失败不影响启动 */ }
 
     const check = LD.validateModules();
     if (check.noRender.length || check.noGroup.length || check.noOrder.length) {

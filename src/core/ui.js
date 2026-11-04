@@ -6,6 +6,25 @@
   const S = () => LD.Store.s;
   const fmtTime = t => t ? new Date(+t).toLocaleString("zh-CN") : "未知";
 
+  /* 网络错误 → 白话（学习者界面永不出现裸 HTTP 状态码；管理员诊断页另有原始细节） */
+  function netErr(e) {
+    const m = String((e && e.message) || e || "");
+    if (/Failed to fetch|NetworkError|Load failed|ERR_INTERNET|abort|timed? ?out|超时/i.test(m)) return "网络不通，或后端没有响应";
+    if (/后端未配置大模型/.test(m)) return "后端还没有配置大模型";
+    const http = m.match(/HTTP\s*(\d{3})/i);
+    if (http) {
+      const n = +http[1];
+      if (n === 404) return "后端接口不存在（网站可能没有部署 /api）";
+      if (n === 501) return "后端还没有配置大模型通道";
+      if (n === 422) return "请求被后端拒绝（格式不对）";
+      if (n === 400) return "请求被后端拒绝";
+      if (n === 401 || n === 403) return "没有通过后端的身份验证";
+      if (n >= 500) return "后端服务出错了，稍后再试";
+      return "请求没有成功";
+    }
+    return m || "未知原因";
+  }
+
   function toast(msg, type) {
     const wrap = document.getElementById("toastWrap");
     if (!wrap) return;
@@ -88,7 +107,7 @@
       box.innerHTML = chip(!!h.ok, "后端") + chip(!!h.llm, "大模型") +
         chip(!!h.asr, "语音转写") + chip(!!h.redis, "Redis 缓存");
     }).catch(e => {
-      box.innerHTML = `<span class="tag tag-danger">后端不可达：${e.message}</span>`;
+      box.innerHTML = `<span class="tag tag-danger">后端不可达：${netErr(e)}</span>`;
     });
   }
 
@@ -96,6 +115,17 @@
   function bindSettings() {
     const drawer = document.getElementById("settingsDrawer");
     const mask = document.getElementById("drawerMask");
+    if (drawer) {
+      /* 表单无障碍：.form-row 里 label 与控件没有 for/id 绑定，统一补 aria-label（屏幕阅读器可读） */
+      drawer.querySelectorAll(".form-row").forEach(row => {
+        const lab = row.querySelector("label");
+        const ctrl = row.querySelector("input, select, textarea");
+        if (lab && ctrl && !ctrl.getAttribute("aria-label")) {
+          const txt = String(lab.textContent || "").replace(/\s+/g, " ").trim();
+          if (txt) ctrl.setAttribute("aria-label", txt.replace(/\s*[▲▼?]*$/, ""));
+        }
+      });
+    }
     const backupStatus = document.getElementById("backupStatus");
     const paintBackupStatus = () => {
       if (!backupStatus) return;
@@ -326,7 +356,7 @@
         const m = (r && r.merge) || { added: 0, updated: 0 };
         toast(`已同步：合并云端记录（新增 ${m.added} 条 · 更新 ${m.updated} 条）`, "ok");
         if (m.added || m.updated) setTimeout(() => location.reload(), 700);
-      }).catch(e => toast("同步失败：" + e.message, "err"))
+      }).catch(e => toast("同步失败：" + netErr(e), "err"))
         .finally(() => { syncBtn.disabled = false; });
     };
 
@@ -350,5 +380,5 @@
     host.querySelectorAll("[data-tab]").forEach(b => { b.onclick = () => LD.router.go(b.dataset.tab); });
   }
 
-  LD.UI = { toast, updateChips, bindSettings, bindShell, moduleTabs };
+  LD.UI = { toast, updateChips, bindSettings, bindShell, moduleTabs, netErr };
 })();

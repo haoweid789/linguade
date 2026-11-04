@@ -40,7 +40,7 @@
     const host2 = host.querySelector("#history");
     host2.innerHTML = `
       <div class="card card-pad" style="margin-top:14px">
-        <h4 style="margin:0 0 10px;font-size:13.5px">历史面试记录（${hist.length}）</h4>
+        <h2 style="margin:0 0 10px;font-size:13.5px">历史面试记录（${hist.length}）</h2>
         ${hist.length ? `<table class="tbl"><thead><tr><th>时间</th><th>类型</th><th>题量</th><th>总分</th><th>操作</th></tr></thead><tbody>
           ${hist.slice(0, 8).map(h => `<tr><td>${new Date(h.t).toLocaleString("zh-CN")}</td>
             <td>${h.mode === "aps" ? "APS 面谈" : h.mode === "zulassung" ? "入学面试" : "混合模拟"}</td>
@@ -177,18 +177,18 @@
             <div class="dim-bar"><i style="width:${v}%"></i></div><div class="s">${v}</div></div>`).join("")}
         </div>
         <div class="grid g2" style="margin-top:16px">
-          <div class="report-sec"><h4>✅ 表现亮点</h4>${(rep.strengths || []).map(s => `<p>· ${s}</p>`).join("")}</div>
-          <div class="report-sec"><h4>⚠️ 主要风险</h4>${(rep.risks || []).map(s => `<p>· ${s}</p>`).join("")}</div>
+          <div class="report-sec"><h2>✅ 表现亮点</h2>${(rep.strengths || []).map(s => `<p>· ${s}</p>`).join("")}</div>
+          <div class="report-sec"><h2>⚠️ 主要风险</h2>${(rep.risks || []).map(s => `<p>· ${s}</p>`).join("")}</div>
         </div>
-        <div class="report-sec"><h4>🎯 针对性改进建议</h4>${(rep.advice || []).map(s => `<p>· ${s}</p>`).join("")}</div>
-        ${rep.rewrite ? `<div class="report-sec"><h4>✍️ 改写示范</h4><p class="de" style="font-size:14.5px">${rep.rewrite}</p></div>` : ""}
+        <div class="report-sec"><h2>🎯 针对性改进建议</h2>${(rep.advice || []).map(s => `<p>· ${s}</p>`).join("")}</div>
+        ${rep.rewrite ? `<div class="report-sec"><h2>✍️ 改写示范</h2><p class="de" style="font-size:14.5px">${rep.rewrite}</p></div>` : ""}
         <div class="btn-row" style="margin-top:14px">
           <button class="btn btn-primary" id="againBtn">再来一轮</button>
           <button class="btn" id="toChatBtn">到对话里继续练</button>
         </div>
       </div>
       <div class="card card-pad" style="margin-top:14px">
-        <h4 style="margin:0 0 10px;font-size:13.5px">本题逐题回顾</h4>
+        <h2 style="margin:0 0 10px;font-size:13.5px">本题逐题回顾</h2>
         ${(rec.items || []).map(it => `<div class="list-item" style="align-items:flex-start">
           <div class="main"><div class="t1" style="font-size:13px">Q：${it.q}</div>
           <div class="t2" style="white-space:normal">A：${it.a || "（未作答）"}</div></div>

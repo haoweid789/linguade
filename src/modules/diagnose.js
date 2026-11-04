@@ -119,9 +119,9 @@
         <div class="card card-pad stat"><div class="k">建议每日投入</div><div class="v">${min}<small>分钟</small></div><div class="s">系统已写入设置</div></div>
       </div>
       <div class="grid g2" style="margin-top:14px">
-        <div class="card card-pad"><h4 style="margin:0 0 10px">能力雷达</h4><div id="rd"></div></div>
+        <div class="card card-pad"><h2 style="margin:0 0 10px">能力雷达</h2><div id="rd"></div></div>
         <div class="card card-pad">
-          <h4 style="margin:0 0 10px">接下来的动作</h4>
+          <h2 style="margin:0 0 10px">接下来的动作</h2>
           <ol style="margin:0;padding-left:18px;line-height:2;font-size:13.5px">
             <li>优先补足薄弱项：<b>${focus.join("、")}</b></li>
             <li>已为你在「单词练习」生成今日 ${Math.min(20, 10 + correct)} 词的个性化队列</li>

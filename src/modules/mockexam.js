@@ -54,13 +54,13 @@
       </div>
       ${examPlanHtml()}
       ${hist.length ? `<div class="card card-pad">
-        <h4 style="margin:0 0 10px;font-size:13.5px">历史模考（${hist.length}）</h4>
+        <h2 style="margin:0 0 10px;font-size:13.5px">历史模考（${hist.length}）</h2>
         <table class="tbl"><thead><tr><th>时间</th><th>读</th><th>听</th><th>写</th><th>写作题目</th><th>说</th><th>综合 TDN</th></tr></thead><tbody>
         ${hist.map(h => `<tr><td>${new Date(h.t).toLocaleString("zh-CN")}</td>
           <td>${h.pct.lesen}%</td><td>${h.pct.hoeren}%</td><td>${h.pct.schreiben}%</td><td>${esc((window.LD_WRITING_BANK || []).find(x => x.id === h.writeTask)?.title || "—")}</td><td>${h.pct.sprechen}%</td>
           <td><b style="color:${h.overall >= 4 ? "var(--ok)" : h.overall >= 3 ? "var(--warn)" : "var(--danger)"}">TDN ${h.overall}</b></td></tr>`).join("")}
         </tbody></table></div>` : `<div class="card card-pad">
-          <h4 style="margin:0 0 10px;font-size:13.5px">历史模考（0）</h4>
+          <h2 style="margin:0 0 10px;font-size:13.5px">历史模考（0）</h2>
           <div class="empty"><div class="big">◷</div><strong>还没有模考记录</strong><p>完成一次整卷后，这里会保存四节正确率与 TDN 估分。</p></div>
         </div>`}`;
     host.querySelector("#mxStart").onclick = () => { secIdx = 0; startSection(host, ctx); };
@@ -435,7 +435,7 @@
           <div class="s">${result.pct[s.id]}%</div></div>`).join("")}
       </div>
       <div class="card card-pad" style="margin-top:14px">
-        <h4 style="margin:0 0 8px;font-size:14px">下一步建议</h4>
+        <h2 style="margin:0 0 8px;font-size:14px">下一步建议</h2>
         <ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:2;color:var(--text-2)">
           <li>最弱一节是 <b>${nm[weak.id]}</b>（${result.pct[weak.id]}%）—— 优先安排对应模块的专项训练；</li>
           <li>写作估分基于要点覆盖，请到「写作批改」模块用大模型做逐句精批；</li>

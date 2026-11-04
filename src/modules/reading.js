@@ -476,7 +476,7 @@
         </div>
 
         <div class="card card-pad" style="align-self:flex-start;position:sticky;top:76px">
-          <h4 style="margin:0 0 8px;font-size:13.5px">${QTYPES[0].ic} 题型说明</h4>
+          <h2 style="margin:0 0 8px;font-size:13.5px">${QTYPES[0].ic} 题型说明</h2>
           ${QTYPES.map(qt => `<div style="margin-bottom:10px">
             <div style="font-weight:600;font-size:13px">${qt.nm}</div>
             <div style="font-size:12px;color:var(--text-3);line-height:1.7">${qt.desc}</div></div>`).join("")}

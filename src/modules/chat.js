@@ -50,7 +50,7 @@
         </div>
         <div class="chat-room">
           <aside class="card card-pad chat-set">
-            <h4 class="chat-panel-title">对话设置</h4>
+            <h2 class="chat-panel-title">对话设置</h2>
             <div class="set-label">人设选择</div>
             <div id="personas">${PERSONAS.map(p => `
               <button class="persona-item" data-persona="${p.id}" aria-pressed="false">
@@ -80,7 +80,7 @@
           </section>
 
           <aside class="card card-pad chat-vocab">
-            <h4 class="chat-panel-title">生词本快捷区</h4>
+            <h2 class="chat-panel-title">生词本快捷区</h2>
             <button class="btn btn-block" id="addWordBtn">加入单词本</button>
             <form id="quickWordForm" class="quick-word-form" hidden>
               <input id="quickWordIn" placeholder="输入德语单词…" autocomplete="off">
@@ -609,26 +609,26 @@
             <div class="dim-bar"><i style="width:${v}%"></i></div><div class="s">${v}</div></div>`).join("")}
         </div>
         <div class="grid g2" style="margin-top:16px">
-          <div class="report-sec"><h4>📊 错误类型分布</h4>
+          <div class="report-sec"><h2>📊 错误类型分布</h2>
             ${rep.errorTypes.length ? `<div id="crBars"></div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${rep.errorTypes.map(e => `<span class="tag ${e.type === topType ? "tag-warn" : ""}">${esc(e.type)} × ${e.n}</span>`).join("")}</div>`
         : `<p>本轮没有发现明显语法问题。</p>`}
           </div>
-          <div class="report-sec"><h4>🔁 重复错误</h4>
+          <div class="report-sec"><h2>🔁 重复错误</h2>
             ${rep.repeats.length ? rep.repeats.map(r => `<p>· ${esc(r.wrong || r.why)}（${r.n} 次）${r.fix ? `<span style="color:var(--text-3)"> → ${esc(r.fix)}</span>` : ""}</p>`).join("")
         : `<p>没有重复出现同一错误。</p>`}
           </div>
         </div>
-        <div class="report-sec"><h4>📒 本轮新词（${rep.newWords.length}）</h4>
+        <div class="report-sec"><h2>📒 本轮新词（${rep.newWords.length}）</h2>
           ${rep.newWords.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${rep.newWords.map(w => `<span class="tag"><b class="de">${esc(w.de)}</b>${w.zh ? " " + esc(w.zh) : ""}</span>`).join("")}</div>`
         : `<p>本轮没有收藏生词 —— 点击对话中的德语单词即可收藏。</p>`}
         </div>
-        <div class="report-sec"><h4>🎯 下一步</h4>
+        <div class="report-sec"><h2>🎯 下一步</h2>
           <div class="btn-row">${rep.next.map(n => `<button class="btn btn-sm" data-cr-go="${esc(n.route)}"${n.scene ? ` data-cr-scene="${esc(n.scene)}"` : ""}>${esc(n.text)}</button>`).join("")}</div>
         </div>
-        ${rep.advice && rep.advice.length ? `<div class="report-sec"><h4>🧭 教练建议</h4>${rep.advice.map(a => `<p>· ${esc(a)}</p>`).join("")}</div>` : ""}
-        ${rep.rewrite ? `<div class="report-sec"><h4>✍️ 改写示范</h4><p class="de" style="font-size:14px;line-height:1.8">${esc(rep.rewrite)}</p></div>` : ""}
-        <div class="report-sec"><h4>📝 总评</h4><p>${esc(rep.summary)}</p></div>
+        ${rep.advice && rep.advice.length ? `<div class="report-sec"><h2>🧭 教练建议</h2>${rep.advice.map(a => `<p>· ${esc(a)}</p>`).join("")}</div>` : ""}
+        ${rep.rewrite ? `<div class="report-sec"><h2>✍️ 改写示范</h2><p class="de" style="font-size:14px;line-height:1.8">${esc(rep.rewrite)}</p></div>` : ""}
+        <div class="report-sec"><h2>📝 总评</h2><p>${esc(rep.summary)}</p></div>
         <div class="btn-row" style="margin-top:14px">
           <button class="btn btn-primary" id="crAgain">再来一轮</button>
           <button class="btn" id="crWeak">去弱点突破</button>
@@ -706,7 +706,7 @@
       .catch(e => {
         const t = host.querySelector("#typing"); if (t) t.remove();
         sending = false;
-        toast(`中文翻译不可用：${e.message}。请用德语输入，或在设置中配置 AI 通道。`, "err");
+        toast(`中文翻译不可用：${window.LD.UI && window.LD.UI.netErr ? window.LD.UI.netErr(e) : String(e && e.message || e)}。请用德语输入，或在设置中配置 AI 通道。`, "err");
       });
   }
 
@@ -756,8 +756,9 @@
         /* 不再自动写入错题本：规则误报不应固化为"错题"，用户可自行存入 */
       }
       if (backendErr) {
-        const reason = String(backendErr.message || backendErr).slice(0, 160);
-        tip = `【本地规则】后端 AI 失败：${reason}` + (tip ? " ｜ " + tip : "");
+        const friendly = window.LD.UI && window.LD.UI.netErr ? window.LD.UI.netErr(backendErr) : String(backendErr && backendErr.message || backendErr);
+        const reason = String(friendly).slice(0, 80);
+        tip = `【本地规则】后端不可用：${reason}` + (tip ? " ｜ " + tip : "");
       } else if (!real.length && !tip) {
         tip = persona().tip;
       }

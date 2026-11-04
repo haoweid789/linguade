@@ -37,36 +37,36 @@
           <div class="card card-pad stat"><div class="k">待复习词条</div><div class="v">${due}</div><div class="s">间隔重复队列</div></div>
         </div>
         <div class="grid g2" style="margin-bottom:14px">
-          <div class="card card-pad"><h4 style="margin:0 0 10px;font-size:13.5px">近 14 天正确率趋势</h4><div id="trend"></div></div>
-          <div class="card card-pad"><h4 style="margin:0 0 10px;font-size:13.5px">六维能力画像</h4>
+          <div class="card card-pad"><h2 style="margin:0 0 10px;font-size:13.5px">近 14 天正确率趋势</h2><div id="trend"></div></div>
+          <div class="card card-pad"><h2 style="margin:0 0 10px;font-size:13.5px">六维能力画像</h2>
             <div id="radar"></div>
             <div class="hint" style="text-align:center;margin-top:-6px">最薄弱：${weak.weakest.map(w => nameOf(w.key)).join(" / ")}</div></div>
         </div>
         <div class="grid g2" style="margin-bottom:14px">
           <div class="card card-pad">
-            <h4 style="margin:0 0 10px;font-size:13.5px">分类正确率</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">分类正确率</h2>
             ${weak.byType.length ? `<table class="tbl"><thead><tr><th>类型</th><th>题量</th><th>正确率</th><th>状态</th></tr></thead><tbody>
-              ${weak.byType.map(t => `<tr><td>${t.key}</td><td>${t.total}</td><td>${t.acc}%</td>
+              ${weak.byType.map(t => `<tr><td>${typeLabel(t.key)}</td><td>${t.total}</td><td>${t.acc}%</td>
                 <td><span class="tag ${t.acc >= 80 ? "tag-ok" : t.acc >= 60 ? "tag-warn" : "tag-danger"}">${t.acc >= 80 ? "稳固" : t.acc >= 60 ? "波动" : "薄弱"}</span></td></tr>`).join("")}
             </tbody></table>` : `<div class="empty"><div class="big">▥</div><strong>暂无分类数据</strong><p>先去做一轮练习，正确率分类会自动生成。</p></div>`}
           </div>
           <div class="card card-pad">
-            <h4 style="margin:0 0 10px;font-size:13.5px">近 8 周学习时长（分钟）</h4><div id="weekBars"></div>
+            <h2 style="margin:0 0 10px;font-size:13.5px">近 8 周学习时长（分钟）</h2><div id="weekBars"></div>
           </div>
         </div>
         <div class="grid g2" style="margin-bottom:14px">
           <div class="card card-pad">
-            <h4 style="margin:0 0 10px;font-size:13.5px">BKT 知识点掌握度分布</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">BKT 知识点掌握度分布</h2>
             <div id="mastery"></div>
             <div class="hint" style="text-align:center">共 ${m.n} 个知识点 · 已达掌握阈值（≥95%）${m.mastered} 个</div>
           </div>
           <div class="card card-pad">
-            <h4 style="margin:0 0 10px;font-size:13.5px">最需要优先复习的知识点</h4>
+            <h2 style="margin:0 0 10px;font-size:13.5px">最需要优先复习的知识点</h2>
             <div id="weakSkills"></div>
           </div>
         </div>
         <div class="card card-pad" style="margin-bottom:14px">
-          <h4 style="margin:0 0 10px;font-size:13.5px">成就徽章 <span class="tag">${badges.filter(b => b.got).length} / ${badges.length}</span></h4>
+          <h2 style="margin:0 0 10px;font-size:13.5px">成就徽章 <span class="tag">${badges.filter(b => b.got).length} / ${badges.length}</span></h2>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
             ${badges.map(b => `
               <div style="padding:10px;border-radius:10px;border:1px solid ${b.got ? "var(--brand)" : "var(--line)"};background:${b.got ? "var(--brand-soft)" : "var(--panel-2)"};opacity:${b.got ? 1 : .55}">
@@ -78,7 +78,7 @@
           <div class="hint" style="margin-top:8px">徽章记录里程碑（连胜 / 词汇量 / 模块覆盖 / 特殊时段学习），全部本地保存；连胜冻结与复活记录计入「不屈连胜」。</div>
         </div>
         <div class="card card-pad">
-          <h4 style="margin:0 0 10px;font-size:13.5px">近 10 周学习热力图</h4>
+          <h2 style="margin:0 0 10px;font-size:13.5px">近 10 周学习热力图</h2>
           <div id="heat" style="display:flex;gap:3px;flex-wrap:wrap"></div>
           <div style="display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;color:var(--text-3)">
             <span>少</span>
@@ -134,9 +134,12 @@
   const level = v => v === 0 ? 0 : v < 15 ? 1 : v < 30 ? 2 : v < 60 ? 3 : 4;
   const heatColor = l => ["var(--line-soft)", "#e4e8ee", "#c3ccd9", "#8b9bb3", "#5b6f90"][l];
   const nameOf = k => ({ vocab: "词汇", grammar: "语法", reading: "阅读", listening: "听力", speaking: "口语", writing: "写作" }[k] || k);
+  /* 题型/模块 key 的中文名（分类正确率表用） */
+  const typeLabel = k => ({ vocab: "单词", grammar: "句法纠错", chat: "对话室", speaking: "口语", listening: "听力", reading: "阅读", writing: "写作", speech: "口语测评", drill: "专项训练", phonetics: "发音", diagnose: "能力诊断", notebook: "错题本", sandbox: "算法沙盘", ocrgrade: "拍照批改", mockexam: "全真模考", interview: "AI 面试", weak: "弱点突破" }[k] || k);
   const skillName = k => {
-    const [pre, val] = k.split(":");
-    return ({ v: "词汇 ", g: "语法点 ", art: "冠词 ", verb: "变位 ", aux: "助动词 ", prep: "介词 ", chat: "对话 ", speak: "口语 ", write: "写作 ", hear: "听力 " }[pre] || "") + (val || k);
+    const [pre, valRaw] = k.split(":");
+    const val = String(valRaw || "").replace(/^[a-z]{2,4}$/, s => s.toUpperCase());   // aps → APS
+    return ({ v: "词汇 ", g: "语法点 ", art: "冠词 ", verb: "变位 ", aux: "助动词 ", prep: "介词 ", chat: "对话 ", speak: "口语 ", write: "写作 ", hear: "听力 ", g2: "语法点 " }[pre] || "") + (val || k);
   };
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
