@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## [3.18.8] — 修复口语测评页无限重渲染导致渲染进程崩溃
+
+### 修复
+- `probeHealth()` 的短路分支（`file://` / 同源本地回环）此前直接 `resolve(false)`，**没有把结论写进 `probeState`**，于是 `healthState()` 永远停在 `"unknown"`；口语测评页在 `checking` 态会「探测完成后 `ctx.go("speech")` 重渲染」→ 状态仍是 unknown → 再探测 → 无限重渲染，最终渲染进程崩溃（e2e 表现为 `Target crashed` / 点击超时，`flow.py` / `v08` / `v19` / `v21` / `v23` 共 5 套失败）。
+- 短路时同样落 `probeState`（失败缓存 5 分钟），`healthState()` 稳定为 `off`，页面只重渲染一次。
+
+### 验证
+- 直测：`healthState()` 稳定 `off`、`probeHealth()` 返回 false、`#speech` 正常渲染、侧栏可点。
+- `pytest tests/flow*.py` **135 passed**；`pytest tests/test_*.py` **19 passed**。
+- `deploy/sw.js` 缓存位 `linguade-v11` → `linguade-v12`，构建产物同步。
+
+---
+
 ## [3.18.7] — 实现与文案一致性整改：模拟器去掉「FSRS」误标、后端就绪探测落地
 
 ### 修复

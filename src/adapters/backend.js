@@ -16,8 +16,11 @@
      后端地址（ready() 会直接信任，不再探测）。与 src/auth.js 的本地主机跳过同口径。 */
   const LOOPBACK_HOST = /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\]|::1)$/i;
   function probeHealth(timeoutMs) {
-    if (!/^https?:$/.test(location.protocol)) return Promise.resolve(false);
-    if (!base() && LOOPBACK_HOST.test(location.hostname || "")) return Promise.resolve(false);
+    /* 短路也必须把结论写进 probeState：否则 healthState() 永远停在 "unknown"，
+       依赖「探测完成后重渲染」的页面（如口语测评的 checking 态）会无限重渲染直到渲染进程崩溃。 */
+    const settle = ok => { probeState.at = Date.now(); probeState.ok = ok; return ok; };
+    if (!/^https?:$/.test(location.protocol)) return Promise.resolve(settle(false));
+    if (!base() && LOOPBACK_HOST.test(location.hostname || "")) return Promise.resolve(settle(false));
     const now = Date.now();
     if (probeState.ok !== null && now - probeState.at < (probeState.ok ? PROBE_TTL : PROBE_FAIL_TTL)) {
       return Promise.resolve(probeState.ok);
