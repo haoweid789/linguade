@@ -53,7 +53,7 @@ class AuthGate(BaseHTTPMiddleware):
         return await call_next(request)
 
 
-app = FastAPI(title=settings.app_name, version="3.18.7", lifespan=lifespan)
+app = FastAPI(title=settings.app_name, version="3.18.9", lifespan=lifespan)
 
 app.add_middleware(AuthGate)
 app.add_middleware(

@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## [3.18.9] — 站点根改为营销落地页，应用本体仍在 /index.html
+
+### 新增
+- **落地页** `dist/landing.html`（34.9 KB，零外部资源）：站点根 `/` 现在返回落地页；应用本体、PWA `start_url`、内容包与音频的相对路径都不变（仍指向 `/index.html`，由 `deploy/nginx*.conf` 的 `location = /` 显式路由）。
+- 落地页含 hero / 为什么 / 功能 / FAQ 四段与 4 个 CTA（均指向 `index.html`），新增 `tests/flow_landing.py` 7 项 e2e。
+- `.dockerignore`：镜像构建不带上语料缓存与备份目录。
+
+### 修复
+- 承接 3.18.8 的口语测评页重渲染修复；词库因剔除两个非标准词头（Händetuch / siebenzig）变为 **5,906** 词，例句仍 0 缺口。
+
+### 验证与发布
+- 全量回归 **198 项全绿**（分 5 组：API/单元 56 · v06–v12 53 · v13–v19 33 · v20–v23 39 · flow/landing 17）。
+- 已上线：`dist/index.html`（SHA-256 `f862c7f4…`）、`dist/landing.html`（`9d3b9c0d…`）、`deploy/sw.js`（`linguade-v12`）、`deploy/nginx.conf`（`location = /` → `landing.html`）、后端 3.18.9；`/` 与 `/index.html` 均 200，`/api/health` ok，两页 0 控制台错误。
+
+---
+
 ## [3.18.8] — 修复口语测评页无限重渲染导致渲染进程崩溃
 
 ### 修复

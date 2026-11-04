@@ -59,6 +59,7 @@ linguade/
 ├── tests/                  # Playwright e2e 100 项 / 十五套（flow / v06…v20）+ API/单元 19 项
 ├── docs/                   # 合流报告 / 模块化报告 / 路线图 / 部署指南 / OCR 调研
 ├── dist/index.html         # 构建产物（请勿手工编辑）
+├── dist/landing.html       # 营销落地页，站点根路径 / 即它（手写单文件，零外部请求；构建不会覆盖；CTA 指向 index.html）
 └── legacy/LinguaDE-v0.html # 早期单文件快照（归档）
 ```
 
