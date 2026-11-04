@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## [3.18.7] — 实现与文案一致性整改：模拟器去掉「FSRS」误标、后端就绪探测落地
+
+### 修复
+- **记忆模拟器**：参数说明从「FSRS 三参数」更正为**自研 DSR 三参数**（思路同 FSRS，无难度均值回归、参数为经验值），避免读者误以为已实现 FSRS。
+- **后端就绪判定**：`ready()` 改为只认探测结果——显式配置了后端地址，或同源 `/api/health` 探测通过才算可用；`file://` 与未部署 `/api` 的静态托管不再谎称「后端可用」。设置页与拍照批改页显示 `healthState()`。
+- **各模块文案与交互一致性**：vocab / reading / writing / speech / interview / listening / mockexam / ocrgrade / syntax / sandbox / weak / analytics / grammar / drill / diagnose 与 `styles.css` 微调。
+- **测试**：`flow_v23` 同步 +9 行断言；`conftest` 的控制台错误收集带上消息来源，只忽略「静态托管下 `/api/health` 探测 404」这一预期降级。
+
+### 备注
+- 本轮代码由并行工作流完成，提交 `a48e7b9`；本条目仅补齐发布记录。
+- 交付：`dist/index.html`（sw 缓存 `linguade-v11`）、后端 3.18.7；`pytest-out.txt` 加入忽略清单。
+
+---
+
 ## [3.18.6] — 剔除非标准词头：Händetuch → Handtuch、siebenzig → siebzig
 
 ### 内容
