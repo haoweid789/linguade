@@ -122,6 +122,16 @@
     return targets.length;
   }
 
+  /* 内容状态：human（人工校订）/ ai（AI 辅助自动复核）/ machine（待人工复核）。
+     首卡人工优先只认 human；ai 与 machine 都还不算人工校订。 */
+  function qaOfHead(head) {
+    const key = String(head).toLowerCase();
+    if (window.LD_LEX_REVIEWED && window.LD_LEX_REVIEWED.has(key)) return "human";
+    if (!window.LD_LEX_MACHINE || !window.LD_LEX_MACHINE.has(key)) return "human";
+    if (window.LD_LEX_AI_REVIEWED && window.LD_LEX_AI_REVIEWED.has(key)) return "ai";
+    return "machine";
+  }
+
   /* 今日学习队列：HLR 濒临遗忘词（优先）+ 到期复习 + 自适应新词 */
   function buildQueue(size) {
     const budget = dailyBudget();
@@ -147,7 +157,7 @@
       if (w[4] === "B1" && s.ability.grammar < 55) base *= 1.1;
       return base;
     };
-    const isMachine = w => !!(window.LD_LEX_MACHINE && window.LD_LEX_MACHINE.has(String(w[0]).toLowerCase()));
+    const isMachine = w => qaOfHead(w[0]) !== "human";
 
     /* 带权不放回抽样（对一个子池抽 count 张） */
     const draw = (sub, count) => {
@@ -169,8 +179,8 @@
       return out;
     };
 
-    /* 新词分两阶段：先抽人工校对词条（待抽检禁入前段，首日牌面必须是可信词）；
-       人工池不足时再补机器词并在词卡上标明「机器对齐 · 待抽检」 */
+    /* 新词分两阶段：先抽人工校对词条（待复核禁入前段，首日牌面必须是可信词）；
+       人工池不足时再补 AI 辅助词条，并在词卡上标注复核状态 */
     const manual = pool.filter(w => !isMachine(w));
     const machine = pool.filter(isMachine);
     const firstDraw = Math.min(need, Math.ceil(need / 2), manual.length);
@@ -192,7 +202,7 @@
     return lex ? {
       de: lex[0], art: lex[1], zh: lex[2], pos: lex[3], lv: lex[4], ex: lex[5], exzh: lex[6],
       formOf: lex[7] || "", formKind: lex[8] || "", reg: lex[9] || "",
-      qa: (window.LD_LEX_MACHINE && window.LD_LEX_MACHINE.has(String(lex[0]).toLowerCase())) ? "machine" : "",
+      qa: qaOfHead(lex[0]),
       isDue, reps: c.reps, ok: c.ok, bad: c.bad, ef: +c.ef.toFixed(2)
     } : null;
   }
@@ -454,7 +464,7 @@
     for (let i = 0; i < days; i++) {
       const d = new Date();
       d.setDate(d.getDate() + i);
-      const date = d.toISOString().slice(0, 10);
+      const date = (window.LD.Store && window.LD.Store.dayKey) ? window.LD.Store.dayKey(d) : d.toISOString().slice(0, 10);
       const tasks = [];
       tasks.push({ mod: "vocab", text: `词汇配额：到期复习 ${Math.min(due + i * 3, 25)} 个${newWordQuota ? ` + 新学 ${newWordQuota} 个` : "（考前突击，停学新词）"}`, min: base });
       focus.forEach((f, k) => {
@@ -470,6 +480,21 @@
       plan.push({ date, week: Math.floor(i / 7) + 1, tasks, focus: focus.map(f => nameMap[f] || f) });
     }
     return { generatedAt: Date.now(), days, daily, phase, focus: focus.map(f => nameMap[f] || f), plan };
+  }
+
+  /* 首周计划：诊断后生成 7 天排期，缓存进本地档案；
+     画像 / 每日时长 / 考试日期变化，或今天已不在计划窗口内时自动重排 */
+  function firstWeekPlan(force) {
+    const s = S();
+    const sig = [s.profile.level, s.profile.dailyMin, s.profile.examDate, s.profile.exam].join("|");
+    const today = (window.LD.Store && window.LD.Store.dayKey) ? window.LD.Store.dayKey() : new Date().toISOString().slice(0, 10);
+    const fw = s.firstWeek;
+    const valid = fw && fw.sig === sig && Array.isArray(fw.plan) && fw.plan.some(d => d.date === today);
+    if (!force && valid) return fw;
+    const p = makePlan(7);
+    s.firstWeek = { generatedAt: Date.now(), sig, daily: p.daily, focus: p.focus, plan: p.plan };
+    if (window.LD.Store && window.LD.Store.save) window.LD.Store.save();
+    return s.firstWeek;
   }
 
   /* ============ 8. BKT 贝叶斯知识追踪 ============
@@ -760,7 +785,7 @@
   window.LD.Engine = {
     rate, getCard, dueList, buildQueue, entryOf, nextDifficulty,
     dailyBudget, backlogStats, deferDue, mergedDue,
-    weakPoints, radarData, scoreSpeech, hitRatio, makePlan, LEVELS,
+    weakPoints, radarData, scoreSpeech, hitRatio, makePlan, firstWeekPlan, LEVELS,
     bktUpdate, bktState, bktPredict, masterySummary, fitToExam, examQueue, BKT,
     examPhase, hlrUpdate, hlrState, hlrRecall, hlrDueList, hlrBand, HLR, orphanDue, lexSet,
     sandboxSim, sandboxVerdict, mulberry32, fsrsInterval, FSRS_DECAY, FSRS_FACTOR,

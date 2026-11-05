@@ -33,6 +33,7 @@
     interviews: [],     // 模拟面试记录
     speeches: [],       // 口语测评记录
     plan: null,         // 自适应学习计划
+    firstWeek: null,    // 诊断后生成的首周计划 {generatedAt, sig, daily, focus, plan:[7 天]}
     xp: 0,              // 经验值（只增不减：进度指标，非能力指标——Duolingo 设计原则）
     quests: null,       // 每日任务 {date, items:[{id,nm,ic,target,mod,xp,progress,done}]}
     diagnosed: false,   // 是否完成入学诊断

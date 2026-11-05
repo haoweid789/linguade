@@ -22,11 +22,12 @@
 python tools/build.py        # 同步模块脚本段 + 打包单文件 dist/index.html
 python tools/check.py        # 一致性校验：模块注册 / 元数据 / index 脚本 / 外链 / 闭合
 node tools/smoke.mjs         # 装配冒烟：在 Node 里按序执行全部内联脚本
-python -m pytest tests -q    # 全量回归（154 项：135 e2e + 19 API/单元）
+python -m pytest tests -q    # 全量回归（215 项：159 e2e + 56 API/单元）
 python tools/test_content.py             # 内容产物校验：内容包 schema / 授权红线 / 词库中文释义
 python tools/content_pipeline.py --all   # 外部语料管线：Tatoeba → 跟读内容包（幂等可重跑）
 python tools/fetch_audio.py --write --fetch  # 真人录音进包：Tatoeba 音频 → dist/audio + 单文件内联
 python tools/review_worklist.py --write  # 人工复核清单：例句缺口 / 词形缺原形 / 抽检 / 阅读考试化
+python tools/review_batch.py --write      # 3.20 内容复核批次：A1–A2 词条结构校验 → AI 辅助自动复核集合
 python tools/import_german_exam_db.py    # 考试库 ETL：german_exam.db → lexicon-10 / 语法速查 / 考试结构
 python tools/reading_pipeline.py --all   # 阅读池管线：维基百科 → 分级短文内容包（幂等可重跑）
 python tools/ocr_eval.py --selftest   # OCR 评测自检（真实基线：--channel backend / api）
@@ -92,7 +93,7 @@ LD.define("ocrgrade", Object.assign({
 
 > **导航减法（3.15.0）**：侧栏默认只展示 12 个主入口；句法透视 / 弱点突破 / 发音专项 / 拍照批改收进「更多工具」，并可在对应主模块顶部页签直接切换；算法沙盘与 AI 模拟面试同样收进「更多工具」。诊断完成后不再占用导航位。
 
-> **内容底座**：内置 **5906 词条**（人工校订 572 + 机器对齐 5334；其中 `lexicon-10.js` 为考试词库 3906 条，覆盖 Goethe A1–B1 官方词表与词频派生 B2–C2，已做词性归一、去重、错义覆盖、例句严格校验与简繁统一）+ 71 个语法点 + 12 个考试/48 条模块结构 + 170 纠错句 + 85 篇阅读包 + 300 句跟读包；部署版可一键导入 Tatoeba 德中双语包（CC BY 2.0 FR，当前 824 条，可增量刷新）。单文件版把 85 篇阅读 / 300 句跟读 / 824 条双语句对直接内联进 `dist/index.html`，`file://` 下也能一键导入。阅读、句法纠错、生词本三处支持配置大模型后按等级/知识点生成原创题与 B2-C2 专业词汇，生成内容标注「AI · 待校对」，离线时明确提示而不伪造。来源与许可见 `docs/knowledge-sources.md`、`docs/german-exam-db-integration.md` 与首页「关于」。
+> **内容底座**：内置 **5906 词条**（人工校订 572 + 机器对齐 5334；其中 `lexicon-10.js` 为考试词库 3906 条，覆盖 Goethe A1–B1 官方词表与词频派生 B2–C2，已做词性归一、去重、错义覆盖、例句严格校验与简繁统一）。3.20 起 A1–A2 首批 500 条机器词经结构与一致性校验，其中 498 条标为「AI 辅助 · 自动复核」（**不是人工校订**），2 条转人工复核；词卡同时保留「AI 辅助释义 · 待人工复核」与「欢迎纠错」入口。另有 71 个语法点 + 12 个考试/48 条模块结构 + 170 纠错句 + 85 篇阅读包 + 300 句跟读包；部署版可一键导入 Tatoeba 德中双语包（CC BY 2.0 FR，当前 824 条，可增量刷新）。单文件版把 85 篇阅读 / 300 句跟读 / 824 条双语句对直接内联进 `dist/index.html`，`file://` 下也能一键导入。阅读、句法纠错、生词本三处支持配置大模型后按等级/知识点生成原创题与 B2-C2 专业词汇，生成内容标注「AI · 待校对」，离线时明确提示而不伪造。来源与许可见 `docs/knowledge-sources.md`、`docs/german-exam-db-integration.md` 与首页「关于」。
 
 ---
 
@@ -140,11 +141,11 @@ LD.define("ocrgrade", Object.assign({
 - `tools/check.py`：模块注册 / 元数据 / index 脚本 / 顺序 / 外链 / 脚本闭合；
 - `tools/smoke.mjs`：在 Node 中以最小 DOM 桩**按序执行全部内联脚本**，校验装配层（可捕获 `ReferenceError`、重复注册等静态检查发现不了的问题）；
 - `tools/test_content.py`：内容产物校验（内容包 schema / 授权红线 / 词库与词库册中文释义红线），已并入 `test.ps1` 第 3 步；
-- `tests/`：**十九套 Playwright e2e 共 135 项 + 19 项 API/单元 = 154 passed**（`flow` 10 / `v06` 5 / `v07` 6 / `v08` 10 / `v09` 4 / `v10` 5 / `v11` 19 / `v12` 4 / `v13` 5 / `v14` 5 / `v15` 3 / `v16` 6 / `v17` 6 / `v18` 2 / `v19` 6 / `v20` 4 / `v21` 15 / `v22` 3 / `v23` 17）——
+- `tests/`：**Playwright e2e 共 159 项 + 56 项 API/单元 = 215 passed**（`flow` 10 / `flow_landing` 7 / `v06` 5 / `v07` 6 / `v08` 10 / `v09` 4 / `v10` 5 / `v11` 19 / `v12` 4 / `v13` 5 / `v14` 5 / `v15` 3 / `v16` 6 / `v17` 6 / `v18` 2 / `v19` 6 / `v20` 4 / `v21` 15 / `v22` 3 / `v23` 17 / `v24` 7 / `v25` 5 / `v26` 5；API/单元含 `test_example_matcher` 37 项等）——
   `v07` 浏览器内实测 HLR 公式一致性、`v08` 校验沙盘四方可复现 + 全域 21 路由冒烟、`v09` 实证 AI 文本/语音链路真走后端、`v10` 实证图像批改链路、`v11` 实证学习者体验闭环（open_id 契约 / 诊断语义 / 数据迁移 / 移动端导航 / 模考 / 词库深度）、`v12` 实证内容池扩容（阅读包 / 词库册包导入契约）、`v13` 实证音素级发音诊断与 FSRS 目标保持率、`v14` 实证后端可选通道（音素评估 / 知识追踪）的契约与降级、`v19` 实证德语对话室（人设 / 音色语速 / 清空 / 生词快捷区 / 中文输入双路径）、`v20` 实证大模型连接诊断（未配置 / 已就绪 / 后端不可达 / 失败原因透出 / 顶部检测按钮成功与失败）、`v21` 实证 3.16.0 整改（首屏动作数 / 横幅今日忽略与次日重现 / 12px 小字下限 / 双语句对不内联 / 孤儿记录清理 / 错题按类型组卷 / 内联真人录音零请求播放）；
 - `tools/mock_backend.py`：零依赖 mock 后端，使 e2e **不依赖任何云凭证**；其请求体校验与 `schemas.py` 必填字段**逐一对齐**（缺字段即 422），前端契约断裂会被 e2e 拦截。
 
-`dist/index.html`（约 2.3MB 单文件，含内联阅读/跟读/双语内容包）在 `file://` 协议下全域路由冒烟零 JS 错误、零外部请求；内容包可一键导入，无需联网。
+`dist/index.html`（约 2.6MB 单文件，含内联阅读/跟读/双语内容包与 3.20 首周计划/复核数据）在 `file://` 协议下全域路由冒烟零 JS 错误、零外部请求；内容包可一键导入，无需联网。
 
 ---
 

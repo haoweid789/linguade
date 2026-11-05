@@ -915,6 +915,42 @@ body{font-family:var(--font-ui)}
 /* ---- T6 · 阅读衬线实验（设置开关，默认关；只作用于阅读页的德语正文） ---- */
 body.serif-reading[data-route="reading"] .content .de{font-family:var(--font-de)}
 
+/* ---- 3.20 · 首周学习计划（诊断结果页 + 首页今日切片） ---- */
+.first-week{margin-bottom:14px}
+.first-week .home-section-head{margin-bottom:10px}
+.fw-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.fw-day{border:1px solid var(--line);border-radius:9px;padding:8px 5px;text-align:center;background:var(--panel-2);display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--text-3)}
+.fw-day b{font-size:13px;color:var(--text-2)}
+.fw-day span{font-size:12px}
+.fw-day i{font-style:normal;font-size:12px;color:var(--text-3)}
+.fw-day.done{border-color:var(--ok);background:var(--ok-soft)}
+.fw-day.today{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft);background:var(--brand-soft)}
+.fw-day.today b,.fw-day.today i{color:var(--brand)}
+.fw-today{border:1px solid var(--line-soft);border-radius:10px;padding:10px 12px;background:var(--panel-2)}
+.fw-today-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px}
+.fw-today-head span{color:var(--text-3);font-size:12px}
+.fw-task{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--line-soft);cursor:pointer;font-size:13px;border-radius:4px}
+.fw-task:last-child{border-bottom:0}
+.fw-task:hover{background:var(--panel)}
+.fw-task:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.fw-check{width:18px;text-align:center;color:var(--text-3);flex-shrink:0}
+.fw-task.done .fw-check{color:var(--ok)}
+.fw-task-text{flex:1;line-height:1.5}
+.fw-task-min{color:var(--text-3);font-size:12px;flex-shrink:0}
+.fw-task .btn{flex-shrink:0}
+.fw-week-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.fw-day-card{border:1px solid var(--line-soft);border-radius:10px;padding:10px 12px;background:var(--panel-2)}
+.fw-day-card.today{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
+.fw-day-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px}
+.fw-day-head span{font-size:12px;color:var(--text-3)}
+.fw-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.fw-foot span{font-size:12px;color:var(--text-3)}
+@media(max-width:680px){
+  .fw-days{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .fw-day{padding:6px 4px}
+  .fw-task-min{display:none}
+}
+
 </style>
 </head>
 <body data-page-node-id="ytWJ79PYV52II2f7puqUNu">
@@ -7183,7 +7219,524 @@ window.LD_LEX = (window.LD_LEX || []).concat([
 window.LD_LEX_MACHINE = new Set([...(window.LD_LEX_MACHINE || []),
   ...(window.LD_LEX || []).slice(window.LD_LEX_MACHINE_FROM_10).map(x => String(x[0]).toLowerCase())]);
 
-</script><!-- 考试词汇 A1–C2（german_exam.db 导入，机器对齐待抽检） -->
+</script><!-- 考试词汇 A1–C2（german_exam.db 导入，AI 辅助待人工复核） -->
+<script>
+/* LinguaDE · 人工校订覆盖（3.20）
+   人工确认过释义 / 例句 / 词性的词头加入此集合；优先级最高，
+   会覆盖 AI 自动复核与机器待复核。这是唯一应手工编辑的复核文件；
+   lexicon-review.js 由 tools/review_batch.py 生成，请勿手改。 */
+window.LD_LEX_REVIEWED = new Set([
+  // 示例："Beispiel",
+]);
+
+</script><!-- 3.20 人工校订覆盖（唯一手工维护的复核文件） -->
+<script>
+/* LinguaDE 3.20 · AI 辅助自动复核批次（工具生成，勿手改）
+   只代表通过结构/一致性规则，不代表人工语义校订；
+   重跑：python tools/review_batch.py --write */
+window.LD_LEX_REVIEWED = window.LD_LEX_REVIEWED || new Set();
+window.LD_LEX_AI_REVIEWED = new Set([
+"ab",
+"abfahren",
+"abfahrt",
+"abfliegen",
+"abflug",
+"abgeben",
+"absender",
+"acht",
+"achtung",
+"achtzehn",
+"achtzig",
+"adresse",
+"alle",
+"allein",
+"alleine",
+"alles",
+"also",
+"alter",
+"an",
+"ander",
+"anfang",
+"anfangen",
+"anklicken",
+"ankommen",
+"ankreuzen",
+"ankunft",
+"anmachen",
+"anmelden",
+"anrede",
+"anrufbeantworter",
+"anrufen",
+"ansage",
+"anschluss",
+"antwort",
+"anziehen",
+"apartment",
+"apfel",
+"appartement",
+"arbeit",
+"arbeitslos",
+"arbeitsplatz",
+"arm",
+"auch",
+"auf",
+"aufgabe",
+"aufhören",
+"aufstehen",
+"aufzug",
+"auge",
+"august",
+"aus",
+"ausflug",
+"ausfüllen",
+"ausgang",
+"auskunft",
+"ausland",
+"ausländer",
+"ausländisch",
+"ausmachen",
+"autobahn",
+"automat",
+"automatisch",
+"baby",
+"baden",
+"bahnsteig",
+"bald",
+"balkon",
+"banane",
+"bar",
+"beamte",
+"bedeuten",
+"bei",
+"bein",
+"bekannt",
+"bekannte",
+"bekommen",
+"benutzen",
+"besetzt",
+"besichtigen",
+"besser",
+"besuchen",
+"bier",
+"bild",
+"birne",
+"bis",
+"bisschen",
+"bitte",
+"bitten",
+"bitter",
+"bleiben",
+"bleistift",
+"blick",
+"blume",
+"braun",
+"breit",
+"briefmarke",
+"bringen",
+"brötchen",
+"buchstabe",
+"buchstabieren",
+"butter",
+"bäckerei",
+"bös",
+"böse",
+"café",
+"cd",
+"cent",
+"chef",
+"da",
+"daneben",
+"danke",
+"danken",
+"dann",
+"das",
+"dauern",
+"dein",
+"deine",
+"der",
+"deutsch",
+"dezember",
+"dich",
+"die",
+"dir",
+"doktor",
+"doppelzimmer",
+"dort",
+"draußen",
+"drei",
+"dreizehn",
+"dreißig",
+"drucken",
+"durch",
+"durchsage",
+"durst",
+"duschen",
+"dürfen",
+"ehefrau",
+"ehemann",
+"ein",
+"eine",
+"einfach",
+"eingang",
+"einhundert",
+"eins",
+"eintausend",
+"eintritt",
+"einzelzimmer",
+"eltern",
+"empfehlen",
+"empfänger",
+"ende",
+"entschuldigen",
+"entschuldigung",
+"er",
+"erklären",
+"erste",
+"erwachsene",
+"erzählen",
+"es",
+"euer",
+"eure",
+"euro",
+"europäisch",
+"fahrer",
+"fahrkarte",
+"familienname",
+"familienstand",
+"fax",
+"fehlen",
+"fehler",
+"feierabend",
+"feiern",
+"feiertag",
+"fertig",
+"feuer",
+"film",
+"firma",
+"fliegen",
+"flugzeug",
+"foto",
+"frage",
+"frei",
+"freizeit",
+"freuen",
+"früher",
+"frühjahr",
+"frühling",
+"fuß",
+"fußball",
+"fünf",
+"fünfzehn",
+"fünfzig",
+"geboren",
+"geburtsjahr",
+"geburtsort",
+"geburtstag",
+"gefallen",
+"gehören",
+"gelb",
+"geld",
+"gerade",
+"geradeaus",
+"gerne",
+"geschenk",
+"geschwister",
+"gestern",
+"getränk",
+"gewicht",
+"gewinnen",
+"gewohnt",
+"glas",
+"glauben",
+"gleich",
+"gleis",
+"glück",
+"glücklich",
+"glückwunsch",
+"grade",
+"gradeaus",
+"gramm",
+"grau",
+"grillen",
+"großeltern",
+"gruppe",
+"gruß",
+"gültig",
+"günstig",
+"halbpension",
+"hallo",
+"halten",
+"haltestelle",
+"hand",
+"hausfrau",
+"hausmann",
+"heiraten",
+"heißen",
+"helfen",
+"hell",
+"herbst",
+"herd",
+"herr",
+"herzlich",
+"heut",
+"hilfe",
+"hinten",
+"hoch",
+"hochzeit",
+"holen",
+"hotel",
+"hund",
+"hunger",
+"hähnchen",
+"ich",
+"ihm",
+"ihn",
+"ihr",
+"ihre",
+"in",
+"ins",
+"international",
+"jede",
+"jeder",
+"jedes",
+"job",
+"jugendliche",
+"juli",
+"jung",
+"junge",
+"juni",
+"kaffee",
+"kaputt",
+"karte",
+"kartoffel",
+"kasse",
+"kein",
+"kennen",
+"kilo",
+"kilogramm",
+"kilometer",
+"kindergarten",
+"kiosk",
+"klar",
+"klasse",
+"kollege",
+"kopf",
+"krank",
+"kreditkarte",
+"kriegen",
+"kugelschreiber",
+"kulturell",
+"kunde",
+"kundin",
+"kurz",
+"können",
+"kümmern",
+"lachen",
+"laden",
+"lang",
+"lange",
+"laufen",
+"laut",
+"leben",
+"lebensmittel",
+"ledig",
+"legen",
+"leider",
+"letzt",
+"leute",
+"licht",
+"lieb",
+"lieben",
+"lieber",
+"lieblingslied",
+"liegen",
+"links",
+"lkw",
+"lustig",
+"mai",
+"man",
+"mehr",
+"mein",
+"meine",
+"meist",
+"meter",
+"mieten",
+"milliarde",
+"minute",
+"mit",
+"mitbringen",
+"mitmachen",
+"mitnehmen",
+"mittwoch",
+"moment",
+"mund",
+"mädchen",
+"männlich",
+"märz",
+"möbel",
+"mögen",
+"möglich",
+"müssen",
+"nach",
+"name",
+"namen",
+"nein",
+"neun",
+"neunzehn",
+"neunzig",
+"nichts",
+"noch",
+"normal",
+"november",
+"nummer",
+"nur",
+"nächst",
+"oben",
+"obst",
+"ohne",
+"oktober",
+"ordnung",
+"ort",
+"partner",
+"partnerin",
+"party",
+"pfund",
+"plan",
+"platz",
+"polizei",
+"postleitzahl",
+"praxis",
+"problem",
+"prospekt",
+"quadratmeter",
+"rauchen",
+"raum",
+"rechts",
+"regnen",
+"reis",
+"reise",
+"reisebüro",
+"reiseführer",
+"reparatur",
+"rezeption",
+"ruhig",
+"s-bahn",
+"saft",
+"salat",
+"salz",
+"schalter",
+"schicken",
+"schlafen",
+"schließen",
+"schluss",
+"schlüssel",
+"schmecken",
+"schon",
+"schrank",
+"schuh",
+"schwimmbad",
+"sechs",
+"sechzehn",
+"sechzig",
+"sehenswürdigkeit",
+"seine",
+"seit",
+"sekunde",
+"selbstständig",
+"selbständig",
+"september",
+"sich",
+"sie",
+"sieben",
+"siebzehn",
+"siebzig",
+"sitzen",
+"so",
+"sofa",
+"sofort",
+"sohn",
+"sollen",
+"sonnabend",
+"sonntag",
+"speisenkarte",
+"spielen",
+"spät",
+"später",
+"stehen",
+"stelle",
+"stellen",
+"straßenbahn",
+"suchen",
+"tanzen",
+"tee",
+"teil",
+"telefon",
+"telefonieren",
+"ticket",
+"tochter",
+"tomate",
+"tot",
+"treffen",
+"tschüss",
+"tun",
+"uhr",
+"um",
+"umziehen",
+"unser",
+"unsere",
+"unsre",
+"unten",
+"unter",
+"verein",
+"verheiratet",
+"verkaufen",
+"verkäufer",
+"vermieten",
+"verwandte",
+"viel",
+"vielleicht",
+"vier",
+"vierte",
+"vierzehn",
+"vierzig",
+"von",
+"vor",
+"vormittag",
+"vorname",
+"vorsicht",
+"vorstellen",
+"vorwahl",
+"wagen",
+"wann",
+"warten",
+"warum",
+"was",
+"was für ein",
+"was für eine",
+"wehtun",
+"weiblich",
+"wein",
+"weit",
+"weiß",
+"welche",
+"welcher",
+"welches",
+"welt",
+"wenig",
+"wer",
+"wie",
+"wie viel",
+"wieder",
+"wiederhören",
+"wiedersehen",
+"willkommen",
+"wir",
+"wissen",
+"wo",
+"wochenende"
+]);
+
+</script><!-- 3.20 AI 辅助自动复核批次（tools/review_batch.py 生成） -->
 <script>
 /* LinguaDE · 语法速查 A1–C2（71 个语法点）
    来源：german_exam.db grammar_points（中文讲解为本项目整理，例句为自写/改编）
@@ -8349,6 +8902,7 @@ window.LD_PATH = [
     interviews: [],     // 模拟面试记录
     speeches: [],       // 口语测评记录
     plan: null,         // 自适应学习计划
+    firstWeek: null,    // 诊断后生成的首周计划 {generatedAt, sig, daily, focus, plan:[7 天]}
     xp: 0,              // 经验值（只增不减：进度指标，非能力指标——Duolingo 设计原则）
     quests: null,       // 每日任务 {date, items:[{id,nm,ic,target,mod,xp,progress,done}]}
     diagnosed: false,   // 是否完成入学诊断
@@ -9379,6 +9933,16 @@ window.LD_PATH = [
     return targets.length;
   }
 
+  /* 内容状态：human（人工校订）/ ai（AI 辅助自动复核）/ machine（待人工复核）。
+     首卡人工优先只认 human；ai 与 machine 都还不算人工校订。 */
+  function qaOfHead(head) {
+    const key = String(head).toLowerCase();
+    if (window.LD_LEX_REVIEWED && window.LD_LEX_REVIEWED.has(key)) return "human";
+    if (!window.LD_LEX_MACHINE || !window.LD_LEX_MACHINE.has(key)) return "human";
+    if (window.LD_LEX_AI_REVIEWED && window.LD_LEX_AI_REVIEWED.has(key)) return "ai";
+    return "machine";
+  }
+
   /* 今日学习队列：HLR 濒临遗忘词（优先）+ 到期复习 + 自适应新词 */
   function buildQueue(size) {
     const budget = dailyBudget();
@@ -9404,7 +9968,7 @@ window.LD_PATH = [
       if (w[4] === "B1" && s.ability.grammar < 55) base *= 1.1;
       return base;
     };
-    const isMachine = w => !!(window.LD_LEX_MACHINE && window.LD_LEX_MACHINE.has(String(w[0]).toLowerCase()));
+    const isMachine = w => qaOfHead(w[0]) !== "human";
 
     /* 带权不放回抽样（对一个子池抽 count 张） */
     const draw = (sub, count) => {
@@ -9426,8 +9990,8 @@ window.LD_PATH = [
       return out;
     };
 
-    /* 新词分两阶段：先抽人工校对词条（待抽检禁入前段，首日牌面必须是可信词）；
-       人工池不足时再补机器词并在词卡上标明「机器对齐 · 待抽检」 */
+    /* 新词分两阶段：先抽人工校对词条（待复核禁入前段，首日牌面必须是可信词）；
+       人工池不足时再补 AI 辅助词条，并在词卡上标注复核状态 */
     const manual = pool.filter(w => !isMachine(w));
     const machine = pool.filter(isMachine);
     const firstDraw = Math.min(need, Math.ceil(need / 2), manual.length);
@@ -9449,7 +10013,7 @@ window.LD_PATH = [
     return lex ? {
       de: lex[0], art: lex[1], zh: lex[2], pos: lex[3], lv: lex[4], ex: lex[5], exzh: lex[6],
       formOf: lex[7] || "", formKind: lex[8] || "", reg: lex[9] || "",
-      qa: (window.LD_LEX_MACHINE && window.LD_LEX_MACHINE.has(String(lex[0]).toLowerCase())) ? "machine" : "",
+      qa: qaOfHead(lex[0]),
       isDue, reps: c.reps, ok: c.ok, bad: c.bad, ef: +c.ef.toFixed(2)
     } : null;
   }
@@ -9711,7 +10275,7 @@ window.LD_PATH = [
     for (let i = 0; i < days; i++) {
       const d = new Date();
       d.setDate(d.getDate() + i);
-      const date = d.toISOString().slice(0, 10);
+      const date = (window.LD.Store && window.LD.Store.dayKey) ? window.LD.Store.dayKey(d) : d.toISOString().slice(0, 10);
       const tasks = [];
       tasks.push({ mod: "vocab", text: `词汇配额：到期复习 ${Math.min(due + i * 3, 25)} 个${newWordQuota ? ` + 新学 ${newWordQuota} 个` : "（考前突击，停学新词）"}`, min: base });
       focus.forEach((f, k) => {
@@ -9727,6 +10291,21 @@ window.LD_PATH = [
       plan.push({ date, week: Math.floor(i / 7) + 1, tasks, focus: focus.map(f => nameMap[f] || f) });
     }
     return { generatedAt: Date.now(), days, daily, phase, focus: focus.map(f => nameMap[f] || f), plan };
+  }
+
+  /* 首周计划：诊断后生成 7 天排期，缓存进本地档案；
+     画像 / 每日时长 / 考试日期变化，或今天已不在计划窗口内时自动重排 */
+  function firstWeekPlan(force) {
+    const s = S();
+    const sig = [s.profile.level, s.profile.dailyMin, s.profile.examDate, s.profile.exam].join("|");
+    const today = (window.LD.Store && window.LD.Store.dayKey) ? window.LD.Store.dayKey() : new Date().toISOString().slice(0, 10);
+    const fw = s.firstWeek;
+    const valid = fw && fw.sig === sig && Array.isArray(fw.plan) && fw.plan.some(d => d.date === today);
+    if (!force && valid) return fw;
+    const p = makePlan(7);
+    s.firstWeek = { generatedAt: Date.now(), sig, daily: p.daily, focus: p.focus, plan: p.plan };
+    if (window.LD.Store && window.LD.Store.save) window.LD.Store.save();
+    return s.firstWeek;
   }
 
   /* ============ 8. BKT 贝叶斯知识追踪 ============
@@ -10017,7 +10596,7 @@ window.LD_PATH = [
   window.LD.Engine = {
     rate, getCard, dueList, buildQueue, entryOf, nextDifficulty,
     dailyBudget, backlogStats, deferDue, mergedDue,
-    weakPoints, radarData, scoreSpeech, hitRatio, makePlan, LEVELS,
+    weakPoints, radarData, scoreSpeech, hitRatio, makePlan, firstWeekPlan, LEVELS,
     bktUpdate, bktState, bktPredict, masterySummary, fitToExam, examQueue, BKT,
     examPhase, hlrUpdate, hlrState, hlrRecall, hlrDueList, hlrBand, HLR, orphanDue, lexSet,
     sandboxSim, sandboxVerdict, mulberry32, fsrsInterval, FSRS_DECAY, FSRS_FACTOR,
@@ -11213,6 +11792,99 @@ window.LD_PATH = [
     host.querySelectorAll("[data-tab]").forEach(b => { b.onclick = () => LD.router.go(b.dataset.tab); });
   }
 
+  /* ---- 首周学习计划（3.20）：诊断后 7 天排期，首页与诊断结果共用同一套渲染/勾选 ---- */
+  const FW_KEY = "linguade.planDone";
+  function fwDoneMap() {
+    try { const v = JSON.parse(localStorage.getItem(FW_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; }
+  }
+  function fwSaveMap(map) { try { localStorage.setItem(FW_KEY, JSON.stringify(map)); } catch (e) { } }
+  function fwKey(date, i) { return date + ":" + i; }
+  function fwDoneCount(day, map) { return (day.tasks || []).filter((_, i) => map[fwKey(day.date, i)]).length; }
+  function fwDate(date) {
+    const d = new Date(date + "T00:00:00");
+    return { md: (d.getMonth() + 1) + "/" + d.getDate(), wd: "日一二三四五六"[d.getDay()] };
+  }
+  function fwRoute(mod) { return ({ speaking: "speech", review: "notebook" })[mod] || mod || "vocab"; }
+  function fwTaskRow(day, task, i, map) {
+    const key = fwKey(day.date, i);
+    const on = !!map[key];
+    return `<div class="fw-task${on ? " done" : ""}" data-fw-task="${key}" role="checkbox" aria-checked="${on}" tabindex="0">
+      <span class="fw-check" aria-hidden="true">${on ? "✓" : "○"}</span>
+      <span class="fw-task-text">${task.text}</span>
+      <span class="fw-task-min">${task.min}′</span>
+      <button type="button" class="btn btn-sm" data-fw-go="${fwRoute(task.mod)}">去</button>
+    </div>`;
+  }
+  function fwRender(plan, opts) {
+    opts = opts || {};
+    if (!Array.isArray(plan) || !plan.length) return "";
+    const map = fwDoneMap();
+    const today = (LD.Store && LD.Store.dayKey) ? LD.Store.dayKey() : new Date().toISOString().slice(0, 10);
+    const entry = plan.find(d => d.date === today) || plan[0];
+    if (!entry) return "";
+    const id = opts.id || "firstWeek";
+    const total = plan.reduce((a, d) => a + d.tasks.length, 0);
+    const doneN = plan.reduce((a, d) => a + fwDoneCount(d, map), 0);
+    const days = plan.map(d => {
+      const dt = fwDate(d.date);
+      const n = fwDoneCount(d, map);
+      const cls = [d.date === today ? "today" : "", n >= d.tasks.length ? "done" : ""].filter(Boolean).join(" ");
+      return `<div class="fw-day${cls ? " " + cls : ""}" title="${d.date} · ${n}/${d.tasks.length} 完成">
+        <b>${dt.wd}</b><span>${dt.md}</span><i>${n}/${d.tasks.length}</i></div>`;
+    }).join("");
+    const todayRows = entry.tasks.map((t, i) => fwTaskRow(entry, t, i, map)).join("");
+    const full = opts.full ? `<div class="fw-week-grid">${plan.map(d => {
+      const dt = fwDate(d.date);
+      return `<div class="fw-day-card${d.date === today ? " today" : ""}">
+        <div class="fw-day-head"><b>${dt.md} 周${dt.wd}</b><span>${d.tasks.reduce((a, t) => a + t.min, 0)} 分钟</span></div>
+        ${d.tasks.map((t, i) => fwTaskRow(d, t, i, map)).join("")}
+      </div>`;
+    }).join("")}</div>` : `<div class="fw-today">
+      <div class="fw-today-head"><b>今天 · ${fwDate(entry.date).md}</b><span>${entry.tasks.reduce((a, t) => a + t.min, 0)} 分钟</span></div>
+      ${todayRows}
+    </div>`;
+    return `<section class="card card-pad first-week${opts.full ? " first-week-full" : ""}" id="${id}" aria-labelledby="${id}Title">
+      <div class="home-section-head">
+        <div><h2 id="${id}Title">${opts.title || "首周学习计划"}</h2><p>${opts.subtitle || "诊断后自动生成 · 每天约 20–30 分钟 · 今日切片"}</p></div>
+        <span class="tag tag-blue" data-fw-progress>${doneN} / ${total} 已完成</span>
+      </div>
+      ${opts.full ? "" : `<div class="fw-days">${days}</div>`}
+      ${full}
+      <div class="fw-foot"><span>勾选即完成；任务按诊断薄弱项与每日时长生成。</span><a class="btn btn-sm" href="#plan" data-fw-plan>查看完整计划</a></div>
+    </section>`;
+  }
+  function fwBind(host, handlers) {
+    host.querySelectorAll("[data-fw-task]").forEach(row => {
+      const toggle = e => {
+        if (e.target.closest("[data-fw-go]")) return;
+        if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+        if (e.type === "keydown") e.preventDefault();
+        const key = row.dataset.fwTask;
+        const map = fwDoneMap();
+        if (map[key]) delete map[key]; else map[key] = true;
+        fwSaveMap(map);
+        const on = !!map[key];
+        row.classList.toggle("done", on);
+        row.setAttribute("aria-checked", on ? "true" : "false");
+        const check = row.querySelector(".fw-check");
+        if (check) check.textContent = on ? "✓" : "○";
+        const text = row.querySelector(".fw-task-text");
+        if (text) { text.style.textDecoration = on ? "line-through" : ""; text.style.opacity = on ? ".55" : ""; }
+        if (handlers && handlers.onToggle) handlers.onToggle(key, on);
+      };
+      row.onclick = toggle;
+      row.onkeydown = toggle;
+    });
+    host.querySelectorAll("[data-fw-go]").forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      if (handlers && handlers.onGo) handlers.onGo(b.dataset.fwGo);
+    });
+    host.querySelectorAll("[data-fw-plan]").forEach(a => a.onclick = e => {
+      e.preventDefault();
+      if (handlers && handlers.onGo) handlers.onGo("plan");
+    });
+  }
+  LD.FirstWeek = { render: fwRender, bind: fwBind, done: fwDoneMap, key: fwKey, route: fwRoute };
   LD.UI = { toast, updateChips, bindSettings, bindShell, moduleTabs, netErr, bindReadingSerif };
   LD.icon = icon;
 })();
@@ -12212,6 +12884,7 @@ window.LD_PATH = [
       const daysLeft = examDate ? Math.max(0, Math.ceil((new Date(examDate + "T23:59:59") - new Date()) / 86400000)) : null;
       const quests = LD.Store.todayQuests();
       const tl = LD.Timeline ? LD.Timeline.status() : null;
+      const fw = s.diagnosed && LD.Engine.firstWeekPlan ? LD.Engine.firstWeekPlan() : null;
       const routes = new Map(all.map(m => [m.route, m]));
       const recentModules = LD.Store.recentRoutes().map(r => routes.get(r)).filter(Boolean);
       const favoriteModules = (s.favorites || []).map(r => routes.get(r)).filter(Boolean);
@@ -12267,6 +12940,12 @@ window.LD_PATH = [
         ${dueReminder()}
         ${contentPackBanner()}
         ${backupReminder()}
+
+        ${fw ? LD.FirstWeek.render(fw.plan, {
+          id: "homeFirstWeek",
+          title: "首周学习计划",
+          subtitle: `诊断后自动生成 · 每天约 ${fw.daily} 分钟 · 今日切片`
+        }) : ""}
 
         <section class="home-focus" aria-labelledby="todayFocusTitle">
           <div class="home-section-head"><div><h2 id="todayFocusTitle">今日三件事</h2><p>${recommendations.length ? "按到期队列、错题与近期练习生成；仅作学习安排参考。" : "没有紧急项，从任一模块开始都可以。"}</p></div><span class="tag">目标 ${s.profile.dailyMin || 30} 分钟</span></div>
@@ -12382,7 +13061,7 @@ window.LD_PATH = [
             <div class="grid g4" style="margin-top:14px">
               ${aboutStats.map(([v, k]) => `<div class="stat-tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("")}
             </div>
-            <div class="hint" style="margin-top:14px;line-height:1.8">内容来源与许可：项目自编词条与讲解；德语词形与例句参考 English Wiktionary / kaikki（CC BY-SA 3.0）、Tatoeba（CC BY 2.0 FR）、de.wikipedia（CC BY-SA 4.0）；英中释义参考 ECDICT（MIT）。机器对齐条目标注「待抽检」，机器词条等级为词频估计，不代表官方 CEFR 认定。</div>
+            <div class="hint" style="margin-top:14px;line-height:1.8">内容来源与许可：项目自编词条与讲解；德语词形与例句参考 English Wiktionary / kaikki（CC BY-SA 3.0）、Tatoeba（CC BY 2.0 FR）、de.wikipedia（CC BY-SA 4.0）；英中释义参考 ECDICT（MIT）。AI 辅助释义条目会标注复核状态（自动复核 / 待人工复核），欢迎在词卡上报错；机器词条等级为词频估计，不代表官方 CEFR 认定。</div>
           </div>
         </details>`;
       [...host.querySelectorAll(".mod-card,[data-home-route]")].forEach(c => c.onclick = e => { e.preventDefault(); ctx.go(c.dataset.r || c.dataset.homeRoute); });
@@ -12403,6 +13082,10 @@ window.LD_PATH = [
       };
       const tlGo = host.querySelector("#toTimeline");
       if (tlGo) tlGo.onclick = () => ctx.go("plan");
+      if (fw) LD.FirstWeek.bind(host, {
+        onToggle: () => HOME.render(host, ctx),
+        onGo: route => ctx.go(route)
+      });
       host.querySelectorAll("[data-banner-close]").forEach(b => b.onclick = () => {
         LD.Store.dismissBanner(b.dataset.bannerClose);
         const box = b.closest(".home-banner");
@@ -13081,6 +13764,17 @@ window.LD_PATH = [
     const prevLevel = S().profile.level;
     const keepLevel = !!S().profile.levelTouched && prevLevel && prevLevel !== level;
     const startLevel = keepLevel ? prevLevel : level;
+    S().profile.dailyMin = min;
+    if (!keepLevel) S().profile.level = level;
+    window.LD.Store.save();
+    /* 诊断完成即生成首周排期：结果页与首页共用同一份 7 天计划 */
+    const fw = E().firstWeekPlan(true);
+    const fwOpts = {
+      full: true,
+      id: "diagFirstWeek",
+      title: "首周学习计划",
+      subtitle: `接下来 7 天每天做什么：按诊断结果与每天约 ${min} 分钟排好（复盘日略多）`
+    };
 
     host.innerHTML = `
       <div class="page-head"><h1>诊断完成</h1><p>系统已根据结果重建你的能力画像与学习计划</p></div>
@@ -13115,10 +13809,8 @@ window.LD_PATH = [
             <button class="btn btn-ghost" id="redoDiag">重新诊断</button>
           </div>
         </div>
-      </div>`;
-    S().profile.dailyMin = min;
-    if (!keepLevel) S().profile.level = level;
-    window.LD.Store.save();
+      </div>
+      <div id="diagFirstWeek" style="margin-top:14px">${window.LD.FirstWeek.render(fw.plan, fwOpts)}</div>`;
     const lvSel = host.querySelector("#diagLevel");
     if (lvSel) {
       lvSel.value = startLevel;
@@ -13138,6 +13830,18 @@ window.LD_PATH = [
     window.LD.Charts.radar(host.querySelector("#rd"), E().radarData(), { h: 240 });
     host.querySelector("#toVocab").onclick = () => ctx.go("vocab");
     host.querySelector("#toPlan").onclick = () => ctx.go("plan");
+    /* 首周计划勾选：只重绘这一块，不打断诊断结果页的其他交互 */
+    const bindFirstWeek = () => window.LD.FirstWeek.bind(host, {
+      onToggle: () => {
+        const box = host.querySelector("#diagFirstWeek");
+        if (box) {
+          box.innerHTML = window.LD.FirstWeek.render(fw.plan, fwOpts);
+          bindFirstWeek();
+        }
+      },
+      onGo: route => ctx.go(route)
+    });
+    bindFirstWeek();
     const saveDiagWrong = host.querySelector("#saveDiagWrong");
     if (saveDiagWrong) saveDiagWrong.onclick = () => {
       const qMap = new Map(QUESTIONS.map(q => [q.id, q]));
@@ -13191,6 +13895,8 @@ window.LD_PATH = [
       const back = E().backlogStats();
       const lexiconCount = (window.LD_LEX || []).length;
       const machineCount = window.LD_LEX_MACHINE && typeof window.LD_LEX_MACHINE.size === "number" ? window.LD_LEX_MACHINE.size : 0;
+      const aiReviewedCount = window.LD_LEX_AI_REVIEWED && typeof window.LD_LEX_AI_REVIEWED.size === "number" ? window.LD_LEX_AI_REVIEWED.size : 0;
+      const pendingReview = Math.max(0, machineCount - aiReviewedCount);
       // 考试倒排：设置了考试日期时，把被压缩的到期词条提前到队首
       const examDate = S().profile.examDate;
       let examAdvance = 0;
@@ -13221,7 +13927,7 @@ window.LD_PATH = [
       }
       host.innerHTML = `
         <div class="page-head"><h1>单词练习</h1>
-          <p>今日队列 ${queue.length} 词 · 到期复习 ${due} 个 · 词库总量 ${lexiconCount} 词${orphans.length ? ` · <span class="tag tag-warn" title="本机有复习记录，但当前词库里没有这些词">另有 ${orphans.length} 条记录待清理</span>` : ""}${machineCount ? ` · 机器对齐待抽检 ${machineCount} 条` : ""}${examDate ? ` · <span class="tag tag-blue">考试倒排已启用：${examAdvance} 词被提前</span>` : ""}</p>
+          <p>今日队列 ${queue.length} 词 · 到期复习 ${due} 个 · 词库总量 ${lexiconCount} 词${orphans.length ? ` · <span class="tag tag-warn" title="本机有复习记录，但当前词库里没有这些词">另有 ${orphans.length} 条记录待清理</span>` : ""}${pendingReview ? ` · AI 辅助释义待人工复核 ${pendingReview} 条` : ""}${aiReviewedCount ? ` · 自动复核 ${aiReviewedCount} 条` : ""}${examDate ? ` · <span class="tag tag-blue">考试倒排已启用：${examAdvance} 词被提前</span>` : ""}</p>
           ${back.deferred > 0 ? `<div class="hint vocab-backlog" style="margin-top:6px">按你设定的每日 ${S().profile.dailyMin || 30} 分钟，今天只排得下 ${back.budget} 张：${back.reviewSlots} 张复习 + ${back.newSlots} 个新词。<b>另有 ${back.deferred} 个到期词今天排不下</b>，它们仍会计入到期数并出现在后续队列里。<button type="button" class="inline-link" id="deferBacklog">把最不着急的 ${back.deferred} 个顺延两周</button></div>` : ""}</div>
         <details class="card card-pad vocab-why" style="margin-bottom:14px">
           <summary style="cursor:pointer;font-weight:600;font-size:14px">今天为什么练这 ${queue.length} 个词？</summary>
@@ -13231,7 +13937,7 @@ window.LD_PATH = [
             <div class="card card-pad stat"><div class="k">自适应新词</div><div class="v">${queue.filter(q => !q.isDue).length}</div><div class="s">按等级与薄弱项加权</div></div>
           </div>
           ${hlrDue.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${hlrDue.slice(0, 4).map(x => `<span class="tag tag-warn">${x.w} · 回忆 ${x.p}%</span>`).join("")}</div>` : ""}
-          <div class="hint">队列顺序：HLR 濒危词（回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%，最危急优先）→ SM-2 到期词 → 按当前等级与薄弱项加权抽取的新词${examDate ? `；考试倒排把 ${examAdvance} 个晚于考期的词提前` : ""}。答对会延长半衰期，答错则减半——所以明天的队列会随你今天的表现变化。机器对齐标记表示该条释义仍待抽检，不代表已人工校订。</div>
+          <div class="hint">队列顺序：HLR 濒危词（回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%，最危急优先）→ SM-2 到期词 → 按当前等级与薄弱项加权抽取的新词${examDate ? `；考试倒排把 ${examAdvance} 个晚于考期的词提前` : ""}。答对会延长半衰期，答错则减半——所以明天的队列会随你今天的表现变化。「AI 辅助释义」标记表示该条释义仍待人工复核；「AI 辅助 · 自动复核」表示已通过规则校验但仍非人工校订。</div>
           <div class="hint" style="margin-top:6px">词库分布：${levelDistribution()}。等级为学习顺序参考（机器词条按词频估计，非官方 CEFR 认定）。</div>
         </details>
         <div class="grid" style="grid-template-columns:1fr 260px">
@@ -13298,7 +14004,7 @@ window.LD_PATH = [
       ? `<div class="hint" style="margin:4px 0 0">词形：${c.formOf} 的${c.formKind === "participle" ? "过去分词" : "复数"}${c.formKind === "plural" ? " · 原形将单独学习" : c.formKind === "plural-keep" ? " · 原形暂未单独收录" : ""}</div>`
       : "";
     stage.innerHTML = `
-      <div style="color:var(--text-3);font-size:12.5px">${c.lv} · ${posName(c.pos)} ${c.isDue ? "· <span class='tag tag-ok'>复习</span>" : "· <span class='tag'>新词</span>"} ${c.qa === "machine" ? '<span class="tag tag-warn" title="机器对齐词条，释义与等级仍需抽检">机器对齐 · 待抽检</span>' : ""}${c.reg === "colloquial" ? '<span class="tag tag-warn" title="口语 / 俚语用法，考试与正式写作不建议使用">口语 · 非正式</span>' : ""}${c.reg === "vulgar" ? '<span class="tag tag-danger" title="粗俗用语，不会进入新词队列；查词时请谨慎使用">粗俗 · 不建议考试用</span>' : ""}</div>
+      <div style="color:var(--text-3);font-size:12.5px">${c.lv} · ${posName(c.pos)} ${c.isDue ? "· <span class='tag tag-ok'>复习</span>" : "· <span class='tag'>新词</span>"} ${c.qa === "machine" ? '<span class="tag tag-warn" title="AI 辅助生成，释义与等级仍待人工复核">AI 辅助释义 · 待人工复核</span> <button type="button" class="inline-link" data-report-open>欢迎纠错</button>' : c.qa === "ai" ? '<span class="tag tag-ok" title="AI 辅助自动复核通过，仍欢迎纠错">AI 辅助 · 自动复核</span> <button type="button" class="inline-link" data-report-open>报错</button>' : '<button type="button" class="inline-link" data-report-open>报错</button>'}${c.reg === "colloquial" ? ' <span class="tag tag-warn" title="口语 / 俚语用法，考试与正式写作不建议使用">口语 · 非正式</span>' : ""}${c.reg === "vulgar" ? ' <span class="tag tag-danger" title="粗俗用语，不会进入新词队列；查词时请谨慎使用">粗俗 · 不建议考试用</span>' : ""}</div>
       <div style="color:var(--text-3);font-size:12px;margin-top:3px">${reason}</div>
       ${reportEcho(c.de)}
       <div class="vocab-word" style="margin-top:10px">${artHtml}${c.de}</div>
@@ -13307,7 +14013,7 @@ window.LD_PATH = [
       ${strengthHtml}
       <div id="reveal" style="display:none;width:100%;max-width:620px">
         <div class="vocab-zh">${c.zh}</div>
-        ${c.ex ? `<div class="vocab-ex"><div class="de">${c.ex}</div><div class="zh">${c.exzh || ""}</div></div>` : `<div class="hint" style="margin-top:10px">暂无可靠例句${c.qa === "machine" ? "；机器例句未通过校验时宁可不显示" : ""}。</div>`}
+        ${c.ex ? `<div class="vocab-ex"><div class="de">${c.ex}</div><div class="zh">${c.exzh || ""}</div></div>` : `<div class="hint" style="margin-top:10px">暂无可靠例句${c.qa === "machine" ? "；AI 例句未通过校验时宁可不显示" : ""}。</div>`}
       </div>
       <div class="vocab-actions">
         <button class="btn" id="flipBtn">显示释义 (空格)</button>
@@ -13319,7 +14025,7 @@ window.LD_PATH = [
         <div class="rate-btn" data-v="2">想起来了</div>
         <div class="rate-btn" data-v="3">很轻松</div>
       </div>
-      <details class="vocab-report">
+      <details class="vocab-report" id="reportBox">
         <summary>发现词条有误？点这里报错</summary>
         <div class="btn-row">
           ${["释义", "例句", "等级", "音标", "词形"].map(f => `<button type="button" class="btn btn-sm" data-report="${f}">${f}</button>`).join("")}
@@ -13334,6 +14040,16 @@ window.LD_PATH = [
     host.querySelector("#flipBtn").onclick = flip;
     host.querySelector("#sayBtn").onclick = () => speak(c.de);
     host._flip = flip; host._rate = null;
+    stage.querySelectorAll("[data-report-open]").forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      const box = stage.querySelector("#reportBox");
+      if (box) {
+        box.open = true;
+        box.scrollIntoView({ block: "nearest" });
+        const first = box.querySelector("[data-report]");
+        if (first) first.focus();
+      }
+    });
     stage.querySelectorAll("[data-report]").forEach(b => {
       b.onclick = () => {
         const n = window.LD.Store.reportContent(c.de, [b.dataset.report]);
@@ -16534,7 +17250,7 @@ window.LD_PATH = [
           <div class="card card-pad">
             <h2 style="margin:0 0 10px;font-size:13.5px">BKT 知识点掌握度分布</h2>
             <div id="mastery"></div>
-            <div class="hint" style="text-align:center">共 ${m.n} 个知识点 · 已达掌握阈值（≥95%）${m.mastered} 个</div>
+            <div class="hint" style="text-align:center">${m.n ? `共 ${m.n} 个知识点 · 已达掌握阈值（≥95%）${m.mastered} 个` : "还没有知识点记录；先做一轮练习再回来。"}</div>
           </div>
           <div class="card card-pad">
             <h2 style="margin:0 0 10px;font-size:13.5px">最需要优先复习的知识点</h2>
@@ -16565,7 +17281,6 @@ window.LD_PATH = [
 
       window.LD.Charts.line(host.querySelector("#trend"), days.map(d => ({ k: d.k, v: d.v })), { h: 190 });
       window.LD.Charts.radar(host.querySelector("#radar"), E().radarData(), { h: 230 });
-
       // 近 8 周时长
       const weeks = [];
       for (let i = 7; i >= 0; i--) {
@@ -16578,11 +17293,19 @@ window.LD_PATH = [
       }
       window.LD.Charts.bars(host.querySelector("#weekBars"), weeks, { h: 170 });
 
-      // BKT 掌握度分布
+      // BKT 掌握度分布：没有任何知识点时不要画 5 根 0 值柱（视觉上像「全部没掌握」）
       const BANDS = ["0–20%", "20–40%", "40–60%", "60–80%", "80–100%"];
-      window.LD.Charts.bars(host.querySelector("#mastery"),
-        m.bands.map((v, i) => ({ k: BANDS[i], v, color: ["var(--chart-4)", "var(--chart-2)", "var(--chart-5)", "var(--chart-1)", "var(--chart-3)"][i] })),
-        { h: 160 });
+      const masteryBox = host.querySelector("#mastery");
+      const hasSkill = Object.keys(s.bkt || {}).length > 0;
+      if (hasSkill) {
+        window.LD.Charts.bars(masteryBox,
+          m.bands.map((v, i) => ({ k: BANDS[i], v, color: ["var(--chart-4)", "var(--chart-2)", "var(--chart-5)", "var(--chart-1)", "var(--chart-3)"][i] })),
+          { h: 160 });
+      } else {
+        masteryBox.innerHTML = `<div class="empty"><div class="big">▥</div><strong>还没有知识点记录</strong><p>先去「句法纠错」跑一轮，这里会按知识点汇总掌握度。</p><button type="button" class="btn btn-primary" id="toSyntax">去句法纠错</button></div>`;
+      }
+      const toSyntax = host.querySelector("#toSyntax");
+      if (toSyntax) toSyntax.onclick = () => window.LD.router.go("syntax");
 
       // 最弱知识点
       const bkt = s.bkt || {};
@@ -16640,7 +17363,7 @@ window.LD_PATH = [
       const plan = E().makePlan(days);
       S().plan = plan; window.LD.Store.save();
       const phase = plan.phase || E().examPhase(S().profile.examDate);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = window.LD.Store.dayKey();
       const totalMin = plan.plan.reduce((a, d) => a + d.tasks.reduce((x, t) => x + t.min, 0), 0);
       const doneMap = JSON.parse(localStorage.getItem("linguade.planDone") || "{}");
 

@@ -13,7 +13,7 @@
       const plan = E().makePlan(days);
       S().plan = plan; window.LD.Store.save();
       const phase = plan.phase || E().examPhase(S().profile.examDate);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = window.LD.Store.dayKey();
       const totalMin = plan.plan.reduce((a, d) => a + d.tasks.reduce((x, t) => x + t.min, 0), 0);
       const doneMap = JSON.parse(localStorage.getItem("linguade.planDone") || "{}");
 

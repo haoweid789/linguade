@@ -15,6 +15,8 @@
       const back = E().backlogStats();
       const lexiconCount = (window.LD_LEX || []).length;
       const machineCount = window.LD_LEX_MACHINE && typeof window.LD_LEX_MACHINE.size === "number" ? window.LD_LEX_MACHINE.size : 0;
+      const aiReviewedCount = window.LD_LEX_AI_REVIEWED && typeof window.LD_LEX_AI_REVIEWED.size === "number" ? window.LD_LEX_AI_REVIEWED.size : 0;
+      const pendingReview = Math.max(0, machineCount - aiReviewedCount);
       // 考试倒排：设置了考试日期时，把被压缩的到期词条提前到队首
       const examDate = S().profile.examDate;
       let examAdvance = 0;
@@ -45,7 +47,7 @@
       }
       host.innerHTML = `
         <div class="page-head"><h1>单词练习</h1>
-          <p>今日队列 ${queue.length} 词 · 到期复习 ${due} 个 · 词库总量 ${lexiconCount} 词${orphans.length ? ` · <span class="tag tag-warn" title="本机有复习记录，但当前词库里没有这些词">另有 ${orphans.length} 条记录待清理</span>` : ""}${machineCount ? ` · 机器对齐待抽检 ${machineCount} 条` : ""}${examDate ? ` · <span class="tag tag-blue">考试倒排已启用：${examAdvance} 词被提前</span>` : ""}</p>
+          <p>今日队列 ${queue.length} 词 · 到期复习 ${due} 个 · 词库总量 ${lexiconCount} 词${orphans.length ? ` · <span class="tag tag-warn" title="本机有复习记录，但当前词库里没有这些词">另有 ${orphans.length} 条记录待清理</span>` : ""}${pendingReview ? ` · AI 辅助释义待人工复核 ${pendingReview} 条` : ""}${aiReviewedCount ? ` · 自动复核 ${aiReviewedCount} 条` : ""}${examDate ? ` · <span class="tag tag-blue">考试倒排已启用：${examAdvance} 词被提前</span>` : ""}</p>
           ${back.deferred > 0 ? `<div class="hint vocab-backlog" style="margin-top:6px">按你设定的每日 ${S().profile.dailyMin || 30} 分钟，今天只排得下 ${back.budget} 张：${back.reviewSlots} 张复习 + ${back.newSlots} 个新词。<b>另有 ${back.deferred} 个到期词今天排不下</b>，它们仍会计入到期数并出现在后续队列里。<button type="button" class="inline-link" id="deferBacklog">把最不着急的 ${back.deferred} 个顺延两周</button></div>` : ""}</div>
         <details class="card card-pad vocab-why" style="margin-bottom:14px">
           <summary style="cursor:pointer;font-weight:600;font-size:14px">今天为什么练这 ${queue.length} 个词？</summary>
@@ -55,7 +57,7 @@
             <div class="card card-pad stat"><div class="k">自适应新词</div><div class="v">${queue.filter(q => !q.isDue).length}</div><div class="s">按等级与薄弱项加权</div></div>
           </div>
           ${hlrDue.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${hlrDue.slice(0, 4).map(x => `<span class="tag tag-warn">${x.w} · 回忆 ${x.p}%</span>`).join("")}</div>` : ""}
-          <div class="hint">队列顺序：HLR 濒危词（回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%，最危急优先）→ SM-2 到期词 → 按当前等级与薄弱项加权抽取的新词${examDate ? `；考试倒排把 ${examAdvance} 个晚于考期的词提前` : ""}。答对会延长半衰期，答错则减半——所以明天的队列会随你今天的表现变化。机器对齐标记表示该条释义仍待抽检，不代表已人工校订。</div>
+          <div class="hint">队列顺序：HLR 濒危词（回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%，最危急优先）→ SM-2 到期词 → 按当前等级与薄弱项加权抽取的新词${examDate ? `；考试倒排把 ${examAdvance} 个晚于考期的词提前` : ""}。答对会延长半衰期，答错则减半——所以明天的队列会随你今天的表现变化。「AI 辅助释义」标记表示该条释义仍待人工复核；「AI 辅助 · 自动复核」表示已通过规则校验但仍非人工校订。</div>
           <div class="hint" style="margin-top:6px">词库分布：${levelDistribution()}。等级为学习顺序参考（机器词条按词频估计，非官方 CEFR 认定）。</div>
         </details>
         <div class="grid" style="grid-template-columns:1fr 260px">
@@ -122,7 +124,7 @@
       ? `<div class="hint" style="margin:4px 0 0">词形：${c.formOf} 的${c.formKind === "participle" ? "过去分词" : "复数"}${c.formKind === "plural" ? " · 原形将单独学习" : c.formKind === "plural-keep" ? " · 原形暂未单独收录" : ""}</div>`
       : "";
     stage.innerHTML = `
-      <div style="color:var(--text-3);font-size:12.5px">${c.lv} · ${posName(c.pos)} ${c.isDue ? "· <span class='tag tag-ok'>复习</span>" : "· <span class='tag'>新词</span>"} ${c.qa === "machine" ? '<span class="tag tag-warn" title="机器对齐词条，释义与等级仍需抽检">机器对齐 · 待抽检</span>' : ""}${c.reg === "colloquial" ? '<span class="tag tag-warn" title="口语 / 俚语用法，考试与正式写作不建议使用">口语 · 非正式</span>' : ""}${c.reg === "vulgar" ? '<span class="tag tag-danger" title="粗俗用语，不会进入新词队列；查词时请谨慎使用">粗俗 · 不建议考试用</span>' : ""}</div>
+      <div style="color:var(--text-3);font-size:12.5px">${c.lv} · ${posName(c.pos)} ${c.isDue ? "· <span class='tag tag-ok'>复习</span>" : "· <span class='tag'>新词</span>"} ${c.qa === "machine" ? '<span class="tag tag-warn" title="AI 辅助生成，释义与等级仍待人工复核">AI 辅助释义 · 待人工复核</span> <button type="button" class="inline-link" data-report-open>欢迎纠错</button>' : c.qa === "ai" ? '<span class="tag tag-ok" title="AI 辅助自动复核通过，仍欢迎纠错">AI 辅助 · 自动复核</span> <button type="button" class="inline-link" data-report-open>报错</button>' : '<button type="button" class="inline-link" data-report-open>报错</button>'}${c.reg === "colloquial" ? ' <span class="tag tag-warn" title="口语 / 俚语用法，考试与正式写作不建议使用">口语 · 非正式</span>' : ""}${c.reg === "vulgar" ? ' <span class="tag tag-danger" title="粗俗用语，不会进入新词队列；查词时请谨慎使用">粗俗 · 不建议考试用</span>' : ""}</div>
       <div style="color:var(--text-3);font-size:12px;margin-top:3px">${reason}</div>
       ${reportEcho(c.de)}
       <div class="vocab-word" style="margin-top:10px">${artHtml}${c.de}</div>
@@ -131,7 +133,7 @@
       ${strengthHtml}
       <div id="reveal" style="display:none;width:100%;max-width:620px">
         <div class="vocab-zh">${c.zh}</div>
-        ${c.ex ? `<div class="vocab-ex"><div class="de">${c.ex}</div><div class="zh">${c.exzh || ""}</div></div>` : `<div class="hint" style="margin-top:10px">暂无可靠例句${c.qa === "machine" ? "；机器例句未通过校验时宁可不显示" : ""}。</div>`}
+        ${c.ex ? `<div class="vocab-ex"><div class="de">${c.ex}</div><div class="zh">${c.exzh || ""}</div></div>` : `<div class="hint" style="margin-top:10px">暂无可靠例句${c.qa === "machine" ? "；AI 例句未通过校验时宁可不显示" : ""}。</div>`}
       </div>
       <div class="vocab-actions">
         <button class="btn" id="flipBtn">显示释义 (空格)</button>
@@ -143,7 +145,7 @@
         <div class="rate-btn" data-v="2">想起来了</div>
         <div class="rate-btn" data-v="3">很轻松</div>
       </div>
-      <details class="vocab-report">
+      <details class="vocab-report" id="reportBox">
         <summary>发现词条有误？点这里报错</summary>
         <div class="btn-row">
           ${["释义", "例句", "等级", "音标", "词形"].map(f => `<button type="button" class="btn btn-sm" data-report="${f}">${f}</button>`).join("")}
@@ -158,6 +160,16 @@
     host.querySelector("#flipBtn").onclick = flip;
     host.querySelector("#sayBtn").onclick = () => speak(c.de);
     host._flip = flip; host._rate = null;
+    stage.querySelectorAll("[data-report-open]").forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      const box = stage.querySelector("#reportBox");
+      if (box) {
+        box.open = true;
+        box.scrollIntoView({ block: "nearest" });
+        const first = box.querySelector("[data-report]");
+        if (first) first.focus();
+      }
+    });
     stage.querySelectorAll("[data-report]").forEach(b => {
       b.onclick = () => {
         const n = window.LD.Store.reportContent(c.de, [b.dataset.report]);

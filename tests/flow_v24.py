@@ -127,6 +127,12 @@ def test_contrast_light_and_dark(page):
 
 def test_chart_colors_come_from_tokens(page):
     """学情分析 BKT 分布柱图的填充色必须落在 --chart-1..8 token 色集内"""
+    # 3.20 起没有知识点时显示空态而非零值柱；此用例注入两条 BKT 记录以验证有数据时的图表配色
+    page.evaluate("""() => {
+      const S = window.LD.Store.s;
+      S.bkt = { "v:Test": 0.42, "g:weil": 0.71 };
+      window.LD.Store.save();
+    }""")
     goto(page, "analytics", wait=400)
     ok = page.evaluate("""
       () => {

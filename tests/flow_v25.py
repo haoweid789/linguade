@@ -22,9 +22,9 @@ def test_new_words_front_half_are_manual(page):
       const Q = window.LD.Engine.buildQueue();
       return { n: Q.length, newWords: Q.filter(x => !x.isDue).map(x => ({ de: x.de, qa: x.qa })) };
     }""")
-    nw = [x for x in info["newWords"] if x["qa"] == "machine"]
+    nw = [x for x in info["newWords"] if x["qa"] in ("machine", "ai")]
     front = info["newWords"][:max(1, (len(info["newWords"]) + 1) // 2)]
-    assert not [x for x in front if x["qa"] == "machine"], \
+    assert not [x for x in front if x["qa"] in ("machine", "ai")], \
         "新词队列前半混入待抽检词：%s（人工优先两阶段抽样失效）" % [x["de"] for x in front[:4]]
 
 

@@ -434,6 +434,99 @@
     host.querySelectorAll("[data-tab]").forEach(b => { b.onclick = () => LD.router.go(b.dataset.tab); });
   }
 
+  /* ---- 首周学习计划（3.20）：诊断后 7 天排期，首页与诊断结果共用同一套渲染/勾选 ---- */
+  const FW_KEY = "linguade.planDone";
+  function fwDoneMap() {
+    try { const v = JSON.parse(localStorage.getItem(FW_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; }
+  }
+  function fwSaveMap(map) { try { localStorage.setItem(FW_KEY, JSON.stringify(map)); } catch (e) { } }
+  function fwKey(date, i) { return date + ":" + i; }
+  function fwDoneCount(day, map) { return (day.tasks || []).filter((_, i) => map[fwKey(day.date, i)]).length; }
+  function fwDate(date) {
+    const d = new Date(date + "T00:00:00");
+    return { md: (d.getMonth() + 1) + "/" + d.getDate(), wd: "日一二三四五六"[d.getDay()] };
+  }
+  function fwRoute(mod) { return ({ speaking: "speech", review: "notebook" })[mod] || mod || "vocab"; }
+  function fwTaskRow(day, task, i, map) {
+    const key = fwKey(day.date, i);
+    const on = !!map[key];
+    return `<div class="fw-task${on ? " done" : ""}" data-fw-task="${key}" role="checkbox" aria-checked="${on}" tabindex="0">
+      <span class="fw-check" aria-hidden="true">${on ? "✓" : "○"}</span>
+      <span class="fw-task-text">${task.text}</span>
+      <span class="fw-task-min">${task.min}′</span>
+      <button type="button" class="btn btn-sm" data-fw-go="${fwRoute(task.mod)}">去</button>
+    </div>`;
+  }
+  function fwRender(plan, opts) {
+    opts = opts || {};
+    if (!Array.isArray(plan) || !plan.length) return "";
+    const map = fwDoneMap();
+    const today = (LD.Store && LD.Store.dayKey) ? LD.Store.dayKey() : new Date().toISOString().slice(0, 10);
+    const entry = plan.find(d => d.date === today) || plan[0];
+    if (!entry) return "";
+    const id = opts.id || "firstWeek";
+    const total = plan.reduce((a, d) => a + d.tasks.length, 0);
+    const doneN = plan.reduce((a, d) => a + fwDoneCount(d, map), 0);
+    const days = plan.map(d => {
+      const dt = fwDate(d.date);
+      const n = fwDoneCount(d, map);
+      const cls = [d.date === today ? "today" : "", n >= d.tasks.length ? "done" : ""].filter(Boolean).join(" ");
+      return `<div class="fw-day${cls ? " " + cls : ""}" title="${d.date} · ${n}/${d.tasks.length} 完成">
+        <b>${dt.wd}</b><span>${dt.md}</span><i>${n}/${d.tasks.length}</i></div>`;
+    }).join("");
+    const todayRows = entry.tasks.map((t, i) => fwTaskRow(entry, t, i, map)).join("");
+    const full = opts.full ? `<div class="fw-week-grid">${plan.map(d => {
+      const dt = fwDate(d.date);
+      return `<div class="fw-day-card${d.date === today ? " today" : ""}">
+        <div class="fw-day-head"><b>${dt.md} 周${dt.wd}</b><span>${d.tasks.reduce((a, t) => a + t.min, 0)} 分钟</span></div>
+        ${d.tasks.map((t, i) => fwTaskRow(d, t, i, map)).join("")}
+      </div>`;
+    }).join("")}</div>` : `<div class="fw-today">
+      <div class="fw-today-head"><b>今天 · ${fwDate(entry.date).md}</b><span>${entry.tasks.reduce((a, t) => a + t.min, 0)} 分钟</span></div>
+      ${todayRows}
+    </div>`;
+    return `<section class="card card-pad first-week${opts.full ? " first-week-full" : ""}" id="${id}" aria-labelledby="${id}Title">
+      <div class="home-section-head">
+        <div><h2 id="${id}Title">${opts.title || "首周学习计划"}</h2><p>${opts.subtitle || "诊断后自动生成 · 每天约 20–30 分钟 · 今日切片"}</p></div>
+        <span class="tag tag-blue" data-fw-progress>${doneN} / ${total} 已完成</span>
+      </div>
+      ${opts.full ? "" : `<div class="fw-days">${days}</div>`}
+      ${full}
+      <div class="fw-foot"><span>勾选即完成；任务按诊断薄弱项与每日时长生成。</span><a class="btn btn-sm" href="#plan" data-fw-plan>查看完整计划</a></div>
+    </section>`;
+  }
+  function fwBind(host, handlers) {
+    host.querySelectorAll("[data-fw-task]").forEach(row => {
+      const toggle = e => {
+        if (e.target.closest("[data-fw-go]")) return;
+        if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+        if (e.type === "keydown") e.preventDefault();
+        const key = row.dataset.fwTask;
+        const map = fwDoneMap();
+        if (map[key]) delete map[key]; else map[key] = true;
+        fwSaveMap(map);
+        const on = !!map[key];
+        row.classList.toggle("done", on);
+        row.setAttribute("aria-checked", on ? "true" : "false");
+        const check = row.querySelector(".fw-check");
+        if (check) check.textContent = on ? "✓" : "○";
+        const text = row.querySelector(".fw-task-text");
+        if (text) { text.style.textDecoration = on ? "line-through" : ""; text.style.opacity = on ? ".55" : ""; }
+        if (handlers && handlers.onToggle) handlers.onToggle(key, on);
+      };
+      row.onclick = toggle;
+      row.onkeydown = toggle;
+    });
+    host.querySelectorAll("[data-fw-go]").forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      if (handlers && handlers.onGo) handlers.onGo(b.dataset.fwGo);
+    });
+    host.querySelectorAll("[data-fw-plan]").forEach(a => a.onclick = e => {
+      e.preventDefault();
+      if (handlers && handlers.onGo) handlers.onGo("plan");
+    });
+  }
+  LD.FirstWeek = { render: fwRender, bind: fwBind, done: fwDoneMap, key: fwKey, route: fwRoute };
   LD.UI = { toast, updateChips, bindSettings, bindShell, moduleTabs, netErr, bindReadingSerif };
   LD.icon = icon;
 })();

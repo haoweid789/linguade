@@ -58,7 +58,7 @@
           <div class="card card-pad">
             <h2 style="margin:0 0 10px;font-size:13.5px">BKT 知识点掌握度分布</h2>
             <div id="mastery"></div>
-            <div class="hint" style="text-align:center">共 ${m.n} 个知识点 · 已达掌握阈值（≥95%）${m.mastered} 个</div>
+            <div class="hint" style="text-align:center">${m.n ? `共 ${m.n} 个知识点 · 已达掌握阈值（≥95%）${m.mastered} 个` : "还没有知识点记录；先做一轮练习再回来。"}</div>
           </div>
           <div class="card card-pad">
             <h2 style="margin:0 0 10px;font-size:13.5px">最需要优先复习的知识点</h2>
@@ -89,7 +89,6 @@
 
       window.LD.Charts.line(host.querySelector("#trend"), days.map(d => ({ k: d.k, v: d.v })), { h: 190 });
       window.LD.Charts.radar(host.querySelector("#radar"), E().radarData(), { h: 230 });
-
       // 近 8 周时长
       const weeks = [];
       for (let i = 7; i >= 0; i--) {
@@ -102,11 +101,19 @@
       }
       window.LD.Charts.bars(host.querySelector("#weekBars"), weeks, { h: 170 });
 
-      // BKT 掌握度分布
+      // BKT 掌握度分布：没有任何知识点时不要画 5 根 0 值柱（视觉上像「全部没掌握」）
       const BANDS = ["0–20%", "20–40%", "40–60%", "60–80%", "80–100%"];
-      window.LD.Charts.bars(host.querySelector("#mastery"),
-        m.bands.map((v, i) => ({ k: BANDS[i], v, color: ["var(--chart-4)", "var(--chart-2)", "var(--chart-5)", "var(--chart-1)", "var(--chart-3)"][i] })),
-        { h: 160 });
+      const masteryBox = host.querySelector("#mastery");
+      const hasSkill = Object.keys(s.bkt || {}).length > 0;
+      if (hasSkill) {
+        window.LD.Charts.bars(masteryBox,
+          m.bands.map((v, i) => ({ k: BANDS[i], v, color: ["var(--chart-4)", "var(--chart-2)", "var(--chart-5)", "var(--chart-1)", "var(--chart-3)"][i] })),
+          { h: 160 });
+      } else {
+        masteryBox.innerHTML = `<div class="empty"><div class="big">▥</div><strong>还没有知识点记录</strong><p>先去「句法纠错」跑一轮，这里会按知识点汇总掌握度。</p><button type="button" class="btn btn-primary" id="toSyntax">去句法纠错</button></div>`;
+      }
+      const toSyntax = host.querySelector("#toSyntax");
+      if (toSyntax) toSyntax.onclick = () => window.LD.router.go("syntax");
 
       // 最弱知识点
       const bkt = s.bkt || {};

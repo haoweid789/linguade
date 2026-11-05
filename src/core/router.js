@@ -176,6 +176,7 @@
       const daysLeft = examDate ? Math.max(0, Math.ceil((new Date(examDate + "T23:59:59") - new Date()) / 86400000)) : null;
       const quests = LD.Store.todayQuests();
       const tl = LD.Timeline ? LD.Timeline.status() : null;
+      const fw = s.diagnosed && LD.Engine.firstWeekPlan ? LD.Engine.firstWeekPlan() : null;
       const routes = new Map(all.map(m => [m.route, m]));
       const recentModules = LD.Store.recentRoutes().map(r => routes.get(r)).filter(Boolean);
       const favoriteModules = (s.favorites || []).map(r => routes.get(r)).filter(Boolean);
@@ -231,6 +232,12 @@
         ${dueReminder()}
         ${contentPackBanner()}
         ${backupReminder()}
+
+        ${fw ? LD.FirstWeek.render(fw.plan, {
+          id: "homeFirstWeek",
+          title: "首周学习计划",
+          subtitle: `诊断后自动生成 · 每天约 ${fw.daily} 分钟 · 今日切片`
+        }) : ""}
 
         <section class="home-focus" aria-labelledby="todayFocusTitle">
           <div class="home-section-head"><div><h2 id="todayFocusTitle">今日三件事</h2><p>${recommendations.length ? "按到期队列、错题与近期练习生成；仅作学习安排参考。" : "没有紧急项，从任一模块开始都可以。"}</p></div><span class="tag">目标 ${s.profile.dailyMin || 30} 分钟</span></div>
@@ -346,7 +353,7 @@
             <div class="grid g4" style="margin-top:14px">
               ${aboutStats.map(([v, k]) => `<div class="stat-tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("")}
             </div>
-            <div class="hint" style="margin-top:14px;line-height:1.8">内容来源与许可：项目自编词条与讲解；德语词形与例句参考 English Wiktionary / kaikki（CC BY-SA 3.0）、Tatoeba（CC BY 2.0 FR）、de.wikipedia（CC BY-SA 4.0）；英中释义参考 ECDICT（MIT）。机器对齐条目标注「待抽检」，机器词条等级为词频估计，不代表官方 CEFR 认定。</div>
+            <div class="hint" style="margin-top:14px;line-height:1.8">内容来源与许可：项目自编词条与讲解；德语词形与例句参考 English Wiktionary / kaikki（CC BY-SA 3.0）、Tatoeba（CC BY 2.0 FR）、de.wikipedia（CC BY-SA 4.0）；英中释义参考 ECDICT（MIT）。AI 辅助释义条目会标注复核状态（自动复核 / 待人工复核），欢迎在词卡上报错；机器词条等级为词频估计，不代表官方 CEFR 认定。</div>
           </div>
         </details>`;
       [...host.querySelectorAll(".mod-card,[data-home-route]")].forEach(c => c.onclick = e => { e.preventDefault(); ctx.go(c.dataset.r || c.dataset.homeRoute); });
@@ -367,6 +374,10 @@
       };
       const tlGo = host.querySelector("#toTimeline");
       if (tlGo) tlGo.onclick = () => ctx.go("plan");
+      if (fw) LD.FirstWeek.bind(host, {
+        onToggle: () => HOME.render(host, ctx),
+        onGo: route => ctx.go(route)
+      });
       host.querySelectorAll("[data-banner-close]").forEach(b => b.onclick = () => {
         LD.Store.dismissBanner(b.dataset.bannerClose);
         const box = b.closest(".home-banner");

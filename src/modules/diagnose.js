@@ -109,6 +109,17 @@
     const prevLevel = S().profile.level;
     const keepLevel = !!S().profile.levelTouched && prevLevel && prevLevel !== level;
     const startLevel = keepLevel ? prevLevel : level;
+    S().profile.dailyMin = min;
+    if (!keepLevel) S().profile.level = level;
+    window.LD.Store.save();
+    /* 诊断完成即生成首周排期：结果页与首页共用同一份 7 天计划 */
+    const fw = E().firstWeekPlan(true);
+    const fwOpts = {
+      full: true,
+      id: "diagFirstWeek",
+      title: "首周学习计划",
+      subtitle: `接下来 7 天每天做什么：按诊断结果与每天约 ${min} 分钟排好（复盘日略多）`
+    };
 
     host.innerHTML = `
       <div class="page-head"><h1>诊断完成</h1><p>系统已根据结果重建你的能力画像与学习计划</p></div>
@@ -143,10 +154,8 @@
             <button class="btn btn-ghost" id="redoDiag">重新诊断</button>
           </div>
         </div>
-      </div>`;
-    S().profile.dailyMin = min;
-    if (!keepLevel) S().profile.level = level;
-    window.LD.Store.save();
+      </div>
+      <div id="diagFirstWeek" style="margin-top:14px">${window.LD.FirstWeek.render(fw.plan, fwOpts)}</div>`;
     const lvSel = host.querySelector("#diagLevel");
     if (lvSel) {
       lvSel.value = startLevel;
@@ -166,6 +175,18 @@
     window.LD.Charts.radar(host.querySelector("#rd"), E().radarData(), { h: 240 });
     host.querySelector("#toVocab").onclick = () => ctx.go("vocab");
     host.querySelector("#toPlan").onclick = () => ctx.go("plan");
+    /* 首周计划勾选：只重绘这一块，不打断诊断结果页的其他交互 */
+    const bindFirstWeek = () => window.LD.FirstWeek.bind(host, {
+      onToggle: () => {
+        const box = host.querySelector("#diagFirstWeek");
+        if (box) {
+          box.innerHTML = window.LD.FirstWeek.render(fw.plan, fwOpts);
+          bindFirstWeek();
+        }
+      },
+      onGo: route => ctx.go(route)
+    });
+    bindFirstWeek();
     const saveDiagWrong = host.querySelector("#saveDiagWrong");
     if (saveDiagWrong) saveDiagWrong.onclick = () => {
       const qMap = new Map(QUESTIONS.map(q => [q.id, q]));

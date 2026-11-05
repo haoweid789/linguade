@@ -3,9 +3,9 @@
 > 由 `python tools/review_worklist.py --write` 生成；机器只负责把债列清楚，判断留给人。
 > 每完成一项就在对应复选框打勾，复跑本工具会按最新数据重排优先级。
 
-## A. 例句（词库 5908 词）
+## A. 例句（词库 5906 词）
 
-- 无任何例句：**0** 条 → 目标补到 5908 条全覆盖
+- 无任何例句：**0** 条 → 目标补到 5906 条全覆盖
 - 有德语句但缺中文对照：**0** 条
 
 <details><summary>缺例句词条（前 40 条）</summary>
@@ -25,7 +25,7 @@ _（无）_
 
 </details>
 
-## C. 机器对齐词条抽检（5336 条，本轮抽 30 条）
+## C. 机器对齐词条抽检（5334 条，本轮抽 30 条）
 
 等级为词频估计，非官方 CEFR；释义来自 ECDICT / kaikki 对齐，需人工确认「词性 + 释义 + 例句」三件套。
 
@@ -36,33 +36,33 @@ _（无）_
 | ab | - | 从…起 | prep | A1 |
 | Film | der | 电影 | n | A1 |
 | nur | - | 只；仅仅 | adv | A1 |
-| Ampel | die | 红绿灯 | n | A2 |
+| anders | - | 不同地；另外 | adv | A2 |
 | lassen | - | 允许 | v | A2 |
 | vorbei | - | 经过；结束 | adv | A2 |
 | Begründung | die | 理由 | n | B1 |
 | entschlossen | - | 坚决的；果断的 | adj | B1 |
 | Grund | der | 原因 | n | B1 |
-| Lehrstelle | die | 学徒制 | n | B1 |
+| Lehrstelle | die | 学徒岗位 | n | B1 |
 | Praktikantin | die | 女实习生 | n | B1 |
-| steil | - | 陡 | adj | B1 |
+| steil | - | 陡的 | adj | B1 |
 | voraussichtlich | - | 预期的 | adj | B1 |
 | beeindrucken | - | 留下深刻印象 | v | B2 |
 | Königin | die | 女王 | n | B2 |
 | wissenschaftlich | - | 科学的 | adj | B2 |
 | erforschen | - | 探索 | v | C1 |
-| motivieren | - | 激励 | v | C1 |
-| verfassen | - | 写作 | v | C1 |
-| Brennholz | das | 柴 | n | C2 |
-| kandidieren | - | 成为候选人 | v | C2 |
-| schmeißen | - | 扔 | v | C2 |
-| zuwider | - | 令人厌恶的 | adj | C2 |
-| gelogen | - | 虚假的 | adj | A2 |
-| scharf | - | 锋利的 | adj | B1 |
-| leck | - | 有漏洞的 | adj | B1 |
-| anbieten | - | 提供 | v | B1 |
-| Kreuz | das | 十字架 | n | B2 |
-| Erpressung | die | 敲诈 | n | B2 |
-| Wohnwagen | der | 房车 | n | B2 |
+| mähen | - | 割草 | v | C1 |
+| verfügbar | - | 可用的 | adj | C1 |
+| brillant | - | 杰出的 | adj | C2 |
+| keinesfalls | - | 绝不 | adv | C2 |
+| schnurren | - | 发出呼噜声 | v | C2 |
+| zynisch | - | 愤世嫉俗的 | adj | C2 |
+| College | das | 学院 | n | A2 |
+| Trottel | der | 白痴 | n | B1 |
+| Krebs | der | 癌症 | n | B1 |
+| Fluch | der | 诅咒 | n | B1 |
+| Junior | der | 年轻人 | n | B2 |
+| Sammlung | die | 收藏 | n | B2 |
+| Spinne | die | 蜘蛛 | n | B2 |
 
 </details>
 
@@ -97,7 +97,7 @@ _（无）_
 | 项 | 当前 | 目标 | 缺口 |
 |---|---|---|---|
 | 人工校订词条 | 572 | 1200 | 628 |
-| 词条带例句 | 5908 | 5908 | 0 |
+| 词条带例句 | 5906 | 5906 | 0 |
 | 阅读带导语 | 86 | 86 | 0 |
 | 真人录音句 | 80 | 300 | 220 |
 

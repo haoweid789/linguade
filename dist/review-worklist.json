@@ -1,7 +1,7 @@
 {
  "lexicon": {
-  "total": 5908,
-  "machine": 5336,
+  "total": 5906,
+  "machine": 5334,
   "manual": 572,
   "no_example": 0,
   "no_example_zh": 0,
@@ -13,7 +13,7 @@
   "items": []
  },
  "spotcheck": {
-  "pool": 5336,
+  "pool": 5334,
   "sampled": 30,
   "rows": [
    [
@@ -38,10 +38,10 @@
     "A1"
    ],
    [
-    "Ampel",
-    "die",
-    "红绿灯",
-    "n",
+    "anders",
+    "-",
+    "不同地；另外",
+    "adv",
     "A2"
    ],
    [
@@ -82,7 +82,7 @@
    [
     "Lehrstelle",
     "die",
-    "学徒制",
+    "学徒岗位",
     "n",
     "B1"
    ],
@@ -96,7 +96,7 @@
    [
     "steil",
     "-",
-    "陡",
+    "陡的",
     "adj",
     "B1"
    ],
@@ -136,93 +136,93 @@
     "C1"
    ],
    [
-    "motivieren",
+    "mähen",
     "-",
-    "激励",
+    "割草",
     "v",
     "C1"
    ],
    [
-    "verfassen",
+    "verfügbar",
     "-",
-    "写作",
-    "v",
+    "可用的",
+    "adj",
     "C1"
    ],
    [
-    "Brennholz",
+    "brillant",
+    "-",
+    "杰出的",
+    "adj",
+    "C2"
+   ],
+   [
+    "keinesfalls",
+    "-",
+    "绝不",
+    "adv",
+    "C2"
+   ],
+   [
+    "schnurren",
+    "-",
+    "发出呼噜声",
+    "v",
+    "C2"
+   ],
+   [
+    "zynisch",
+    "-",
+    "愤世嫉俗的",
+    "adj",
+    "C2"
+   ],
+   [
+    "College",
     "das",
-    "柴",
+    "学院",
     "n",
-    "C2"
-   ],
-   [
-    "kandidieren",
-    "-",
-    "成为候选人",
-    "v",
-    "C2"
-   ],
-   [
-    "schmeißen",
-    "-",
-    "扔",
-    "v",
-    "C2"
-   ],
-   [
-    "zuwider",
-    "-",
-    "令人厌恶的",
-    "adj",
-    "C2"
-   ],
-   [
-    "gelogen",
-    "-",
-    "虚假的",
-    "adj",
     "A2"
    ],
    [
-    "scharf",
-    "-",
-    "锋利的",
-    "adj",
-    "B1"
-   ],
-   [
-    "leck",
-    "-",
-    "有漏洞的",
-    "adj",
-    "B1"
-   ],
-   [
-    "anbieten",
-    "-",
-    "提供",
-    "v",
-    "B1"
-   ],
-   [
-    "Kreuz",
-    "das",
-    "十字架",
-    "n",
-    "B2"
-   ],
-   [
-    "Erpressung",
-    "die",
-    "敲诈",
-    "n",
-    "B2"
-   ],
-   [
-    "Wohnwagen",
+    "Trottel",
     "der",
-    "房车",
+    "白痴",
+    "n",
+    "B1"
+   ],
+   [
+    "Krebs",
+    "der",
+    "癌症",
+    "n",
+    "B1"
+   ],
+   [
+    "Fluch",
+    "der",
+    "诅咒",
+    "n",
+    "B1"
+   ],
+   [
+    "Junior",
+    "der",
+    "年轻人",
+    "n",
+    "B2"
+   ],
+   [
+    "Sammlung",
+    "die",
+    "收藏",
+    "n",
+    "B2"
+   ],
+   [
+    "Spinne",
+    "die",
+    "蜘蛛",
     "n",
     "B2"
    ]
