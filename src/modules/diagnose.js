@@ -30,7 +30,7 @@
           <p>覆盖词汇、语法、阅读三类共 10 题，约 5 分钟。诊断结果直接决定自适应引擎的起点难度。</p>
         </div>
         <div class="card card-pad" style="margin-bottom:14px;border-color:var(--brand);background:var(--brand-soft)">
-          <div style="font-size:13.5px;line-height:1.8">🔒 完成入学诊断后解锁学习模块。结果页可重新测量；诊断题不计入练习经验。</div>
+          <div style="font-size:13.5px;line-height:1.8">${window.LD.icon("lock")} 完成入学诊断后解锁学习模块。结果页可重新测量；诊断题不计入练习经验。</div>
         </div>
         <div class="card card-pad" id="quizBox"></div>
       `;

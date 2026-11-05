@@ -177,7 +177,7 @@
         <span class="tag tag-blue">第 ${i + 1} / ${stack.length}</span>
         <span class="tag">${TYPES[type].nm}</span>
       </div>
-      ${combo >= 3 ? `<div style="margin-bottom:10px"><span class="tag tag-warn">🔥 Combo ×${combo}</span></div>` : ""}
+      ${combo >= 3 ? `<div style="margin-bottom:10px"><span class="tag tag-warn">Combo ×${combo}</span></div>` : ""}
       <div class="vocab-word" style="font-size:27px;text-align:left;margin:6px 0 4px">${q.q}</div>
       <div style="color:var(--text-3);font-size:13px;margin-bottom:14px">${q.sub}</div>
       <div id="opts" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -233,7 +233,7 @@
     const total = right + wrong;
     window.LD.Store.addSession({ module: "drill", ms: msSum, count: total });
     box.innerHTML = `<div style="text-align:center;padding:26px 0">
-      <div style="font-size:40px">${right / Math.max(1, total) >= .8 ? "🏆" : "💪"}</div>
+      <div class="fin-ico" style="${right / Math.max(1, total) >= .8 ? "" : "color:var(--warn)"}">${window.LD.icon(right / Math.max(1, total) >= .8 ? "trophy" : "zap")}</div>
       <h2 style="margin:10px 0 4px">本轮结束</h2>
       <div style="color:var(--text-3)">${total} 题 · 正确 ${right} · 最高连击 ${best} · 平均 ${Math.round(msSum / Math.max(1, total))} ms</div>
       <div class="btn-row" style="justify-content:center;margin-top:16px">

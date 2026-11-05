@@ -137,32 +137,49 @@
     const pool = LEX().filter(w => !seen.has(w[0]) && w[8] !== "plural"
       && !names.has(String(w[0]).toLowerCase()) && w[9] !== "vulgar");
 
-    const weights = pool.map(w => {
+    const weightOf = w => {
       const card = s.cards[w[0]];
       if (card) return 0;
       let base = levelWeight(w[4], s.profile.level, s.profile.exam);
-      // 人工词条优先于机器对齐词条；有可靠例句的词优先（例句是词卡的第二释义）
-      if (window.LD_LEX_MACHINE && window.LD_LEX_MACHINE.has(String(w[0]).toLowerCase())) base *= 0.4;
+      // 有可靠例句的词优先（例句是词卡的第二释义）
       if (!w[5]) base *= 0.6;
       // 薄弱领域加权
       if (w[4] === "B1" && s.ability.grammar < 55) base *= 1.1;
       return base;
-    });
+    };
+    const isMachine = w => !!(window.LD_LEX_MACHINE && window.LD_LEX_MACHINE.has(String(w[0]).toLowerCase()));
 
-    const picked = [];
-    const idx = pool.map((_, i) => i);
-    // 带权不放回抽样
-    let total = weights.reduce((a, b) => a + b, 0);
-    for (let k = 0; k < need && total > 0; k++) {
-      let r = Math.random() * total, acc = 0, chosen = -1;
-      for (let i = 0; i < idx.length; i++) {
-        acc += weights[idx[i]];
-        if (r <= acc) { chosen = i; break; }
+    /* 带权不放回抽样（对一个子池抽 count 张） */
+    const draw = (sub, count) => {
+      const wts = sub.map(weightOf);
+      const idx = sub.map((_, i) => i);
+      let total = wts.reduce((a, b) => a + b, 0);
+      const out = [];
+      for (let k = 0; k < count && total > 0; k++) {
+        let r = Math.random() * total, acc = 0, chosen = -1;
+        for (let i = 0; i < idx.length; i++) {
+          acc += wts[idx[i]];
+          if (r <= acc) { chosen = i; break; }
+        }
+        if (chosen < 0) break;
+        out.push(sub[idx[chosen]]);
+        total -= wts[idx[chosen]];
+        idx.splice(chosen, 1);
       }
-      if (chosen < 0) break;
-      picked.push(pool[idx[chosen]]);
-      total -= weights[idx[chosen]];
-      idx.splice(chosen, 1);
+      return out;
+    };
+
+    /* 新词分两阶段：先抽人工校对词条（待抽检禁入前段，首日牌面必须是可信词）；
+       人工池不足时再补机器词并在词卡上标明「机器对齐 · 待抽检」 */
+    const manual = pool.filter(w => !isMachine(w));
+    const machine = pool.filter(isMachine);
+    const firstDraw = Math.min(need, Math.ceil(need / 2), manual.length);
+    const picked = draw(manual, firstDraw);
+    if (picked.length < need) picked.push(...draw(machine, need - picked.length));
+    /* 若人工池仍剩余而机器池被抽干（低等级小池），补回人工 */
+    if (picked.length < need) {
+      const used = new Set(picked.map(w => w[0]));
+      picked.push(...draw(manual.filter(w => !used.has(w[0])), need - picked.length));
     }
 
     const q = dueMerged.map(w => entryOf(w, true)).concat(picked.map(w => entryOf(w[0], false)));

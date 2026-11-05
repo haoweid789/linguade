@@ -12,11 +12,17 @@ import os
 import io
 import glob
 import json
+import base64
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDEX = os.path.join(ROOT, "index.html")
 DIST = os.path.join(ROOT, "dist", "index.html")
 MOD_DIR = os.path.join(ROOT, "src", "modules")
+
+# 单文件体积红线（v5 排印三栈 +121KB 后仍须留有余量）
+SIZE_CAP = 2.6 * 1024 * 1024
+
+FONT_URL = re.compile(r'url\("assets/fonts/([^"]+\.woff2)"\)')
 
 MOD_BLOCK = re.compile(r"(<!--modules:start-->)([\s\S]*?)(<!--modules:end-->)")
 PACK_BLOCK = re.compile(r"(<!--content-packs:start-->)([\s\S]*?)(<!--content-packs:end-->)")
@@ -60,11 +66,23 @@ def sync_module_scripts(html):
     return new
 
 
+def inline_fonts(css):
+    """把 styles.css 里的 woff2 引用替换为 base64 data:（file:// 零外部请求的关键一步）"""
+    def datauri(m):
+        fp = os.path.join(ROOT, "src", "assets", "fonts", m.group(1))
+        if not os.path.exists(fp):
+            print("警告：字体文件缺失，保留原样 ->", m.group(1))
+            return m.group(0)
+        with open(fp, "rb") as f:
+            return 'url("data:font/woff2;base64,%s")' % base64.b64encode(f.read()).decode("ascii")
+    return FONT_URL.sub(datauri, css)
+
+
 def inline_css(m):
     p = os.path.join(ROOT, m.group(1))
     if not os.path.exists(p):
         return m.group(0)
-    return "<style>\n" + read(p) + "\n</style>"
+    return "<style>\n" + inline_fonts(read(p)) + "\n</style>"
 
 
 def inline_js(m):
@@ -144,7 +162,12 @@ def main():
     html = inject_content_packs(html)
 
     write(DIST, html)
-    print("打包完成:", DIST, f"{os.path.getsize(DIST)/1024:.0f} KB")
+    size = os.path.getsize(DIST)
+    print("打包完成:", DIST, f"{size/1024:.0f} KB")
+    if size > SIZE_CAP:
+        raise SystemExit(
+            "体积红线：单文件 %.2f MB 超过上限 %.1f MB"
+            % (size / 1048576, SIZE_CAP / 1048576))
 
     # 校验：产物必须零外部资源引用（离线优先原则）
     # 注：运行时模板占位（如 <img src="${url}">）与 data: 内联内容不产生网络请求，不算外部引用

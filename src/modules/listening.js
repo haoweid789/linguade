@@ -21,12 +21,12 @@
   ];
 
   const MODES = {
-    choice: { nm: "听音选义", ic: "♪", desc: "听德语句子，选出中文含义" },
+    choice: { nm: "听音选义", ic: "headphones", desc: "听德语句子，选出中文含义" },
     dictation: { nm: "听写填空", ic: "✎", desc: "听句子，补写被挖去的关键词" },
     diktat: { nm: "整句听写", ic: "▭", desc: "听完整句子并键入全文，逐词标色对比 —— TestDaF 听力第三题同款" },
-    dialog: { nm: "双人对话", ic: "👥", desc: "A/B 两个角色轮流发声（优先使用两个不同的德语语音包），听完整段对话后作答 —— 更接近考试真实听感" },
+    dialog: { nm: "双人对话", ic: "people", desc: "A/B 两个角色轮流发声（优先使用两个不同的德语语音包），听完整段对话后作答 —— 更接近考试真实听感" },
     repeat: { nm: "句子复述", ic: "◔", desc: "听后复述，系统按准确度评分" },
-    shadow: { nm: "影子跟读", ic: "❝", desc: "滞后原声半拍到一拍做同步复述，训练韵律与肌肉记忆" }
+    shadow: { nm: "影子跟读", ic: "repeat", desc: "滞后原声半拍到一拍做同步复述，训练韵律与肌肉记忆" }
   };
 
   /* 双人对话题库：轮流用两个音色（或同一音色双音高）播放，训练对话听解 */
@@ -229,7 +229,7 @@
         <div class="card card-pad" style="margin-bottom:14px">
           <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
             <span style="font-size:13px;color:var(--text-3)">题型</span>
-            ${Object.keys(MODES).map(k => `<div class="scene-chip ${mode === k ? "active" : ""}" data-m="${k}">${MODES[k].ic} ${MODES[k].nm}</div>`).join("")}
+            ${Object.keys(MODES).map(k => `<div class="scene-chip ${mode === k ? "active" : ""}" data-m="${k}">${window.LD.icon(MODES[k].ic)} ${MODES[k].nm}</div>`).join("")}
             <span style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-3)">
               语速 <input type="range" id="rate" min="50" max="125" value="${Math.round(rate * 100)}" style="width:110px">
               <b id="rateVal">${rate.toFixed(2)}×</b>
@@ -324,7 +324,7 @@
           <span class="tag">${cur.scene} · ${cur.lv}</span>
         </div>
         <div style="text-align:center;margin:18px 0">
-          <button class="mic-btn" id="playDlg" style="background:var(--grad)">▶👥</button>
+          <button class="mic-btn" id="playDlg" style="background:var(--grad)" aria-label="播放双人对话">${window.LD.icon("play")}${window.LD.icon("people")}</button>
           <div style="margin-top:10px;color:var(--text-3);font-size:12.5px" id="dlgHint">点击播放整段对话（可重复）</div>
         </div>
         <div id="dlgTurns" style="margin:12px 0;padding:4px 12px;border-radius:10px;background:var(--panel-2);min-height:40px;font-size:13.5px;line-height:1.8"></div>
@@ -354,7 +354,7 @@
       st.innerHTML = `
         <div class="tag tag-blue">第 ${i + 1} / ${stack.length}</div>
         <div style="text-align:center;margin:22px 0">
-          <button class="mic-btn" id="play" style="background:var(--grad)">🔊</button>
+          <button class="mic-btn" id="play" style="background:var(--grad)" aria-label="播放">${window.LD.icon("volume")}</button>
           <div style="margin-top:10px;color:var(--text-3);font-size:12.5px">点击播放（可重复）</div>
         </div>
         <div id="opts" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -376,7 +376,7 @@
       st.innerHTML = `
         <div class="tag tag-blue">第 ${i + 1} / ${stack.length}</div>
         <div style="text-align:center;margin:18px 0">
-          <button class="mic-btn" id="play" style="background:var(--grad)">🔊</button>
+          <button class="mic-btn" id="play" style="background:var(--grad)" aria-label="播放">${window.LD.icon("volume")}</button>
           <div style="margin-top:10px;color:var(--text-3);font-size:12.5px">听写并补上空格处的单词</div>${audioNote(cur)}
         </div>
         <div class="vocab-ex" style="max-width:none;text-align:center;font-size:16px">${blanked}</div>
@@ -402,7 +402,7 @@
       st.innerHTML = `
         <div class="tag tag-blue">第 ${i + 1} / ${stack.length}</div>
         <div style="text-align:center;margin:18px 0">
-          <button class="mic-btn" id="play" style="background:var(--grad)">🔊</button>
+          <button class="mic-btn" id="play" style="background:var(--grad)" aria-label="播放">${window.LD.icon("volume")}</button>
           <button class="mic-btn" id="playSlow" style="background:linear-gradient(135deg,#5a7f9e,#8aa5bb);margin-left:12px;font-size:20px" title="0.65× 慢速精听">🐢</button>
           <div style="margin-top:10px;color:var(--text-3);font-size:12.5px">先正常速听 1–2 遍抓大意，再逐词听写；听不清的点用慢速</div>${audioNote(cur)}
         </div>
@@ -459,11 +459,11 @@
           <b>第 1 步</b> 盲听原句${showText ? "" : "（先不看原文）"} → <b>第 2 步</b> 对照原文 → <b>第 3 步</b> 跟读 → <b>第 4 步</b> 看评分与差异
         </div>
         <div style="text-align:center;margin:18px 0">
-          <button class="mic-btn" id="play" style="background:var(--grad)">🔊</button>
-          <button class="mic-btn" id="playRec" style="background:linear-gradient(135deg,#7c5cd6,#b056d8);margin-left:12px;font-size:24px" title="播放原句的同时开始录音（滞后/整段跟读用）">▶🎙</button>
-          <button class="mic-btn" id="rec" style="background:linear-gradient(135deg,#e05252,#f07c3c);margin-left:12px">🎙</button>
+          <button class="mic-btn" id="play" style="background:var(--grad)" aria-label="播放">${window.LD.icon("volume")}</button>
+          <button class="mic-btn" id="playRec" style="background:linear-gradient(135deg,#7c5cd6,#b056d8);margin-left:12px" title="播放原句的同时开始录音（滞后/整段跟读用）">${window.LD.icon("volume")}${window.LD.icon("mic")}</button>
+          <button class="mic-btn" id="rec" style="background:linear-gradient(135deg,#e05252,#f07c3c);margin-left:12px">${window.LD.icon("mic")}</button>
           <div style="margin-top:10px;color:var(--text-3);font-size:12.5px" id="hint">
-            🔊 盲听原句 ｜ ▶🎙 边播边跟 ｜ 🎙 暂停复述（${shadowLevel === "pause" ? "当前级别推荐" : "练熟后使用"}）
+            盲听原句 ｜ 边播边跟 ｜ 暂停复述（${shadowLevel === "pause" ? "当前级别推荐" : "练熟后使用"}）
           </div>
         </div>
         ${showText ? `<div class="vocab-ex de wl-ctx" data-wctx="${window.LD.WordLink ? LD.WordLink.attr(cur.de.slice(0, 120)) : ""}" style="max-width:none;text-align:center;font-size:16px">${window.LD.WordLink ? LD.WordLink.linkHTML(cur.de) : cur.de}</div>
@@ -491,8 +491,8 @@
       st.innerHTML = `
         <div class="tag tag-blue">第 ${i + 1} / ${stack.length}</div>
         <div style="text-align:center;margin:18px 0">
-          <button class="mic-btn" id="play" style="background:var(--grad)">🔊</button>
-          <button class="mic-btn" id="rec" style="background:linear-gradient(135deg,#e05252,#f07c3c);margin-left:12px">🎙</button>
+          <button class="mic-btn" id="play" style="background:var(--grad)" aria-label="播放">${window.LD.icon("volume")}</button>
+          <button class="mic-btn" id="rec" style="background:linear-gradient(135deg,#e05252,#f07c3c);margin-left:12px">${window.LD.icon("mic")}</button>
           <div style="margin-top:10px;color:var(--text-3);font-size:12.5px" id="hint">先听原句，再点击麦克风复述</div>
         </div>
         <div class="transcript" id="tr"><div class="ph">识别结果……</div></div>

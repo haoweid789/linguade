@@ -11,10 +11,10 @@
     { k: "slow", nm: "记忆型选手", desc: "半衰期长，间隔可以拉得很开" }
   ];   // 四套调度器（本项目 HLR + 三套对照）
   const ALGOS = [
-    { k: "hlr", nm: "HLR 半衰期模型", color: "#2c3a55", ours: true, rule: "回忆概率 p = 2^(-Δ/h)；p 降到 90% 触发复习。答对半衰期增长（前两次 ×1.9，之后 ×1.35，边际递减），答错减半。复现 Duolingo（Settles & Meeder, ACL 2016）。" },
-    { k: "sm2", nm: "SM-2 间隔重复", color: "#f0a020", rule: "SuperMemo 1987 原始规则：I(1)=1 天、I(2)=6 天、I(n)=I(n-1)×EF；EF 初始 2.5、下限 1.3；评分低于 3 重置。Anki 2006–2023 默认算法。" },
-    { k: "leitner", nm: "Leitner 五盒系统", color: "#e05252", rule: "1972 年纸质闪卡系统数字化：五个盒子间隔 1/2/4/8/16 天，答对升盒、答错降回第一盒。同盒卡片一视同仁，不按卡片难度定时。" },
-    { k: "fsrs", nm: "DSR 调度器（自研简化 · 思路同 FSRS）", color: "#15803d", rule: "稳定性 S / 难度 D / 可提取性 R 三参数：按目标保持率 R（左上方可拖动，70–97%）反推复习间隔 interval = S / FACTOR × (R^(1/DECAY) − 1)，答对时「难度越低、增益越大」地提升 S，答错则稳定性大幅回落并抬升 D。⚠ 这是教学演示的简化实现（无难度均值回归、参数为经验值），不代表真实 FSRS（Anki 2023 默认）的性能。" }
+    { k: "hlr", nm: "HLR 半衰期模型", color: "var(--chart-1)", ours: true, rule: "回忆概率 p = 2^(-Δ/h)；p 降到 90% 触发复习。答对半衰期增长（前两次 ×1.9，之后 ×1.35，边际递减），答错减半。复现 Duolingo（Settles & Meeder, ACL 2016）。" },
+    { k: "sm2", nm: "SM-2 间隔重复", color: "var(--chart-2)", rule: "SuperMemo 1987 原始规则：I(1)=1 天、I(2)=6 天、I(n)=I(n-1)×EF；EF 初始 2.5、下限 1.3；评分低于 3 重置。Anki 2006–2023 默认算法。" },
+    { k: "leitner", nm: "Leitner 五盒系统", color: "var(--chart-4)", rule: "1972 年纸质闪卡系统数字化：五个盒子间隔 1/2/4/8/16 天，答对升盒、答错降回第一盒。同盒卡片一视同仁，不按卡片难度定时。" },
+    { k: "fsrs", nm: "DSR 调度器（自研简化 · 思路同 FSRS）", color: "var(--chart-3)", rule: "稳定性 S / 难度 D / 可提取性 R 三参数：按目标保持率 R（左上方可拖动，70–97%）反推复习间隔 interval = S / FACTOR × (R^(1/DECAY) − 1)，答对时「难度越低、增益越大」地提升 S，答错则稳定性大幅回落并抬升 D。⚠ 这是教学演示的简化实现（无难度均值回归、参数为经验值），不代表真实 FSRS（Anki 2023 默认）的性能。" }
   ];
 
   let cfg = { seed: 42, days: 60, newPerDay: 5, speed: "mid", retention: 0.9 };
@@ -183,6 +183,6 @@
   }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "算法沙盘", icon: "⚗", group: "智能内核", priority: "P1", order: 15, nav: "more", ds: "可复现模拟 HLR / SM-2 / Leitner / DSR 四种调度算法的记忆保持差异" });
+  Object.assign(Mod, { label: "算法沙盘", icon: "zap", group: "智能内核", priority: "P1", order: 15, nav: "more", ds: "可复现模拟 HLR / SM-2 / Leitner / DSR 四种调度算法的记忆保持差异" });
   window.LD.define("sandbox", Mod);
 })();

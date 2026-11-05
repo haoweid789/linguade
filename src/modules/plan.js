@@ -282,6 +282,6 @@
   const modName = m => ({ vocab: "词汇", grammar: "语法", reading: "阅读", listening: "听力", speaking: "口语", writing: "写作", review: "复盘" }[m] || m);
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "自适应计划", icon: "☷", group: "沉淀与复盘", priority: "P1", order: 11, ds: "按薄弱项与考试日期倒排生成训练日程" });
+  Object.assign(Mod, { label: "自适应计划", icon: "compass", group: "沉淀与复盘", priority: "P1", order: 11, ds: "按薄弱项与考试日期倒排生成训练日程" });
   window.LD.define("plan", Mod);
 })();

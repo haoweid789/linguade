@@ -105,7 +105,7 @@
     if (idx >= queue.length) return finishRound(host, ctx);
     const c = queue[idx];
     flipped = false; t0 = Date.now();
-    const artHtml = c.art && c.art !== "-" ? `<span class="vocab-art">${c.art}</span>` : "";
+    const artHtml = c.art && c.art !== "-" ? `<span class="vocab-art${genClsOf(c.art)}">${c.art}</span>` : "";
     // 记忆强度（HLR 回忆概率，Duolingo strength meter 思路）
     const hlrP = E().hlrRecall(c.de);
     const band = E().hlrBand(hlrP);
@@ -124,6 +124,7 @@
     stage.innerHTML = `
       <div style="color:var(--text-3);font-size:12.5px">${c.lv} · ${posName(c.pos)} ${c.isDue ? "· <span class='tag tag-ok'>复习</span>" : "· <span class='tag'>新词</span>"} ${c.qa === "machine" ? '<span class="tag tag-warn" title="机器对齐词条，释义与等级仍需抽检">机器对齐 · 待抽检</span>' : ""}${c.reg === "colloquial" ? '<span class="tag tag-warn" title="口语 / 俚语用法，考试与正式写作不建议使用">口语 · 非正式</span>' : ""}${c.reg === "vulgar" ? '<span class="tag tag-danger" title="粗俗用语，不会进入新词队列；查词时请谨慎使用">粗俗 · 不建议考试用</span>' : ""}</div>
       <div style="color:var(--text-3);font-size:12px;margin-top:3px">${reason}</div>
+      ${reportEcho(c.de)}
       <div class="vocab-word" style="margin-top:10px">${artHtml}${c.de}</div>
       <div class="vocab-phon">${phonetic(c.de)}${phonetic(c.de) ? '<span class="phon-note">规则推导音标 · 非词典标音</span>' : ""}</div>
       ${formLabel}
@@ -134,7 +135,7 @@
       </div>
       <div class="vocab-actions">
         <button class="btn" id="flipBtn">显示释义 (空格)</button>
-        <button class="btn" id="sayBtn">🔊 发音</button>
+        <button class="btn" id="sayBtn">${window.LD.icon("volume")} 发音</button>
       </div>
       <div id="rate" style="display:none" class="rate-bar">
         <div class="rate-btn" data-v="0">完全不会</div>
@@ -188,8 +189,8 @@
     host.querySelector("#recap").innerHTML = done.slice(-6).reverse().map(d => `
       <div class="list-item" style="padding:7px 0">
         <span class="${d.v >= 2 ? "badge-v" : "badge-x"}" style="width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:12px;background:${d.v >= 2 ? "var(--ok-soft)" : "var(--danger-soft)"};color:${d.v >= 2 ? "var(--ok)" : "var(--danger)"}">${d.v >= 2 ? "✓" : "✕"}</span>
-        <div class="main"><div class="t1">${d.art !== "-" ? d.art + " " : ""}${d.de}</div><div class="t2">${d.zh}</div></div>
-        <button class="btn btn-sm" onclick="window.LD.SpeechUtil.say('${d.de.replace(/'/g, "")}')">🔊</button>
+        <div class="main"><div class="t1">${d.art !== "-" ? `<span class="${genClsOf(d.art)}">${d.art}</span> ` : ""}${d.de}</div><div class="t2">${d.zh}</div></div>
+        <button class="btn btn-sm" onclick="window.LD.SpeechUtil.say('${d.de.replace(/'/g, "")}')">${window.LD.icon("volume")}</button>
       </div>`).join("");
   }
 
@@ -200,7 +201,7 @@
     window.LD.Store.addSession({ module: "vocab", ms: ms * 1000, count: done.length });
     st.innerHTML = `
       <div style="text-align:center;padding:20px 0">
-        <div style="font-size:40px">✅</div>
+        <div class="fin-ico">${window.LD.icon("check")}</div>
         <h2 style="margin:10px 0 4px">本轮完成</h2>
         <div style="color:var(--text-3)">${done.length} 词 · 掌握 ${okN} · 用时 ${Math.floor(ms / 60)} 分 ${ms % 60} 秒</div>
         <div class="btn-row" style="justify-content:center;margin-top:18px">
@@ -214,6 +215,10 @@
     st.querySelector("#toBoard").onclick = () => ctx.go("analytics");
   }
 
+  /* 词性三色（der/die/das 小面积冠词标记；复数 die 会落到 f 色，属可接受的启发式） */
+  function genClsOf(art) {
+    return { der: " gen-m", die: " gen-f", das: " gen-n" }[String(art || "").toLowerCase()] || "";
+  }
   const posMap = { n: "名词", v: "动词", adj: "形容词", adv: "副词", conj: "连词", prep: "介词", phrase: "短语" };
   const posName = p => posMap[p] || p || "";
 
@@ -236,10 +241,26 @@
     return "";
   }
 
+  /* 无德语语音包时只提示一次（会话级），避免点击无声被当成按钮故障 */
+  let voiceHintTold = false;
+  function sayVoiceHint() {
+    if (voiceHintTold) return;
+    voiceHintTold = true;
+    try {
+      window.LD.UI.toast("这台设备没有安装德语语音，发音不可用；到系统语音设置里安装德语语音包后可用", "info");
+    } catch (e) { /* toast 不可用时静默 */ }
+  }
+
   /* 语音合成：rate 可调（听力模块的语速滑杆依赖此参数）；opts 支持指定音色/音高/播完回调/不清理队列 */
   function speak(text, rate, opts) {
     opts = opts || {};
     if (!("speechSynthesis" in window)) {
+      if (opts.onend) opts.onend();
+      return;
+    }
+    /* 无德语语音包时发声只会静默失败，先挡掉并给用户指引 */
+    if (!opts.voice && deVoices().length === 0) {
+      sayVoiceHint();
       if (opts.onend) opts.onend();
       return;
     }
@@ -261,6 +282,18 @@
   }
 
   window.LD.SpeechUtil = { say: speak, phonetic, deVoices };
+  /* 报错闭环：该词曾被用户在词卡页报过错时，词卡显式回执，避免纠错石沉大海 */
+  function reportEcho(de) {
+    try {
+      const s = S();
+      const key = String(de || "").toLowerCase();
+      const mine = (s.contentReports || []).filter(r => String(r.de || "").toLowerCase() === key);
+      if (!mine.length) return "";
+      const fields = [...new Set(mine.flatMap(r => r.fields || []))].join("、");
+      return `<div class="hint" style="margin:4px 0 0">你曾反馈该词条的「${fields}」问题（${mine.length} 条，已存入学习数据导出）。</div>`;
+    } catch (e) { return ""; }
+  }
+
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
   Object.assign(Mod, { label: "单词练习", icon: "▤", group: "学习闭环", priority: "P0", order: 2, ds: "SM-2 间隔重复 + HLR 半衰期调度 + 自适应难度，图文卡片与发音" });
   window.LD.define("vocab", Mod);

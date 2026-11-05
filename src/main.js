@@ -23,12 +23,12 @@
   function bindFeedback() {
     LD.bus.on(EV.QUEST, e => {
       const q = e.detail || {};
-      if (q.nm) LD.UI.toast(`🎯 每日任务完成：${q.nm} +${q.xp} XP`, "ok");
+      if (q.nm) LD.UI.toast(`每日任务完成：${q.nm} +${q.xp} XP`, "ok");
       LD.UI.updateChips();
     });
     LD.bus.on(EV.BADGE, e => {
       const b = e.detail || {};
-      if (b.nm) LD.UI.toast(`🏅 解锁成就：${b.ic || ""} ${b.nm}`, "ok");
+      if (b.nm) LD.UI.toast(`解锁成就：${b.nm}`, "ok");
       LD.UI.updateChips();
     });
     LD.bus.on(EV.FREEZE, e => {
@@ -42,7 +42,7 @@
     });
     LD.bus.on(EV.REVIVE, e => {
       const st = (e.detail || {}).streak;
-      LD.UI.toast(`✦ 连胜已复活${st ? `：${st} 天` : ""}`, "ok");
+      LD.UI.toast(`连胜已复活${st ? `：${st} 天` : ""}`, "ok");
       LD.UI.updateChips();
     });
   }
@@ -89,9 +89,12 @@
     LD.router.renderNav();   // 导航由注册表 + 清单渲染
     LD.UI.bindShell();
     LD.UI.bindSettings();
+    LD.UI.bindReadingSerif();
     LD.UI.updateChips();
     bindFeedback();
-    LD.router.go(LD.Store.s.diagnosed ? "home" : "diagnose");
+    /* 初始路由：优先取 hash 深链（#/vocab 直达单词页），未诊断时仍强制入学测试 */
+    const initial = LD.router.routeFromHash();
+    LD.router.go(LD.Store.s.diagnosed ? (initial || "home") : "diagnose");
   }
 
   window.addEventListener("DOMContentLoaded", async () => {

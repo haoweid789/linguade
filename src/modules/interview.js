@@ -71,12 +71,12 @@
           <span class="tag">${curQ.cat}</span>
         </div>
         <div class="iv-q"><div class="de">${curQ.q}</div><div class="zh">${curQ.zh}</div></div>
-        <div class="hint" style="margin-top:10px">💡 ${curQ.hint}</div>
+        <div class="hint" style="margin-top:10px">${curQ.hint}</div>
         <textarea id="aIn" style="margin-top:12px" placeholder="用德语作答。写完后可点「评分要点」自检是否覆盖：${keywords.map(k => k.replace(/\|/g, "/")).join("、")}"></textarea>
         <div class="btn-row" style="margin-top:10px">
           <button class="btn btn-primary" id="submit">提交并下一题</button>
           <button class="btn" id="showSample">查看参考答案</button>
-          <button class="btn" id="dictate">🎙 语音录入</button>
+          <button class="btn" id="dictate">${window.LD.icon("mic")} 语音录入</button>
           <button class="btn" id="giveup">放弃本题</button>
         </div>
         <div id="sampleBox"></div>
@@ -113,7 +113,7 @@
         if (button) button.textContent = "正在转写…";
         LD.ASR.stopAndTranscribe(h).then(r => { input.value = String(r.text || "").trim(); toast("Whisper 转写完成", "ok"); })
           .catch(e => toast("Whisper 转写失败：" + e.message, "err"))
-          .finally(() => { if (button) button.textContent = "🎙 语音录入"; });
+          .finally(() => { if (button) button.innerHTML = window.LD.icon("mic") + " 语音录入"; });
         return;
       }
       LD.ASR.createRecorder().then(h => {
@@ -136,7 +136,7 @@
       }
       input.value = acc.trim();
     };
-    rec.onend = () => { input._ldRecognition = null; if (button) button.textContent = "🎙 语音录入"; toast("录音结束", "ok"); };
+    rec.onend = () => { input._ldRecognition = null; if (button) button.innerHTML = window.LD.icon("mic") + " 语音录入"; toast("录音结束", "ok"); };
     rec.onerror = e => toast("识别失败：" + e.error, "err");
     rec.start();
     if (button) button.textContent = "■ 点击结束";
@@ -146,7 +146,7 @@
   function finish(host, ctx) {
     const stage = host.querySelector("#stage");
     stage.innerHTML = `<div class="card card-pad" style="text-align:center;padding:40px 20px">
-      <div style="font-size:34px">📊</div><h3 style="margin:10px 0">正在生成评估报告……</h3>
+      <div class="fin-ico" style="color:var(--brand)">${window.LD.icon("chart")}</div><h3 style="margin:10px 0">正在生成评估报告……</h3>
       <div class="hint">${window.LD.LLM.ready() ? "大模型评估中" : "本地评估引擎计算中"}</div></div>`;
     window.LD.LLM.evaluateInterview(answers).then(rep => {
       const rec = {
@@ -177,10 +177,10 @@
             <div class="dim-bar"><i style="width:${v}%"></i></div><div class="s">${v}</div></div>`).join("")}
         </div>
         <div class="grid g2" style="margin-top:16px">
-          <div class="report-sec"><h2>✅ 表现亮点</h2>${(rep.strengths || []).map(s => `<p>· ${s}</p>`).join("")}</div>
+          <div class="report-sec"><h2>表现亮点</h2>${(rep.strengths || []).map(s => `<p>· ${s}</p>`).join("")}</div>
           <div class="report-sec"><h2>⚠️ 主要风险</h2>${(rep.risks || []).map(s => `<p>· ${s}</p>`).join("")}</div>
         </div>
-        <div class="report-sec"><h2>🎯 针对性改进建议</h2>${(rep.advice || []).map(s => `<p>· ${s}</p>`).join("")}</div>
+        <div class="report-sec"><h2>针对性改进建议</h2>${(rep.advice || []).map(s => `<p>· ${s}</p>`).join("")}</div>
         ${rep.rewrite ? `<div class="report-sec"><h2>✍️ 改写示范</h2><p class="de" style="font-size:14.5px">${rep.rewrite}</p></div>` : ""}
         <div class="btn-row" style="margin-top:14px">
           <button class="btn btn-primary" id="againBtn">再来一轮</button>

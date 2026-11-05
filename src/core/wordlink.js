@@ -116,7 +116,8 @@
       if (body) body.innerHTML = `<div class="hint" style="margin:0">${LD.LLM && LD.LLM.ready() ? "AI 释义暂不可用，可稍后再试。" : "配置直连大模型后可查 AI 释义；也可以先加入生词本。"}</div>`;
     } else {
       if (meta) meta.innerHTML = sourceTag(rec) + (rec.lvl ? ` <span class="tag">${esc(rec.lvl)}</span>` : "");
-      const title = rec.art && rec.art !== "-" ? `${esc(rec.art)} ${esc(rec.de)}` : esc(rec.de);
+      const genCls = { der: "gen-m", die: "gen-f", das: "gen-n" }[String(rec.art || "").toLowerCase()] || "";
+      const title = rec.art && rec.art !== "-" ? `<span class="${genCls}">${esc(rec.art)}</span> ${esc(rec.de)}` : esc(rec.de);
       if (body) body.innerHTML = `
         <div class="ld-word-zh">${esc(rec.zh || "暂无释义")}</div>
         ${rec.pos ? `<div class="ld-word-pos">${esc(rec.pos)}</div>` : ""}
@@ -125,7 +126,7 @@
     }
     if (acts) acts.innerHTML = `
       <button class="btn btn-primary btn-sm" id="ldWordAdd">加入生词本</button>
-      <button class="btn btn-sm" id="ldWordSay">🔊 发音</button>`;
+      <button class="btn btn-sm" id="ldWordSay">${LD.icon("volume")} 发音</button>`;
     const add = acts && acts.querySelector("#ldWordAdd");
     if (add) add.onclick = () => {
       const item = LD.Store.addWord({

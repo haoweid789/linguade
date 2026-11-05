@@ -40,7 +40,7 @@
             <div class="upload-title">拍照或选择一张德语图片</div>
             <div class="hint">建议：光线充足、纸张平整、只拍一段文字，识别率更高。</div>
             <div class="btn-row">
-              <label class="btn btn-primary" style="cursor:pointer">📷 拍照 / 选择图片
+              <label class="btn btn-primary" style="cursor:pointer">${window.LD.icon("camera")} 拍照 / 选择图片
                 <input type="file" id="ocrFile" accept="image/*" capture="environment" style="display:none">
               </label>
               <button class="btn" id="ocrRun" disabled>开始识别与批改</button>

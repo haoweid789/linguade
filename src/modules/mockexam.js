@@ -7,8 +7,8 @@
 
   const SECTIONS = [
     { id: "lesen", nm: "阅读 Leseverstehen", minutes: 60, ability: "reading", ic: "▣" },
-    { id: "hoeren", nm: "听力 Hörverstehen", minutes: 40, ability: "listening", ic: "♪" },
-    { id: "schreiben", nm: "写作 Schreiben", minutes: 60, ability: "writing", ic: "✎" },
+    { id: "hoeren", nm: "听力 Hörverstehen", minutes: 40, ability: "listening", ic: "headphones" },
+    { id: "schreiben", nm: "写作 Schreiben", minutes: 60, ability: "writing", ic: "pen" },
     { id: "sprechen", nm: "口语 Sprechen", minutes: 30, ability: "speaking", ic: "◔" }
   ];
 
@@ -41,7 +41,7 @@
         <p>四节限时整卷：阅读 60 分钟 → 听力 40 分钟 → 写作 60 分钟 → 口语 30 分钟。计时结束自动交卷，也可提前提交。</p></div>
       <div class="card mx-brief" style="margin-bottom:14px">
         <div class="mx-sections">
-          ${SECTIONS.map(s => `<div class="mx-section"><span class="mx-ic" aria-hidden="true">${s.ic}</span><b>${s.nm.split(" ")[0]}</b><span>${s.nm.split(" ").slice(1).join(" ")}</span><em>${s.minutes} 分钟</em></div>`).join("")}
+          ${SECTIONS.map(s => `<div class="mx-section"><span class="mx-ic" aria-hidden="true">${window.LD.icon(s.ic)}</span><b>${s.nm.split(" ")[0]}</b><span>${s.nm.split(" ").slice(1).join(" ")}</span><em>${s.minutes} 分钟</em></div>`).join("")}
         </div>
         <div class="mx-brief-body">
           <div class="mx-copy">
@@ -147,7 +147,7 @@
     const sec = SECTIONS[secIdx];
     host.innerHTML = `
       <div class="page-head" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <div><h1 style="font-size:19px">${sec.ic} 第 ${secIdx + 1}/4 节 · ${sec.nm}</h1>
+        <div><h1 style="font-size:19px">${window.LD.icon(sec.ic)} 第 ${secIdx + 1}/4 节 · ${sec.nm}</h1>
         <p style="margin:0">限时 ${sec.minutes} 分钟</p></div>
         <div style="display:flex;gap:8px;align-items:center">
           <span class="tag" style="font-size:15px;font-weight:700;font-family:monospace" id="mxTimer">--:--</span>
@@ -276,11 +276,11 @@
         <span class="tag">${q.kind === "heading" ? "小标题匹配" : q.kind === "tfng" ? "判断正误" : q.kind === "mcq" ? "细节理解" : q.kind === "hear" ? "单句听力" : "对话听力"}</span>
       </div>
       ${q.audio || q.audioUrl ? `<div style="text-align:center;margin:14px 0">
-        <button class="mic-btn" id="mxPlay" style="background:var(--grad)">🔊</button>
+        <button class="mic-btn" id="mxPlay" style="background:var(--grad)" aria-label="播放">${window.LD.icon("volume")}</button>
         ${q.realAudio ? `<div class="hint" style="margin-top:8px">真人录音 · ${esc(q.audioBy)} · ${esc(q.audioLicense)}</div>` : ""}
       </div>` : ""}
       ${q.dialogue ? `<div style="text-align:center;margin:14px 0">
-        <button class="mic-btn" id="mxPlayDlg" style="background:var(--grad)">▶👥</button>
+        <button class="mic-btn" id="mxPlayDlg" style="background:var(--grad)" aria-label="播放对话">${window.LD.icon("play")}${window.LD.icon("people")}</button>
         <div class="hint" id="mxDlgHint" style="margin-top:8px">点击播放整段对话（可重复）</div>
       </div>` : ""}
       ${q.sub ? `<div style="font-size:13.5px;color:var(--text-2);line-height:1.8;margin-bottom:12px">${esc(q.sub)}</div>` : ""}

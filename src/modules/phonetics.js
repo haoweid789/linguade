@@ -75,8 +75,8 @@
             <div style="padding:14px;border:1px solid var(--line);border-radius:12px;text-align:center;background:var(--panel-2)">
               <div class="de" style="font-size:22px;font-weight:700">${w}</div>
               <div style="margin-top:8px;display:flex;gap:6px;justify-content:center">
-                <button class="btn btn-sm" data-say="${w}">🔊 听</button>
-                <button class="btn btn-sm btn-primary" data-read="${w}">🎙 跟读</button>
+                <button class="btn btn-sm" data-say="${w}">${window.LD.icon("volume")} 听</button>
+                <button class="btn btn-sm btn-primary" data-read="${w}">${window.LD.icon("mic")} 跟读</button>
               </div>
             </div>`).join("")}
         </div>
@@ -107,7 +107,7 @@
           <div class="card card-pad">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
               <b style="font-size:14px">${d.nm}</b>
-              <button class="btn btn-sm" data-say="${d.ex}">🔊 例句</button>
+              <button class="btn btn-sm" data-say="${d.ex}">${window.LD.icon("volume")} 例句</button>
             </div>
             <div class="hint" style="margin:0 0 8px">${d.feat}</div>
             <div class="de" style="font-size:13.5px;color:var(--text-2)">${d.ex}</div>

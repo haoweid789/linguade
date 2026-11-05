@@ -53,7 +53,7 @@
     if (s.revive && Date.now() < s.revive.until) {
       const hrs = Math.max(1, Math.ceil((s.revive.until - Date.now()) / 3600000));
       return `<div style="margin-top:10px;padding:9px 12px;border-radius:9px;background:var(--warn-soft);border:1px solid var(--warn);font-size:12.5px;line-height:1.7">
-        ✦ <b>连胜复活窗口开启中</b>（约 ${hrs} 小时内有效）：完成今天的任意一次学习，即可恢复 ${s.revive.target} 天连胜。</div>`;
+        <b>连胜复活窗口开启中</b>（约 ${hrs} 小时内有效）：完成今天的任意一次学习，即可恢复 ${s.revive.target} 天连胜。</div>`;
     }
     if (LD.Store.streakBeforeToday() === 0 && (s.bestStreak || 0) >= 3) {
       return `<div style="margin-top:10px;padding:9px 12px;border-radius:9px;background:var(--warn-soft);border:1px solid var(--warn);font-size:12.5px;line-height:1.7">
@@ -62,7 +62,7 @@
     const cur = LD.Store.streak();
     if (cur > 0) {
       return `<div style="margin-top:10px;padding:9px 12px;border-radius:9px;background:var(--panel-2);font-size:12.5px;color:var(--text-2)">
-        🔥 今天还没学习 —— 连续 ${cur} 天的记录等你续上。</div>`;
+        今天还没学习 —— 连续 ${cur} 天的记录等你续上。</div>`;
     }
     return "";
   }
@@ -83,7 +83,7 @@
     try { due = LD.Engine.dueCount(); back = LD.Engine.backlogStats(); } catch (e) { return ""; }
     const gap = LD.Store.streakBeforeToday() === 0 && LD.Store.todayMinutes() === 0;
     if (due > 0 && gap) {
-      return homeBanner("dueBanner", "due", "warn", "⏰",
+      return homeBanner("dueBanner", "due", "warn", LD.icon("clock"),
         `你已隔日未复习 —— ${back ? back.due : due} 个词条的回忆概率低于阈值`,
         back ? `今天按 ${back.budget} 张的预算先做最危急的 ${back.reviewSlots} 个${back.deferred > 0 ? `，其余 ${back.deferred} 个顺延在后面（单词练习页可一键瘦身）` : ""}。` : "HLR 模型显示这批词的回忆概率已低于阈值。",
         '<button class="btn btn-primary" id="dueGoVocab">开始今天的队列</button>');
@@ -91,11 +91,15 @@
     return "";
   }
 
-  /* 内容包发现：清单由 build.py 注入，只列真实存在的文件；单文件版正文已内联 */
+  /* 内容包发现：清单由 build.py 注入，只列真实存在的文件；单文件版正文已内联。
+     降噪（3.19.1）：只在「未打开过阅读、也未收过生词」时显示一次；导入后也不再提示 */
   function contentPackBanner() {
     if (!LD.ContentPacks) return "";
     const packs = LD.ContentPacks.available();
     if (!packs.length) return "";
+    const vr = S().visited || {};
+    if ((vr.reading || 0) > 0 || (vr.notebook || 0) > 0 || (vr.chat || 0) > 0) return "";
+    if ((S().contentPacksImported || {})[packs[0].file]) return "";
     const total = packs.reduce((a, p) => a + (p.count || 0), 0);
     const single = !/^https?:$/.test(location.protocol) && packs.every(p => p.inline);
     const summary = packs.map(p => `${p.label} ${p.count || 0}${p.kind === "speech" && p.withAudio ? `（真人录音 ${p.withAudio}）` : ""}`).join(" · ");
@@ -103,7 +107,7 @@
     const licenses = [...new Set(packs.map(p => shortLicense(p.license || "")).filter(Boolean))].join(" / ");
     /* 法务条款折叠到「来源与许可」里，不占学习者每天第一眼 */
     const licDetails = licenses ? `<details class="banner-license"><summary>来源与许可</summary><div class="banner-license-body">${licenses} · 详见「关于 LinguaDE」。</div></details>` : "";
-    return homeBanner("packBanner", "pack", "info", "📦",
+    return homeBanner("packBanner", "pack", "info", LD.icon("pack"),
       `${single ? "单文件版已内置" : "发现"} ${packs.length} 个内容包${total ? ` · 共 ${total} 条` : ""}`,
       `<div>${summary}。${single ? "正文已随单文件打包，无需联网或配置后端。" : "导入后显示来源与许可。"}</div>${licDetails}`,
       '<button class="btn btn-primary" id="importPacks">一键导入</button>');
@@ -122,7 +126,7 @@
       + (exportedAt
         ? `上次导出 JSON 是 ${new Date(exportedAt).toLocaleDateString("zh-CN")}，已超过 7 天。`
         : "还没有导出过 JSON：导出一次存到电脑，清浏览器数据或换设备都不会丢。");
-    return homeBanner("backupBanner", "backup", "neutral", "💾",
+    return homeBanner("backupBanner", "backup", "neutral", LD.icon("save"),
       "学习数据备份提醒", message,
       '<button class="btn btn-ghost" id="homeExportBackup">导出 JSON</button>');
   }
@@ -139,6 +143,19 @@
       </a>
       <button type="button" class="mod-favorite" data-favorite="${m.route}" aria-label="${favorite ? "取消收藏" : "收藏"}${m.label || m.route}" aria-pressed="${favorite}">${favorite ? "★" : "☆"}</button>
     </div>`;
+  }
+
+  /* 考试预警三档（距考倒计时到 30/14/7 天时渐进升级措辞，帮用户更早意识到覆盖度风险） */
+  function examTierHint(days) {
+    if (days == null) return "";
+    const note = days <= 7
+      ? "距考不到一周，队列会优先保最可能考到的部分——把时间用在错题和阅读上，收益最大。"
+      : days <= 14
+        ? "离考试只剩两周，建议把每日时间往单词和阅读上集中，其余模块先暂停。"
+        : days <= 30
+          ? "剩下的时间只够覆盖一部分词库，建议优先吃透一分词库的常用部分，而不是贪多。"
+          : "现在做决定还来得及——每日时间设置和考试日期都可以调整。";
+    return `<div class="hint" style="margin:8px 0 0;color:var(--accent-text)">${note}</div>`;
   }
 
   /* 首页（总览）：先回答「今天学什么」，比赛信息、游戏化数据与全部模块收进折叠区 */
@@ -229,6 +246,7 @@
           <div style="flex:1;min-width:200px">
             <b>距 ${s.profile.exam} 考试还有 ${daysLeft} 天</b>
             <div class="hint" style="margin:2px 0 0">已启用考试倒排：临近考期时复习间隔会自动压缩，把晚于考期的词条提前。<b>按每日 ${back.budget} 张的预算</b>，剩余 ${daysLeft} 天约能过 ${Math.min(100, Math.round(back.budget * daysLeft / Math.max(1, (window.LD_LEX || []).length) * 100))}% 的词库——<button type="button" class="inline-link" id="openExamSetting">调整考试日期</button></div>
+            ${examTierHint(daysLeft)}
           </div>
         </div>` : ""}
 
@@ -254,7 +272,7 @@
                 ${quests.items.map(q => `
                   <div style="padding:9px 0;border-bottom:1px solid var(--line-soft)">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                      <span style="font-size:13.5px;${q.done ? "color:var(--text-3);text-decoration:line-through" : ""}">${q.ic} ${q.text}</span>
+                      <span style="font-size:13.5px;${q.done ? "color:var(--text-3);text-decoration:line-through" : ""}">${LD.icon(q.ic)} ${q.text}</span>
                       <span style="flex-shrink:0;font-size:12px;color:${q.done ? "var(--ok)" : "var(--text-3)"}">${q.done ? `✓ +${q.xp} XP` : `${q.progress}/${q.target}`}</span>
                     </div>
                     <div class="progress-line" style="margin-top:7px;height:5px"><i style="width:${Math.min(100, q.progress / q.target * 100)}%;background:${q.done ? "var(--ok)" : ""}"></i></div>
@@ -411,7 +429,7 @@
     const homeLink = `<a class="nav-home${curRoute === "home" ? " active" : ""}" href="#home" data-route="home"${curRoute === "home" ? ' aria-current="page"' : ""}><i>◉</i><span>今天学什么</span></a>`;
     const lockNote = S().diagnosed ? "" : `<div class="nav-group">
       <div class="nav-group-title">开始之前</div>
-      <div style="padding:0 14px 10px;font-size:12px;line-height:1.7;color:var(--text-3)">🔒 完成入学能力测试后解锁全部学习功能；可从结果页重新诊断。</div>
+      <div style="padding:0 14px 10px;font-size:12px;line-height:1.7;color:var(--text-3)">${LD.icon("lock")} 完成入学能力测试后解锁全部学习功能；可从结果页重新诊断。</div>
     </div>`;
     const primary = LD.primaryGroups();
     const more = LD.moreModules();
@@ -433,6 +451,7 @@
     if (!S().diagnosed) route = "diagnose";
     else if (route === "diagnose") route = "home";
     curRoute = route || "home";
+    syncHash();
     document.body.dataset.route = curRoute;
     const host = document.getElementById("view");
     const mod = route === "home" ? HOME : LD.Modules[route];
@@ -478,5 +497,23 @@
     LD.bus.emit(LD.EVENTS.ROUTE, { route: route });
   }
 
-  LD.router = { go, renderNav, current: () => curRoute, HOME };
+  /* hash 深链：URL 反映当前页面，刷新 / 分享 / 前进后退都能回到同一页。
+     go() 内用 replaceState 写 hash（不产生历史记录、不触发 hashchange）；
+     hashchange 只处理「外部来源」的变化（手动改 URL、未拦截的锚点、后退）。 */
+  function syncHash() {
+    const h = "#" + curRoute;
+    if (location.hash === h) return;
+    try { history.replaceState(null, "", h); }
+    catch (e) { /* file:// 或特殊环境不允许 replaceState 时忽略 */ }
+  }
+  function routeFromHash() {
+    const r = decodeURIComponent((location.hash || "").slice(1));
+    return r && (r === "home" || LD.Modules[r]) ? r : "";
+  }
+  window.addEventListener("hashchange", () => {
+    const r = routeFromHash();
+    if (r && r !== curRoute) go(r);
+  });
+
+  LD.router = { go, renderNav, current: () => curRoute, HOME, routeFromHash };
 })();

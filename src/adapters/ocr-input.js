@@ -1,5 +1,5 @@
 /* LinguaDE · 图片导入小工具（LD.OCRUI）
-   供各模块内嵌「📷 从图片导入」入口复用：选图 → 压缩 → 调 LD.LLM.ocrGrade（三层降级）→ 返回结构化结果。
+   供各模块内嵌「从图片导入」入口复用：选图 → 压缩 → 调 LD.LLM.ocrGrade（三层降级）→ 返回结构化结果。
    用法：LD.OCRUI.pick({ mode: "grammar" }).then(r => { if (r) input.value = r.transcript; });
    隐私：图片只在用户点击后读取并上传，前端仅在内存持有。 */
 (function () {

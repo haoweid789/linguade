@@ -19,7 +19,7 @@
               <button class="btn btn-primary" id="gCheck">检查语法</button>
               <button class="btn" id="gSample">随机来一句</button>
               <button class="btn" id="gClear">清空</button>
-              <button class="btn" id="gImg" title="拍照/上传手写德语，自动识别并纠错">📷 从图片导入</button>
+              <button class="btn" id="gImg" title="拍照/上传手写德语，自动识别并纠错">${window.LD.icon("camera")} 从图片导入</button>
             </div>
             <div id="gOut" style="margin-top:16px"></div>
           </div>

@@ -73,7 +73,7 @@
               <div class="chat-log" id="log"></div>
               <div class="chat-input">
                 <textarea id="cIn" placeholder="输入德语或中文…… Ctrl + Enter 发送"></textarea>
-                <button class="btn" id="micBtn" title="语音输入（Chrome）">🎙</button>
+                <button class="btn" id="micBtn" title="语音输入（Chrome）">${window.LD.icon("mic")}</button>
                 <button class="btn btn-primary" id="sendBtn">发送</button>
               </div>
             </div>
@@ -95,7 +95,7 @@
             <div class="hint" style="margin:6px 0 0">至少 3 轮后可生成报告；报告会保存在下方历史。</div>
             <div class="divider"><span>历史报告</span></div>
             <div id="reportHist"></div>
-            <div class="divider"><span>📒 对话生词本</span></div>
+            <div class="divider"><span>${window.LD.icon("book")} 对话生词本</span></div>
             <div id="bank" style="max-height:220px;overflow:auto"></div>
           </aside>
         </div>
@@ -353,7 +353,7 @@
       if (m.sid) lastSid = m.sid;
       if (m.role === "system") return head + `<div class="msg system">${esc(m.content)}</div>`;
       const note = m.orig ? `<span class="tip">中文原句：${esc(m.orig)} · 大模型翻译</span>` : "";
-      const tip = m.tip ? `<span class="tip">💡 ${esc(m.tip)}</span>` : "";
+      const tip = m.tip ? `<span class="tip">${esc(m.tip)}</span>` : "";
       return head + `
         <div class="msg-row ${m.role === "user" ? "me" : "ai"}">
           <div class="msg ${m.role === "user" ? "me" : "ai"}">${linkWords(m.content)}${note}${tip}</div>
@@ -376,7 +376,7 @@
     if (!box) return;
     const bank = S().wordbank;
     if (!bank.length) {
-      box.innerHTML = `<div class="empty" style="padding:18px 6px"><div class="big">📒</div><strong>还没有收藏</strong><p>点击左侧对话中的德语单词试试</p></div>`;
+      box.innerHTML = `<div class="empty" style="padding:18px 6px"><div class="big">${window.LD.icon("book")}</div><strong>还没有收藏</strong><p>点击左侧对话中的德语单词试试</p></div>`;
       return;
     }
     box.innerHTML = bank.slice(0, 60).map(w => `
@@ -385,7 +385,7 @@
           <b class="de" style="font-size:13.5px;${w.known ? "color:var(--text-3);text-decoration:line-through" : ""}">${esc(w.de)}</b>
           <span style="display:flex;gap:4px;flex-shrink:0">
             ${w.kind === "sentence" ? `<span class="tag">整句</span>` : ""}
-            <button class="btn btn-sm" data-say="${esc(w.de)}" title="发音">🔊</button>
+            <button class="btn btn-sm" data-say="${esc(w.de)}" title="发音">${window.LD.icon("volume")}</button>
             <button class="btn btn-sm" data-known="${w.id}" title="标记掌握">${w.known ? "↺" : "✓"}</button>
             <button class="btn btn-sm" data-del="${w.id}" title="删除">✕</button>
           </span>
@@ -609,26 +609,26 @@
             <div class="dim-bar"><i style="width:${v}%"></i></div><div class="s">${v}</div></div>`).join("")}
         </div>
         <div class="grid g2" style="margin-top:16px">
-          <div class="report-sec"><h2>📊 错误类型分布</h2>
+          <div class="report-sec"><h2>错误类型分布</h2>
             ${rep.errorTypes.length ? `<div id="crBars"></div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${rep.errorTypes.map(e => `<span class="tag ${e.type === topType ? "tag-warn" : ""}">${esc(e.type)} × ${e.n}</span>`).join("")}</div>`
         : `<p>本轮没有发现明显语法问题。</p>`}
           </div>
-          <div class="report-sec"><h2>🔁 重复错误</h2>
+          <div class="report-sec"><h2>${window.LD.icon("repeat")} 重复错误</h2>
             ${rep.repeats.length ? rep.repeats.map(r => `<p>· ${esc(r.wrong || r.why)}（${r.n} 次）${r.fix ? `<span style="color:var(--text-3)"> → ${esc(r.fix)}</span>` : ""}</p>`).join("")
         : `<p>没有重复出现同一错误。</p>`}
           </div>
         </div>
-        <div class="report-sec"><h2>📒 本轮新词（${rep.newWords.length}）</h2>
+        <div class="report-sec"><h2>${window.LD.icon("book")} 本轮新词（${rep.newWords.length}）</h2>
           ${rep.newWords.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${rep.newWords.map(w => `<span class="tag"><b class="de">${esc(w.de)}</b>${w.zh ? " " + esc(w.zh) : ""}</span>`).join("")}</div>`
         : `<p>本轮没有收藏生词 —— 点击对话中的德语单词即可收藏。</p>`}
         </div>
-        <div class="report-sec"><h2>🎯 下一步</h2>
+        <div class="report-sec"><h2>下一步</h2>
           <div class="btn-row">${rep.next.map(n => `<button class="btn btn-sm" data-cr-go="${esc(n.route)}"${n.scene ? ` data-cr-scene="${esc(n.scene)}"` : ""}>${esc(n.text)}</button>`).join("")}</div>
         </div>
-        ${rep.advice && rep.advice.length ? `<div class="report-sec"><h2>🧭 教练建议</h2>${rep.advice.map(a => `<p>· ${esc(a)}</p>`).join("")}</div>` : ""}
+        ${rep.advice && rep.advice.length ? `<div class="report-sec"><h2>教练建议</h2>${rep.advice.map(a => `<p>· ${esc(a)}</p>`).join("")}</div>` : ""}
         ${rep.rewrite ? `<div class="report-sec"><h2>✍️ 改写示范</h2><p class="de" style="font-size:14px;line-height:1.8">${esc(rep.rewrite)}</p></div>` : ""}
-        <div class="report-sec"><h2>📝 总评</h2><p>${esc(rep.summary)}</p></div>
+        <div class="report-sec"><h2>${window.LD.icon("pen")} 总评</h2><p>${esc(rep.summary)}</p></div>
         <div class="btn-row" style="margin-top:14px">
           <button class="btn btn-primary" id="crAgain">再来一轮</button>
           <button class="btn" id="crWeak">去弱点突破</button>
@@ -797,7 +797,7 @@
         if (btn) btn.textContent = "…";
         LD.ASR.stopAndTranscribe(h).then(r => { input.value = String(r.text || "").trim(); })
           .catch(e => toast("Whisper 转写失败：" + e.message, "err"))
-          .finally(() => { if (btn) { btn.textContent = "🎙"; btn.classList.remove("recording"); } });
+          .finally(() => { if (btn) { btn.innerHTML = window.LD.icon("mic"); btn.classList.remove("recording"); } });
         return;
       }
       const btn = host.querySelector("#micBtn");
@@ -822,7 +822,7 @@
       if (ev.results[0].isFinal) { input.value = txt.trim(); }
     };
     rec.onerror = ev => toast("识别失败：" + ev.error, "err");
-    rec.onend = () => { btn.textContent = "🎙"; btn.style.color = ""; };
+    rec.onend = () => { btn.innerHTML = window.LD.icon("mic"); btn.style.color = ""; };
     rec.start();
     toast("请开始说德语……", "info");
   }

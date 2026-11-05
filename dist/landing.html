@@ -12,6 +12,7 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%232c3a55'/%3E%3Ctext%20x='32'%20y='43'%20font-family='Arial,sans-serif'%20font-size='28'%20font-weight='700'%20text-anchor='middle'%20fill='%23fff'%3EDE%3C/text%3E%3Ccircle%20cx='52'%20cy='12'%20r='5'%20fill='%23b08430'/%3E%3C/svg%3E">
 <style>
 :root{
+  /* 调色板与 src/styles.css 同源（v5 起）：改色先改应用样式，再同步此处 */
   --bg:#f2f2ee; --bg-soft:#fbfbf8; --panel:#fff; --panel-2:#f7f7f3;
   --line:#e2e2db; --line-strong:#cdcec6;
   --text:#1f2328; --text-2:#4b514c; --text-3:#5f665c;
@@ -27,10 +28,10 @@
   :root{
     --bg:#121412; --bg-soft:#151815; --panel:#1a1d1a; --panel-2:#212421;
     --line:#2f342f; --line-strong:#424840;
-    --text:#ecece6; --text-2:#c4c8c0; --text-3:#a3a89f;
-    --brand:#9db0d3; --brand-hover:#b4c3e0; --brand-soft:#1f2634; --on-brand:#101620;
-    --accent:#d4a84a; --accent-text:#e0b95f;
-    --ok:#6fc29a; --ok-soft:#18281f; --danger:#e08b84; --danger-soft:#2c1c1a;
+    --text:#eceee9; --text-2:#c1c6bf; --text-3:#969d95;
+    --brand:#b3bfd6; --brand-hover:#b4c3e0; --brand-soft:#242a36; --on-brand:#101620;
+    --accent:#c9a05a; --accent-text:#d8b874;
+    --ok:#79b397; --ok-soft:#1c2a23; --danger:#d0837c; --danger-soft:#2f1e1c;
     --shadow-lg:0 24px 60px rgba(0,0,0,.5);
     --ring:0 0 0 3px rgba(157,176,211,.4);
   }
@@ -40,7 +41,7 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:inherit}
-:focus-visible{outline:none;box-shadow:var(--ring);border-radius:8px}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .wrap{width:min(1120px,100% - 40px);margin-inline:auto}
 .skip{position:absolute;left:-999px;top:8px;background:var(--brand);color:var(--on-brand);padding:8px 14px;border-radius:8px;z-index:100}
 .skip:focus{left:12px}
@@ -60,8 +61,6 @@ a{color:inherit}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 26px;border-radius:12px;font:600 16px/1 var(--sans);text-decoration:none;border:1.5px solid transparent;cursor:pointer;transition:transform .18s,background .18s,box-shadow .18s}
 .btn-primary{background:var(--brand);color:var(--on-brand);box-shadow:0 8px 22px rgba(44,58,85,.28)}
 .btn-primary:hover{background:var(--brand-hover);transform:translateY(-2px)}
-.btn-primary .arr{transition:transform .18s}
-.btn-primary:hover .arr{transform:translateX(4px)}
 .btn-ghost{background:transparent;color:var(--text);border-color:var(--line-strong)}
 .btn-ghost:hover{background:var(--panel);border-color:var(--brand)}
 .btn-sm{min-height:40px;padding:0 18px;font-size:14px;border-radius:10px}
@@ -71,7 +70,7 @@ a{color:inherit}
 
 .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(28px,5vw,64px);align-items:center;position:relative}
 @media (max-width:900px){.hero-grid{grid-template-columns:1fr}}
-.eyebrow{display:inline-flex;gap:10px;align-items:center;font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--accent-text);text-transform:uppercase}
+.eyebrow{display:inline-flex;gap:10px;align-items:center;font-size:13px;font-weight:600;color:var(--accent-text)}
 .eyebrow::before{content:"";width:28px;height:2px;background:var(--accent)}
 h1{font:700 clamp(38px,6.4vw,70px)/1.12 var(--serif);letter-spacing:-.01em;margin:16px 0 20px}
 h1 em{font-style:normal;background:linear-gradient(transparent 70%,color-mix(in srgb,var(--accent) 42%,transparent) 70%)}
@@ -114,7 +113,7 @@ h1 em{font-style:normal;background:linear-gradient(transparent 70%,color-mix(in 
 
 /* 通用区块 */
 section.blk{padding:clamp(56px,8vw,104px) 0}
-.kicker{font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--accent-text);text-transform:uppercase;margin:0 0 12px}
+.kicker{font-size:13px;font-weight:700;color:var(--accent-text);margin:0 0 12px}
 h2{font:700 clamp(28px,4.2vw,44px)/1.2 var(--serif);margin:0 0 16px;letter-spacing:-.005em;max-width:20em}
 .sub{font-size:17px;color:var(--text-2);max-width:38em;margin:0 0 36px}
 
@@ -231,14 +230,13 @@ footer p{margin:0;max-width:46em}
 <section class="hero" id="top">
   <div class="wrap hero-grid">
     <div>
-      <span class="eyebrow">TestDaF · DSH · Telc · Goethe</span>
+      <span class="eyebrow">备考 TestDaF、DSH、Telc 与歌德学院考试</span>
       <h1>德语考试，<br>别再<em>靠硬背</em>。</h1>
       <p class="lead">在你快要忘记的那一刻，才安排你复习。听、说、读、写和纠错连成一个闭环，哪里弱就补哪里。离线能用，学习数据只留在你自己的设备上。</p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="index.html">做 10 题，看清我的水平 <span class="arr" aria-hidden="true">→</span></a>
-        <a class="btn btn-ghost" href="#demo-q">先试试纠错 ↓</a>
+        <a class="btn btn-primary" href="index.html">做 10 题，看清我的水平</a>
+        <a class="btn btn-ghost" href="#demo-q">先试试纠错</a>
       </div>
-      <p class="micro"><span>无需注册</span><span>无需联网</span><span>双击即用</span></p>
     </div>
 
     <!-- 互动：找错 -->
@@ -251,7 +249,7 @@ footer p{margin:0;max-width:46em}
         <small>示意体验，真实批改在应用内（支持离线规则 + 可选大模型）</small>
         <span>
           <button class="linkbtn" id="speak" type="button" hidden>🔊 听一遍</button>
-          <button class="linkbtn" id="next" type="button">换一句 →</button>
+          <button class="linkbtn" id="next" type="button">换一句</button>
         </span>
       </div>
     </div>
@@ -265,7 +263,7 @@ footer p{margin:0;max-width:46em}
     <div class="stat"><b data-n="5906">5,906</b><span>个词条（A1–C2）</span></div>
     <div class="stat"><b data-n="86">86</b><span>篇分级阅读</span></div>
     <div class="stat"><b data-n="80">80</b><span>条授权真人录音</span></div>
-    <div class="stat"><b>0</b><span>追踪脚本 · 外部请求</span></div>
+    <div class="stat"><b>0</b><span>追踪脚本与外部请求</span></div>
   </div>
 </div>
 
@@ -387,7 +385,7 @@ footer p{margin:0;max-width:46em}
     <div class="final rv">
       <h2>今天花几分钟，<br>知道自己离目标还差多远。</h2>
       <p class="sub">不用注册，不用装任何东西。打开，做 10 题，你就有了第一份能力画像。</p>
-      <div class="cta-row"><a class="btn btn-primary" href="index.html">开始 10 题诊断 <span class="arr" aria-hidden="true">→</span></a></div>
+      <div class="cta-row"><a class="btn btn-primary" href="index.html">开始 10 题诊断</a></div>
     </div>
   </div>
 </section>
@@ -395,12 +393,12 @@ footer p{margin:0;max-width:46em}
 
 <footer>
   <div class="wrap">
-    <p>LinguaDE · AI 多模态双语留学自适应学习陪伴系统 · 专为留德备考者打造。</p>
+    <p>LinguaDE（AI 多模态双语留学自适应学习陪伴系统）专为留德备考者打造。</p>
     <p>语料来源：Tatoeba（CC BY 2.0 FR / 录音逐条 CC BY）、MERLIN 学习者语料（CC BY-SA 4.0）、维基百科（CC BY-SA 4.0）。详见应用内“关于”。</p>
   </div>
 </footer>
 
-<div class="sticky" id="sticky"><a class="btn btn-primary" href="index.html">开始 10 题诊断 →</a></div>
+<div class="sticky" id="sticky"><a class="btn btn-primary" href="index.html">开始 10 题诊断</a></div>
 
 <script>
 (function(){
@@ -554,7 +552,7 @@ footer p{margin:0;max-width:46em}
     var saved = JSON.parse(localStorage.getItem("linguade.v1") || "null");
     if(saved && saved.diagnosed){
       document.querySelectorAll('a.btn-primary[href="index.html"]').forEach(function(a){
-        a.firstChild.textContent = a.querySelector(".arr") ? "继续学习 " : a.classList.contains("btn-sm") ? "继续学习" : "继续学习 →";
+        a.firstChild.textContent = "继续学习";
       });
     }
   } catch(e) { /* 存储不可用或内容损坏：保持默认文案 */ }

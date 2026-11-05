@@ -70,7 +70,7 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
             ${badges.map(b => `
               <div style="padding:10px;border-radius:10px;border:1px solid ${b.got ? "var(--brand)" : "var(--line)"};background:${b.got ? "var(--brand-soft)" : "var(--panel-2)"};opacity:${b.got ? 1 : .55}">
-                <div style="font-size:22px;line-height:1">${b.got ? b.ic : "🔒"}</div>
+                <div class="badge-ic" style="line-height:1">${b.got ? window.LD.icon(b.ic) : window.LD.icon("lock")}</div>
                 <div style="font-size:12.5px;font-weight:600;margin-top:5px">${b.nm}</div>
                 <div style="font-size:12px;color:var(--text-3);margin-top:2px;line-height:1.5">${b.desc}</div>
               </div>`).join("")}
@@ -105,7 +105,7 @@
       // BKT 掌握度分布
       const BANDS = ["0–20%", "20–40%", "40–60%", "60–80%", "80–100%"];
       window.LD.Charts.bars(host.querySelector("#mastery"),
-        m.bands.map((v, i) => ({ k: BANDS[i], v, color: ["#a84a44", "#b08430", "#455774", "#2c3a55", "#2f6d52"][i] })),
+        m.bands.map((v, i) => ({ k: BANDS[i], v, color: ["var(--chart-4)", "var(--chart-2)", "var(--chart-5)", "var(--chart-1)", "var(--chart-3)"][i] })),
         { h: 160 });
 
       // 最弱知识点

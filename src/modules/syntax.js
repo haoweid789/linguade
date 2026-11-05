@@ -52,7 +52,7 @@
             <textarea id="sIn" style="min-height:76px">${cur}</textarea>
             <div class="btn-row" style="margin-top:10px">
               <button class="btn btn-primary" id="sGo">拆解句子</button>
-              <button class="btn" id="sSay">🔊 朗读</button>
+              <button class="btn" id="sSay">${window.LD.icon("volume")} 朗读</button>
               <button class="btn" id="sRand">随机例句</button>
             </div>
             <div id="sOut" style="margin-top:16px"></div>

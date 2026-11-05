@@ -66,7 +66,7 @@
 
         <div class="card" style="margin-top:14px">
           <div class="card-pad" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-bottom:12px">
-            <h3 style="margin:0;font-size:15px">📒 生词本</h3>
+            <h3 style="margin:0;font-size:15px">${window.LD.icon("book")} 生词本</h3>
             <span class="tag tag-blue">${bank.length} 词</span>
             <span class="hint" style="margin:0">对话点击收藏 + 手动添加，词条带来源句子</span>
             <button class="btn btn-sm" id="toChat" style="margin-left:auto">去对话收词</button>
@@ -74,7 +74,7 @@
           <div class="card-pad" style="padding-top:0;padding-bottom:10px">
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
               <input type="text" id="wbIn" placeholder="输入德语单词：查询释义 / 添加到生词本" style="flex:1;min-width:200px">
-              <button class="btn btn-sm" id="wbLookup">🔍 查词典</button>
+              <button class="btn btn-sm" id="wbLookup">${window.LD.icon("search")} 查词典</button>
               <button class="btn btn-sm btn-primary" id="wbAdd">＋ 加生词</button>
             </div>
             <div id="wbLookupOut" class="hint" style="margin-top:6px;min-height:18px"></div>
@@ -208,7 +208,7 @@
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0">
-          ${w.module === "单词" ? `<button class="btn btn-sm" data-say="${esc(w.wrong)}">🔊</button>` : ""}
+          ${w.module === "单词" ? `<button class="btn btn-sm" data-say="${esc(w.wrong)}">${window.LD.icon("volume")}</button>` : ""}
           <button class="btn btn-sm" data-ok="${w.id}">答对了</button>
           <button class="btn btn-sm" data-bad="${w.id}">还不会</button>
         </div>
@@ -235,7 +235,7 @@
     if (!box) return;
     const bank = S().wordbank;
     if (!bank.length) {
-      box.innerHTML = `<div class="empty" style="padding:26px 12px"><div class="big">📒</div>
+      box.innerHTML = `<div class="empty" style="padding:26px 12px"><div class="big">${window.LD.icon("book")}</div>
         <strong>还没有收藏生词</strong><p>去「德语对话室」点击消息中的德语单词，词条会自动带来源句子。</p></div>`;
       return;
     }
@@ -251,7 +251,7 @@
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0">
-          <button class="btn btn-sm" data-bsay="${esc(w.de)}">🔊</button>
+          <button class="btn btn-sm" data-bsay="${esc(w.de)}">${window.LD.icon("volume")}</button>
           <button class="btn btn-sm" data-bknown="${w.id}">${w.known ? "↺ 待巩固" : "✓ 掌握了"}</button>
           <button class="btn btn-sm danger" data-bdel="${w.id}">删除</button>
         </div>
@@ -290,7 +290,7 @@
       </div>
       <div class="vocab-actions">
         <button class="btn" id="tFlip">翻面核对</button>
-        ${w.module === "单词" ? `<button class="btn" id="tSay">🔊</button>` : ""}
+        ${w.module === "单词" ? `<button class="btn" id="tSay">${window.LD.icon("volume")}</button>` : ""}
       </div>
       <div class="rate-bar" id="tRate" style="display:none">
         <div class="rate-btn" data-v="bad">还想不起来</div>
@@ -306,7 +306,7 @@
       host.querySelector("#tPg").style.width = (i / stack.length * 100) + "%";
       if (i >= stack.length) {
         window.LD.Store.addSession({ module: "notebook", ms: stack.length * 9000, count: stack.length });
-        st.innerHTML = `<div style="text-align:center;padding:20px 0"><div style="font-size:40px">🎯</div>
+        st.innerHTML = `<div style="text-align:center;padding:20px 0"><div class="fin-ico" style="color:var(--brand)">${window.LD.icon("target")}</div>
           <h2 style="margin:10px 0">重练完成</h2><div style="color:var(--text-3)">共 ${stack.length} 条</div>
           <div class="btn-row" style="justify-content:center;margin-top:16px">
             <button class="btn btn-primary" id="backNote">返回错题本</button></div></div>`;

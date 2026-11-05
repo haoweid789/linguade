@@ -15,7 +15,7 @@
       createdAt: Date.now()
     },
     open_id: "",          // 设备标识：后端契约必填字段（chat / interview / sync）
-    cfg: { apiBase: "", apiKey: "", model: "", backend: "", theme: "light", llmOn: false, notify: false, retention: 0.9, gamify: true },
+    cfg: { apiBase: "", apiKey: "", model: "", backend: "", theme: "light", llmOn: false, notify: false, retention: 0.9, gamify: true, serifReading: false },
     cards: {},          // word -> {ef, iv, due, reps, lapses, ok, bad, history:[]}
     log: [],            // 逐题作答流水
     wrong: [],          // 错题本
@@ -466,10 +466,10 @@
   /* ---- 每日任务（对标 Duolingo Daily Quests：目标梯度理论，可见的进度条） ---- */
   QUEST_POOL: [
     { id: "q_vocab", nm: "词汇达人", ic: "▤", text: "完成 15 次单词练习", target: 15, mod: "vocab", xp: 60 },
-    { id: "q_grammar", nm: "精益求精", ic: "✎", text: "句法纠错 3 句", target: 3, mod: "grammar", xp: 40 },
+    { id: "q_grammar", nm: "精益求精", ic: "pen", text: "句法纠错 3 句", target: 3, mod: "grammar", xp: 40 },
     { id: "q_speak", nm: "开口练习", ic: "◔", text: "完成 3 次口语类训练（对话/跟读）", target: 3, mod: "speaking", xp: 50 },
     { id: "q_reading", nm: "阅读进阶", ic: "▣", text: "完成 1 次阅读理解", target: 1, mod: "reading", xp: 40 },
-    { id: "q_writing", nm: "笔耕不辍", ic: "✍", text: "完成 1 次写作批改", target: 1, mod: "writing", xp: 40 },
+    { id: "q_writing", nm: "笔耕不辍", ic: "pen", text: "完成 1 次写作批改", target: 1, mod: "writing", xp: 40 },
     { id: "q_review", nm: "温故知新", ic: "✕", text: "在错题本重练 5 条", target: 5, mod: "notebook", xp: 30 }
   ],
   todayQuests() {
@@ -593,25 +593,26 @@
       save();
     },
 
-  /* ---- 成就徽章（对标 Duolingo Streak Milestones / Achievements） ---- */
+  /* ---- 成就徽章（对标 Duolingo Streak Milestones / Achievements）
+     ic 存图标名（LD.icon 渲染为线性 SVG，v5 起不再用 emoji 字符） ---- */
   BADGES: [
-    { id: "first", nm: "初学第一步", ic: "🌱", desc: "完成第一次作答", test: s => s.log.length >= 1 },
-    { id: "s3", nm: "连胜 3 天", ic: "🔥", desc: "连续学习 3 天", test: s => Store.streak() >= 3 },
-    { id: "s7", nm: "连胜一周", ic: "📅", desc: "连续学习 7 天", test: s => Store.streak() >= 7 },
-    { id: "s30", nm: "连胜满月", ic: "🏆", desc: "连续学习 30 天", test: s => Store.streak() >= 30 },
-    { id: "s100", nm: "百日打卡", ic: "💎", desc: "连续学习 100 天", test: s => Store.streak() >= 100 },
-    { id: "w50", nm: "词汇 50", ic: "▤", desc: "学过 50 个词条", test: s => Object.keys(s.cards).length >= 50 },
-    { id: "w200", nm: "词汇 200", ic: "▤", desc: "学过 200 个词条", test: s => Object.keys(s.cards).length >= 200 },
-    { id: "w500", nm: "词汇 500", ic: "📚", desc: "学过 500 个词条", test: s => Object.keys(s.cards).length >= 500 },
-    { id: "explorer", nm: "模块探索者", ic: "🧭", desc: "体验 8 个功能模块", test: s => Store.visitedCount().done >= 8 },
-    { id: "allround", nm: "全能选手", ic: "🎓", desc: "全部模块都体验过", test: s => Store.visitedCount().done >= Store.visitedCount().total },
-    { id: "night", nm: "夜猫子", ic: "🌙", desc: "在 22:00–04:00 间学习", test: s => { const h = s._lastHour; return h >= 22 || (h >= 0 && h <= 4); } },
-    { id: "early", nm: "早起鸟", ic: "🌅", desc: "在 05:00–08:00 间学习", test: s => { const h = s._lastHour; return h >= 5 && h < 8; } },
-    { id: "cleaner", nm: "错题清道夫", ic: "🧹", desc: "把错题本全部练到掌握", test: s => s.wrong.length > 0 && s.wrong.every(w => w.mastered) },
-    { id: "speak10", nm: "口语新星", ic: "◔", desc: "完成 10 次口语类训练", test: s => s.log.filter(l => l.ability === "speaking").length >= 10 },
-    { id: "listen20", nm: "听力达人", ic: "♪", desc: "完成 20 次听力训练", test: s => s.log.filter(l => l.ability === "listening").length >= 20 },
-    { id: "quizmaster", nm: "任务大师", ic: "🎯", desc: "单日完成全部每日任务", test: s => (s._questsPerfect || 0) >= 1 },
-    { id: "reviver", nm: "不屈连胜", ic: "✦", desc: "成功复活一次断掉的连胜", test: s => (s.revivedCount || 0) >= 1 }
+    { id: "first", nm: "初学第一步", ic: "sparkle", desc: "完成第一次作答", test: s => s.log.length >= 1 },
+    { id: "s3", nm: "连胜 3 天", ic: "flame", desc: "连续学习 3 天", test: s => Store.streak() >= 3 },
+    { id: "s7", nm: "连胜一周", ic: "calendar", desc: "连续学习 7 天", test: s => Store.streak() >= 7 },
+    { id: "s30", nm: "连胜满月", ic: "trophy", desc: "连续学习 30 天", test: s => Store.streak() >= 30 },
+    { id: "s100", nm: "百日打卡", ic: "gem", desc: "连续学习 100 天", test: s => Store.streak() >= 100 },
+    { id: "w50", nm: "词汇 50", ic: "book", desc: "学过 50 个词条", test: s => Object.keys(s.cards).length >= 50 },
+    { id: "w200", nm: "词汇 200", ic: "book", desc: "学过 200 个词条", test: s => Object.keys(s.cards).length >= 200 },
+    { id: "w500", nm: "词汇 500", ic: "book", desc: "学过 500 个词条", test: s => Object.keys(s.cards).length >= 500 },
+    { id: "explorer", nm: "模块探索者", ic: "compass", desc: "体验 8 个功能模块", test: s => Store.visitedCount().done >= 8 },
+    { id: "allround", nm: "全能选手", ic: "gradcap", desc: "全部模块都体验过", test: s => Store.visitedCount().done >= Store.visitedCount().total },
+    { id: "night", nm: "夜猫子", ic: "moon", desc: "在 22:00–04:00 间学习", test: s => { const h = s._lastHour; return h >= 22 || (h >= 0 && h <= 4); } },
+    { id: "early", nm: "早起鸟", ic: "sunrise", desc: "在 05:00–08:00 间学习", test: s => { const h = s._lastHour; return h >= 5 && h < 8; } },
+    { id: "cleaner", nm: "错题清道夫", ic: "check", desc: "把错题本全部练到掌握", test: s => s.wrong.length > 0 && s.wrong.every(w => w.mastered) },
+    { id: "speak10", nm: "口语新星", ic: "mic", desc: "完成 10 次口语类训练", test: s => s.log.filter(l => l.ability === "speaking").length >= 10 },
+    { id: "listen20", nm: "听力达人", ic: "headphones", desc: "完成 20 次听力训练", test: s => s.log.filter(l => l.ability === "listening").length >= 20 },
+    { id: "quizmaster", nm: "任务大师", ic: "target", desc: "单日完成全部每日任务", test: s => (s._questsPerfect || 0) >= 1 },
+    { id: "reviver", nm: "不屈连胜", ic: "star", desc: "成功复活一次断掉的连胜", test: s => (s.revivedCount || 0) >= 1 }
   ],
   badgeList() {
     const s = Store.s;

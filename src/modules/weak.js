@@ -71,7 +71,7 @@
               <div class="list-item"><div class="main"><div class="t1">◧ BKT 低掌握技能点</div><div class="t2">掌握概率低于 60% 的知识点</div></div><b>${sig.bktWeak.filter(x => x.v < 0.6).length}</b></div>
             </div>
             <div class="btn-row" style="margin-top:12px">
-              <button class="btn btn-primary" id="genBtn">⚔ 生成突破练习</button>
+              <button class="btn btn-primary" id="genBtn">${window.LD.icon("zap")} 生成突破练习</button>
             </div>
             <div class="hint">每次生成的题目按当前薄弱度动态决定；练完的错题连续答对 2 次自动标记为已掌握。</div>
           </div>
@@ -135,7 +135,7 @@
           <div style="text-align:center;padding:18px 0">
             <div class="de" style="font-size:26px;font-weight:700">${esc(w[0])}${w[1] ? ' <span style="font-size:15px;color:var(--text-3)">' + esc(w[1]) + '</span>' : ""}</div>
             <div style="font-size:12px;color:var(--text-3);margin-top:4px">${esc(w[3] || "")} · ${esc(w[4] || "")}</div>
-            <button class="btn btn-ghost" id="sayBtn" style="margin-top:10px">🔊 朗读</button>
+            <button class="btn btn-ghost" id="sayBtn" style="margin-top:10px">${window.LD.icon("volume")} 朗读</button>
           </div>
           <div id="opts" style="display:flex;flex-direction:column;gap:8px"></div>
           <div id="fb"></div>
@@ -181,7 +181,7 @@
     window.LD.Store.addSession({ module: "weak", ms: n * 15000, count: n });
     st.innerHTML = `
       <div class="card card-pad" style="margin-top:14px;text-align:center">
-        <div style="font-size:36px">⚔</div>
+        <div class="fin-ico" style="color:var(--brand)">${window.LD.icon("zap")}</div>
         <h3 style="margin:8px 0 4px">突破练习完成</h3>
         <div style="color:var(--text-3);font-size:13px">共 ${n} 题 · 掌握 ${r} 题${pct >= 80 ? " · 本轮状态很好" : pct >= 60 ? " · 还剩几个硬骨头" : " · 建议明天继续专攻"}</div>
         <div class="progress-line" style="max-width:320px;margin:14px auto 0"><i style="width:${pct}%"></i></div>

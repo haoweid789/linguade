@@ -87,7 +87,7 @@
         <div class="page-head"><h1>口语测评</h1>
           <p>跟读录音 → 转写 → 内容分与发音分分开报告；所有分数均为辅助参考，不代表官方水平认定。</p></div>
         <div class="card card-pad" style="margin-bottom:14px;border-color:${mode === "auto" || mode === "browser" ? "var(--brand)" : mode === "checking" ? "var(--line)" : "var(--accent)"};background:${mode === "auto" || mode === "browser" ? "var(--brand-soft)" : mode === "checking" ? "var(--panel-2)" : "var(--warn-soft)"}">
-          <div style="font-size:13px;line-height:1.75">${mode === "auto" || mode === "browser" ? "🎙" : mode === "checking" ? "…" : "⚠"} ${modeText}</div>
+          <div style="font-size:13px;line-height:1.75">${mode === "auto" || mode === "browser" ? window.LD.icon("mic") : mode === "checking" ? "…" : "⚠"} ${modeText}</div>
         </div>
         <div class="grid" style="grid-template-columns:1fr 320px">
           <div class="card card-pad">
@@ -96,13 +96,13 @@
               <div class="zh" id="refZh">${cur.zh}</div>
               <div style="margin-top:10px" class="btn-row">
                 <span class="tag tag-blue" id="refTag">${cur.tag}</span><span class="tag" id="refLv">${cur.lv}</span>
-                <button class="btn btn-sm" id="sayRef">🔊 听原句</button>
+                <button class="btn btn-sm" id="sayRef">${window.LD.icon("volume")} 听原句</button>
                 <button class="btn btn-sm" id="randBtn">换一句</button>
                 <span class="ref-src" id="refSrc"></span>
               </div>
             </div>
             <div style="text-align:center;margin:22px 0 6px">
-              <button class="mic-btn" id="micBtn">🎙</button>
+              <button class="mic-btn" id="micBtn">${window.LD.icon("mic")}</button>
               <div style="margin-top:10px;color:var(--text-3);font-size:12.5px" id="micHint">${mode === "record" ? "点击录音，回听后再手动转写" : mode === "manual" ? "此环境无法录音，请使用下方手动通道" : "点击开始跟读（最多 20 秒）"}</div>
             </div>
             <div class="transcript" id="trans"><div class="ph">识别结果会显示在这里……</div></div>
@@ -289,7 +289,7 @@
   function stopUI(host) {
     recording = false;
     const b = host.querySelector("#micBtn");
-    if (b) { b.classList.remove("recording"); b.textContent = "🎙"; }
+    if (b) { b.classList.remove("recording"); b.innerHTML = window.LD.icon("mic"); }
     const h = host.querySelector("#micHint");
     if (h) h.textContent = "点击开始跟读（最多 20 秒）";
   }

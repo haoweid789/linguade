@@ -90,7 +90,7 @@
               <button class="btn" id="wSample">查看范文</button>
               <button class="btn" id="wHumanSample" type="button">真人评分样本</button>
               <button class="btn" id="wClear">清空</button>
-              <button class="btn" id="wImg" title="拍照/上传手写作文，自动识别转录">📷 从图片导入</button>
+              <button class="btn" id="wImg" title="拍照/上传手写作文，自动识别转录">${window.LD.icon("camera")} 从图片导入</button>
               <span style="margin-left:auto;font-size:12.5px;color:var(--text-3)" id="wCount">0 词</span>
             </div>
             <div class="hint" id="wDraftState" role="status" aria-live="polite">草稿自动保存到本机</div>
@@ -399,14 +399,14 @@
           ${(r.coverage || []).length ? `<div class="report-sec"><h2>本地规则找到的要点线索</h2><div class="hint">这里只显示关键词线索，不代表语义判断或人工确认。</div>
             ${r.coverage.map(c => `<div class="coverage-row"><span>${c.matched ? "✓" : "○"} ${esc(c.point)}</span><span class="tag ${c.matched ? "tag-ok" : "tag-warn"}">${c.matched ? `发现「${esc(c.keyword)}」` : "未发现预设关键词"}</span>${c.matched ? `<div class="de coverage-quote">${esc(c.sentence)}</div>` : ""}</div>`).join("")}</div>` : ""}
           ${compareHtml}
-          ${(r.strengths || []).length ? `<div class="report-sec"><h2>✅ 表现亮点</h2>${r.strengths.map(s => `<p>· ${s}</p>`).join("")}</div>` : ""}
-          ${(r.issues || []).length ? `<div class="report-sec"><h2>✎ 逐句批注</h2>
+          ${(r.strengths || []).length ? `<div class="report-sec"><h2>表现亮点</h2>${r.strengths.map(s => `<p>· ${s}</p>`).join("")}</div>` : ""}
+          ${(r.issues || []).length ? `<div class="report-sec"><h2>${window.LD.icon("pen")} 逐句批注</h2>
             ${r.issues.map(i => `<div class="corr-item" style="margin-top:8px"><div class="row">
               <span class="badge-x">✕</span><div style="flex:1">
               <div class="de wl-ctx" data-wctx="${wlAttr(i.sentence.slice(0, 120))}" style="font-size:13.5px">${wl(i.sentence)}</div>
               <div class="why">${esc(i.why)}${i.fix ? " ｜ 建议：" + `<span class="de wl-ctx" data-wctx="${wlAttr(i.fix.slice(0, 120))}">${wl(i.fix)}</span>` : ""}</div></div></div></div>`).join("")}</div>` : ""}
-          <div class="report-sec"><h2>🎯 改进建议</h2>${(r.advice || []).map(s => `<p>· ${esc(s)}</p>`).join("")}</div>
-          ${r.rewrite ? `<div class="report-sec"><h2>✍️ 改写示范</h2><p class="de" style="font-size:14px;line-height:1.8">${esc(r.rewrite)}</p></div>` : ""}
+          <div class="report-sec"><h2>改进建议</h2>${(r.advice || []).map(s => `<p>· ${esc(s)}</p>`).join("")}</div>
+          ${r.rewrite ? `<div class="report-sec"><h2>${window.LD.icon("pen")} 改写示范</h2><p class="de" style="font-size:14px;line-height:1.8">${esc(r.rewrite)}</p></div>` : ""}
           <div class="btn-row" style="margin-top:12px">
             <button class="btn" id="saveW">存入错题本</button>
             <button class="btn" id="sample2">对照范文</button>
@@ -459,7 +459,7 @@
 
   window.LD.Writing = { evaluateLocal: localEvaluate };
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "写作批改", icon: "✍", group: "沉淀与复盘", priority: "P0", order: 13, ds: "Telc/TestDaF 题型，四维度评分与逐句批注" });
+  Object.assign(Mod, { label: "写作批改", icon: "pen", group: "沉淀与复盘", priority: "P0", order: 13, ds: "Telc/TestDaF 题型，四维度评分与逐句批注" });
   window.LD.define("writing", Mod);
   /* 写作题库导出：供「全真模考」写作节复用 */
   window.LD_WRITING_BANK = TASKS;
