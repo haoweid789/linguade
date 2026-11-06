@@ -47,17 +47,35 @@
     });
   }
 
-  /* 新设备首次登录：本机没有任何学习痕迹时，尝试接回云端的旧档案（诊断只做一次） */
+  /* 启动时接回云端进度（3.21.0 起覆盖回访设备）：
+     ① 本机全新（无诊断、无流水）→ 直接恢复云端快照（原行为）；
+     ② 本机有数据且曾登录过账号 → 拉取 → 字段级合并，确有新内容才整页刷新一次
+        （合并幂等：刷新后二次合并必为 0/0，不会形成刷新循环）；
+     ③ 未登录的老设备维持原状，启动不发同步请求。 */
   function restoreFromCloud() {
     return new Promise(resolve => {
       try {
         const s = LD.Store.s;
-        if (s.diagnosed || (s.log || []).length) return resolve();
+        const fresh = !s.diagnosed && !(s.log || []).length;
+        if (!fresh && !localStorage.getItem("linguade.acct")) return resolve();
+        if (!fresh && sessionStorage.getItem("linguade.cloudMerged")) return resolve();
         const doPull = () => {
           if (!LD.Backend || !LD.Backend.ready()) return resolve();
-          LD.Backend.pullSync().then(j => {
-            if (j && j.snapshot && j.snapshot.diagnosed && LD.Store.restoreSnapshot(j.snapshot)) {
-              LD.UI.toast("已恢复云端学习档案", "ok");
+          if (fresh) {
+            LD.Backend.pullSync().then(j => {
+              if (j && j.snapshot && j.snapshot.diagnosed && LD.Store.restoreSnapshot(j.snapshot)) {
+                LD.UI.toast("已恢复云端学习档案", "ok");
+              }
+              resolve();
+            }).catch(() => resolve());
+            return;
+          }
+          LD.Store.sync().then(r => {
+            const m = (r && r.merge) || { added: 0, updated: 0 };
+            if (m.added || m.updated) {
+              try { sessionStorage.setItem("linguade.cloudMerged", m.added + "/" + m.updated); } catch (e) { }
+              location.reload();          // bootApp 之前刷新，合并结果首屏即生效
+              return;
             }
             resolve();
           }).catch(() => resolve());
@@ -72,6 +90,15 @@
   }
 
   function bootApp() {
+    /* 启动合并后的反馈：reload 前写入的标记在这里消费，只提示一次 */
+    try {
+      const merged = sessionStorage.getItem("linguade.cloudMerged");
+      if (merged) {
+        sessionStorage.removeItem("linguade.cloudMerged");
+        const parts = merged.split("/");
+        LD.UI.toast(`已同步云端进度（新增 ${parts[0]} 条 · 更新 ${parts[1]} 条）`, "ok");
+      }
+    } catch (e) { /* sessionStorage 不可用时静默 */ }
     if (LD.Store.s.cfg.theme === "dark") document.documentElement.classList.add("dark");
 
     /* 后端就绪探测：后台跑一次并缓存；失败不影响任何功能（上层按离线口径展示） */

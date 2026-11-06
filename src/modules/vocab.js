@@ -102,6 +102,31 @@
       <div class="hint">「濒临遗忘」由 HLR 记忆模型推算：回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}% 的词会被优先排入队列。</div>`;
   }
 
+  /* 德语复合词比中文更容易顶破卡片：先按可用宽度缩字号，缩到 22px 仍放不下才交给连字符断行 */
+  function fitWord(stage) {
+    const el = stage.querySelector(".vocab-word");
+    if (!el) return;
+    const fit = () => {
+      if (!el.isConnected) return;
+      el.style.fontSize = "";
+      el.style.hyphens = "auto";
+      el.style.overflowWrap = "normal";
+      el.style.whiteSpace = "nowrap";
+      const max = el.clientWidth;
+      let fs = parseFloat(getComputedStyle(el).fontSize);
+      /* 先缩到 22px 尝试单行；仍放不下就交给德语连字符断行，避免从单词中间硬切 */
+      while (el.scrollWidth > max + 1 && fs > 22) {
+        fs -= 1;
+        el.style.fontSize = fs + "px";
+      }
+      const oneLine = el.scrollWidth <= max + 1;
+      el.style.whiteSpace = "";
+      if (!oneLine && el.scrollWidth > max + 1) el.style.overflowWrap = "anywhere";
+    };
+    fit();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit).catch(() => {});
+  }
+
   function paintStage(host, ctx) {
     const stage = host.querySelector("#stage");
     if (idx >= queue.length) return finishRound(host, ctx);
@@ -127,7 +152,7 @@
       <div style="color:var(--text-3);font-size:12.5px">${c.lv} · ${posName(c.pos)} ${c.isDue ? "· <span class='tag tag-ok'>复习</span>" : "· <span class='tag'>新词</span>"} ${c.qa === "machine" ? '<span class="tag tag-warn" title="AI 辅助生成，释义与等级仍待人工复核">AI 辅助释义 · 待人工复核</span> <button type="button" class="inline-link" data-report-open>欢迎纠错</button>' : c.qa === "ai" ? '<span class="tag tag-ok" title="AI 辅助自动复核通过，仍欢迎纠错">AI 辅助 · 自动复核</span> <button type="button" class="inline-link" data-report-open>报错</button>' : '<button type="button" class="inline-link" data-report-open>报错</button>'}${c.reg === "colloquial" ? ' <span class="tag tag-warn" title="口语 / 俚语用法，考试与正式写作不建议使用">口语 · 非正式</span>' : ""}${c.reg === "vulgar" ? ' <span class="tag tag-danger" title="粗俗用语，不会进入新词队列；查词时请谨慎使用">粗俗 · 不建议考试用</span>' : ""}</div>
       <div style="color:var(--text-3);font-size:12px;margin-top:3px">${reason}</div>
       ${reportEcho(c.de)}
-      <div class="vocab-word" style="margin-top:10px">${artHtml}${c.de}</div>
+      <div class="vocab-word" lang="de" style="margin-top:10px">${artHtml}${c.de}</div>
       <div class="vocab-phon">${phonetic(c.de)}${phonetic(c.de) ? '<span class="phon-note">规则推导音标 · 非词典标音</span>' : ""}</div>
       ${formLabel}
       ${strengthHtml}
@@ -152,6 +177,7 @@
         </div>
         <div class="hint" style="margin:6px 0 0">反馈只保存在本机，导出学习数据时会一并带走，方便后续人工校对。</div>
       </details>`;
+    fitWord(stage);
     const flip = () => {
       flipped = true;
       host.querySelector("#reveal").style.display = "block";

@@ -180,7 +180,7 @@ body[data-route="weak"] .content{max-width:1120px}
 .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media(max-width:960px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g2{grid-template-columns:1fr}}
+@media(max-width:960px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g2{grid-template-columns:minmax(0,1fr)}}
 
 /* 移动端导航：汉堡按钮与遮罩在桌面端隐藏 */
 #menuBtn{display:none}
@@ -200,7 +200,7 @@ body[data-route="weak"] .content{max-width:1120px}
   .cover{padding:22px 16px}
   .cover h1{font-size:23px}
   .cover-stats{gap:10px}
-  .g2,.g3{grid-template-columns:1fr}
+  .g2,.g3{grid-template-columns:minmax(0,1fr)}
   .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
   button,.btn,.icon-btn,.nav-item{min-height:44px}
   .icon-btn{width:44px;height:44px}
@@ -792,6 +792,7 @@ table.tbl tr:hover td{background:var(--panel-2)}
   .nav-more .nav-item{min-height:40px;padding-top:10px;padding-bottom:10px}
   .nav-more>summary{min-height:40px}
   .banner-dismiss{padding:0 12px}
+  .fw-task .btn,[data-path-go],.rd-chip{min-width:40px;justify-content:center}
   .hero-stat b{font-size:23px}
 }
 
@@ -9086,6 +9087,19 @@ window.LD_PATH = [
   };
   const today = () => dayKey();
 
+  /* 3.21.0 云端自动同步：作答后 debounce 推送本设备快照（pagehide 兜底）。
+     只推不拉：不打断当前学习；两台设备即便短暂互相覆盖快照，
+     下次启动的 sync() 会做字段级并集合并，任何一侧的记录都不会丢。 */
+  let pushTimer = null, pushDirty = false;
+
+  /* 记录最近一次云端同步时间（设置 → 数据管理 展示；不入快照、不参与合并） */
+  function markSynced() {
+    try {
+      localStorage.setItem("linguade.lastSyncAt", String(Date.now()));
+      document.dispatchEvent(new CustomEvent("linguade:synced"));
+    } catch (e) { /* 隐私模式等场景静默，不影响主流程 */ }
+  }
+
   /* 导出校验和：FNV-1a 32 位，够用来发现截断/手改，不是加密签名 */
   function fnv1a(str) {
     let h = 0x811c9dc5;
@@ -9312,6 +9326,7 @@ window.LD_PATH = [
     Store.questProgress(rec);
     Store.checkBadges();
     save();
+    Store.autoPushSchedule();      // 云端自动同步：作答即排队推送（debounce 20s）
   },
 
   /* ---- XP / 等级（对标 Duolingo：XP 只增不减） ---- */
@@ -9749,16 +9764,18 @@ window.LD_PATH = [
       return { state: out, stats: { added, updated } };
     },
 
-    /* 与后端同步（可选）：先拉取云端 → 字段级合并 → 推送合并结果，双设备不再互相覆盖 */
-    sync() {
+    /* 推送快照到云端（手动同步 / 启动合并 / 作答自动推送共用）。
+       keepalive=true 供 pagehide 兜底；浏览器限制 64KB，大快照自动退化为普通请求。 */
+    pushSnapshot(snapshot, stats, keepalive) {
       const base = String(Store.s.cfg.backend || "").replace(/\/$/, "");   // 空 = 与站点同源
       /* file:// 且没有填写后端绝对地址：相对路径会解析成 file:///.../api/sync 并报错，直接拒绝 */
       if (!base && !/^https?:$/.test(location.protocol)) {
         return Promise.reject(new Error("单文件版离线运行，未配置后端地址"));
       }
-      const push = (snapshot, stats) => fetch(base + "/api/sync", {
+      return fetch(base + "/api/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        keepalive: keepalive === true && JSON.stringify(snapshot).length < 60000,
         body: JSON.stringify({
           open_id: Store.s.open_id,
           profile: Store.s.profile, ability: Store.s.ability,
@@ -9766,23 +9783,59 @@ window.LD_PATH = [
           snapshot
         })
       }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json().then(j => Object.assign(j, { merge: stats })); });
+    },
 
+    /* 与后端同步（可选）：先拉取云端 → 字段级合并 → 推送合并结果，双设备不再互相覆盖。
+       opts.force=true（手动同步 / 诊断完成）始终推送；启动自动合并只在
+       「云端为空或合并有增量」时才推，避免每次回访都上传整份快照。 */
+    sync(opts) {
+      const base = String(Store.s.cfg.backend || "").replace(/\/$/, "");   // 空 = 与站点同源
+      if (!base && !/^https?:$/.test(location.protocol)) {
+        return Promise.reject(new Error("单文件版离线运行，未配置后端地址"));
+      }
       /* 先读云端：读到就合并（并集）再推；读不到（首次同步 / 后端不可达）就推本机 */
       return fetch(base + "/api/sync?open_id=" + encodeURIComponent(Store.s.open_id), {
         credentials: "same-origin", headers: { "Content-Type": "application/json" }
       }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
         const cloud = j && j.ok && j.snapshot ? j.snapshot : null;
-        if (!cloud) return push(Store.snapshot(), { added: 0, updated: 0 });
-        const { state: merged, stats } = Store.mergeStates(Store.s, cloud);
-        const keepCfg = state.cfg, keepOid = state.open_id;
-        state = merged;
-        state.cfg = keepCfg;              // 本机设置与设备标识不上云、也不被云覆盖
-        state.open_id = keepOid;
-        ensureOpenId(state);
-        save();
-        return push(Store.snapshot(), stats);
+        let stats = { added: 0, updated: 0 };
+        if (cloud) {
+          const merged = Store.mergeStates(Store.s, cloud);
+          stats = merged.stats;
+          if (stats.added || stats.updated) {
+            const keepCfg = state.cfg, keepOid = state.open_id;
+            state = merged.state;
+            state.cfg = keepCfg;          // 本机设置与设备标识不上云、也不被云覆盖
+            state.open_id = keepOid;
+            ensureOpenId(state);
+            save();
+          }
+        }
+        if (!(opts && opts.force) && cloud && !stats.added && !stats.updated) {
+          markSynced();
+          return { ok: true, merge: stats };
+        }
+        return Store.pushSnapshot(Store.snapshot(), stats).then(r => { markSynced(); return r; });
       });
-    }
+    },
+
+    /* 作答后调用：20s 静默窗口内的多次作答只推一次 */
+    autoPushSchedule() {
+      pushDirty = true;
+      if (pushTimer) return;
+      pushTimer = setTimeout(() => { pushTimer = null; Store.autoPushFlush(false); }, 20000);
+    },
+    /* 立即推送待同步内容（测试 / 切后台 / 页面关闭兜底）。未登录或离线静默跳过。 */
+    autoPushFlush(keepalive) {
+      if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+      if (!pushDirty) return Promise.resolve({ skipped: true });
+      let authed = false;
+      try { authed = !!localStorage.getItem("linguade.acct"); } catch (e) { }
+      if (!authed) return Promise.resolve({ skipped: true });
+      return Store.pushSnapshot(Store.snapshot(), { added: 0, updated: 0 }, keepalive === true)
+        .then(r => { pushDirty = false; markSynced(); return r; })
+        .catch(() => { pushDirty = true; return { skipped: true }; });
+    },
   };
 
   /* 词库册内容包 → 内存词表（幂等）：使所有 window.LD_LEX 读取点自动受益。
@@ -9805,6 +9858,12 @@ window.LD_PATH = [
   load();
   applyContentPack();                      // 启动即挂载已持久化的词库册（刷新不丢）
   window.LD.Store.applyContentPack = applyContentPack;
+
+  /* 自动推送兜底：切到后台或页面关闭前，把还没推出去的作答冲掉 */
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { try { Store.autoPushFlush(false); } catch (e) { } }
+  });
+  window.addEventListener("pagehide", () => { try { Store.autoPushFlush(true); } catch (e) { } });
 })();
 
 </script>
@@ -11545,13 +11604,20 @@ window.LD_PATH = [
       const exported = S().lastExportAt || 0;
       const protectedAt = Math.max(day ? new Date(day + "T00:00:00").getTime() : 0, exported);
       const age = protectedAt ? Math.max(0, Math.floor((Date.now() - protectedAt) / 86400000)) : Infinity;
-      if (!day && !exported) { backupStatus.textContent = "尚无每日快照；产生学习记录并再次保存后会自动建立。建议先导出一份 JSON。"; return; }
+      /* 3.21.0：展示最近云端同步时间（含作答自动推送），由 linguade:synced 事件驱动刷新 */
+      let syncText = "";
+      try {
+        const lastSyncAt = +(localStorage.getItem("linguade.lastSyncAt") || 0);
+        syncText = lastSyncAt ? `最近云端同步：${new Date(lastSyncAt).toLocaleString("zh-CN")}` : "尚未云端同步";
+      } catch (e) { /* 隐私模式忽略 */ }
+      if (!day && !exported) { backupStatus.textContent = `尚无每日快照；产生学习记录并再次保存后会自动建立。建议先导出一份 JSON。${syncText ? " · " + syncText : ""}`; return; }
       const snapshotText = day ? `最近本机快照：${day}` : "尚无每日快照";
       const exportText = exported ? `最近导出：${new Date(exported).toLocaleDateString("zh-CN")}` : "尚无浏览器之外的导出文件";
-      backupStatus.textContent = age >= 7
+      backupStatus.textContent = (age >= 7
         ? `${snapshotText} · ${exportText}。建议现在导出 JSON 到浏览器之外。`
-        : `${snapshotText} · ${exportText}。若清理浏览器站点数据，本地副本也可能被删除。`;
+        : `${snapshotText} · ${exportText}。若清理浏览器站点数据，本地副本也可能被删除。`) + (syncText ? " · " + syncText : "");
     };
+    document.addEventListener("linguade:synced", paintBackupStatus);
 
     const paintContentReports = () => {
       const box = document.getElementById("contentReportStatus");
@@ -11763,8 +11829,9 @@ window.LD_PATH = [
     if (syncBtn) syncBtn.onclick = () => {
       if (!LD.Backend || !LD.Backend.ready()) { toast("当前离线模式，未连到后端", "err"); return; }
       syncBtn.disabled = true;
-      /* 同步已改为「先拉云端 → 字段级合并 → 推并集」：不再整档覆盖，也不需要冲突确认 */
-      LD.Store.sync().then(r => {
+      /* 同步已改为「先拉云端 → 字段级合并 → 推并集」：不再整档覆盖，也不需要冲突确认。
+         手动点按属于明确意图，force 始终推送（启动自动合并才按增量省流量）。 */
+      LD.Store.sync({ force: true }).then(r => {
         const m = (r && r.merge) || { added: 0, updated: 0 };
         toast(`已同步：合并云端记录（新增 ${m.added} 条 · 更新 ${m.updated} 条）`, "ok");
         if (m.added || m.updated) setTimeout(() => location.reload(), 700);
@@ -13252,6 +13319,7 @@ window.LD_PATH = [
      显式配置了后端地址（或 nginx 反代同源部署、且已探测通过）才算 ready；
      file:// 与纯静态托管（无 /api 或 /api 不可达）一律不谎称"后端可用"。 */
   const probeState = { at: 0, ok: null };           // ok: null 未知 | true | false
+  let caps = null;                                  // 健康检查带回的能力（tts/asr），避免向未启用的通道发请求
   const PROBE_TTL = 60000, PROBE_FAIL_TTL = 300000; // 成功 60s 内有效；失败缓存 5 分钟避免风暴
   /* 同源 + 本地回环（e2e 静态服务器 / 本地静态托管）通常没有 /api：探测只会拿到 404 并污染控制台，
      直接判为「无后端」。用 docker-compose 在 localhost 起整站、确实有 /api 时，请在设置里显式填写
@@ -13260,7 +13328,7 @@ window.LD_PATH = [
   function probeHealth(timeoutMs) {
     /* 短路也必须把结论写进 probeState：否则 healthState() 永远停在 "unknown"，
        依赖「探测完成后重渲染」的页面（如口语测评的 checking 态）会无限重渲染直到渲染进程崩溃。 */
-    const settle = ok => { probeState.at = Date.now(); probeState.ok = ok; return ok; };
+    const settle = ok => { probeState.at = Date.now(); probeState.ok = ok; if (!ok) caps = null; return ok; };
     if (!/^https?:$/.test(location.protocol)) return Promise.resolve(settle(false));
     if (!base() && LOOPBACK_HOST.test(location.hostname || "")) return Promise.resolve(settle(false));
     const now = Date.now();
@@ -13269,9 +13337,15 @@ window.LD_PATH = [
     }
     const t = withTimeout(timeoutMs || 1800);
     return fetch(base() + "/api/health", { signal: t.signal })
-      .then(r => !!(r && r.ok))
+      .then(r => {
+        if (!(r && r.ok)) return false;
+        return r.json().then(j => {
+          caps = { tts: !!(j && j.tts && j.tts.ready), asr: !!(j && j.asr) };
+          return true;
+        }).catch(() => true);
+      })
       .catch(() => false)
-      .then(ok => { t.done(); probeState.at = Date.now(); probeState.ok = ok; return ok; });
+      .then(ok => { t.done(); probeState.at = Date.now(); probeState.ok = ok; if (!ok) caps = null; return ok; });
   }
   const healthState = () => {
     if (base()) return "configured";                 // 显式配置了后端地址：信任用户，请求失败会如实报错
@@ -13476,6 +13550,7 @@ window.LD_PATH = [
   const ttsCache = new Map();
   async function tts(text) {
     if (!ready() || !hasApi()) return null;   // 本机静态服务器没有 /api，POST 只会留下 501 噪音
+    if (caps && caps.tts === false) return null;   // 健康检查已说明 TTS 未启用，直接回落浏览器语音
     const key = String(text || "").trim();
     if (!key) return null;
     if (ttsCache.has(key)) return ttsCache.get(key);
@@ -13488,7 +13563,10 @@ window.LD_PATH = [
         signal: t.signal
       });
       t.done();
-      if (!r.ok) return null;
+      if (!r.ok) {
+        if (r.status === 501) caps = Object.assign({}, caps, { tts: false });
+        return null;
+      }
       const blob = await r.blob();
       if (!/^audio\//.test(blob.type)) return null;
       const url = URL.createObjectURL(blob);
@@ -13726,6 +13804,8 @@ window.LD_PATH = [
     window.LD.Store.logAnswer({ type: "diagnose", ability: q.ability, ok, ms: 12000, item: q.id, noXP: true });
     [...oBox.children].forEach((c, k) => {
       c.style.pointerEvents = "none";
+      /* pointer-events 拦不住键盘 Enter，禁用按钮才能保证一题只计一次 */
+      c.disabled = true;
       if (k === q.a) c.style.background = "var(--ok-soft)";
       if (k === i && !ok) c.style.background = "var(--danger-soft)";
     });
@@ -13824,7 +13904,7 @@ window.LD_PATH = [
     window.LD.Store.addXp(25);   // 完成诊断一次性奖励（低于一次正常练习的量级）
     /* 完成状态跟随账号：服务端记一份（换浏览器也认），并同步学习档案 */
     if (window.LD.Auth && window.LD.Auth.markDiagnosed) window.LD.Auth.markDiagnosed();
-    try { window.LD.Store.sync().catch(() => {}); } catch (e) { /* 离线模式忽略 */ }
+    try { window.LD.Store.sync({ force: true }).catch(() => {}); } catch (e) { /* 离线模式忽略 */ }
     if (window.LD.router && window.LD.router.renderNav) window.LD.router.renderNav();
     if (window.LD.UI && window.LD.UI.updateChips) window.LD.UI.updateChips();
     window.LD.Charts.radar(host.querySelector("#rd"), E().radarData(), { h: 240 });
@@ -13982,6 +14062,31 @@ window.LD_PATH = [
       <div class="hint">「濒临遗忘」由 HLR 记忆模型推算：回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}% 的词会被优先排入队列。</div>`;
   }
 
+  /* 德语复合词比中文更容易顶破卡片：先按可用宽度缩字号，缩到 22px 仍放不下才交给连字符断行 */
+  function fitWord(stage) {
+    const el = stage.querySelector(".vocab-word");
+    if (!el) return;
+    const fit = () => {
+      if (!el.isConnected) return;
+      el.style.fontSize = "";
+      el.style.hyphens = "auto";
+      el.style.overflowWrap = "normal";
+      el.style.whiteSpace = "nowrap";
+      const max = el.clientWidth;
+      let fs = parseFloat(getComputedStyle(el).fontSize);
+      /* 先缩到 22px 尝试单行；仍放不下就交给德语连字符断行，避免从单词中间硬切 */
+      while (el.scrollWidth > max + 1 && fs > 22) {
+        fs -= 1;
+        el.style.fontSize = fs + "px";
+      }
+      const oneLine = el.scrollWidth <= max + 1;
+      el.style.whiteSpace = "";
+      if (!oneLine && el.scrollWidth > max + 1) el.style.overflowWrap = "anywhere";
+    };
+    fit();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit).catch(() => {});
+  }
+
   function paintStage(host, ctx) {
     const stage = host.querySelector("#stage");
     if (idx >= queue.length) return finishRound(host, ctx);
@@ -14007,7 +14112,7 @@ window.LD_PATH = [
       <div style="color:var(--text-3);font-size:12.5px">${c.lv} · ${posName(c.pos)} ${c.isDue ? "· <span class='tag tag-ok'>复习</span>" : "· <span class='tag'>新词</span>"} ${c.qa === "machine" ? '<span class="tag tag-warn" title="AI 辅助生成，释义与等级仍待人工复核">AI 辅助释义 · 待人工复核</span> <button type="button" class="inline-link" data-report-open>欢迎纠错</button>' : c.qa === "ai" ? '<span class="tag tag-ok" title="AI 辅助自动复核通过，仍欢迎纠错">AI 辅助 · 自动复核</span> <button type="button" class="inline-link" data-report-open>报错</button>' : '<button type="button" class="inline-link" data-report-open>报错</button>'}${c.reg === "colloquial" ? ' <span class="tag tag-warn" title="口语 / 俚语用法，考试与正式写作不建议使用">口语 · 非正式</span>' : ""}${c.reg === "vulgar" ? ' <span class="tag tag-danger" title="粗俗用语，不会进入新词队列；查词时请谨慎使用">粗俗 · 不建议考试用</span>' : ""}</div>
       <div style="color:var(--text-3);font-size:12px;margin-top:3px">${reason}</div>
       ${reportEcho(c.de)}
-      <div class="vocab-word" style="margin-top:10px">${artHtml}${c.de}</div>
+      <div class="vocab-word" lang="de" style="margin-top:10px">${artHtml}${c.de}</div>
       <div class="vocab-phon">${phonetic(c.de)}${phonetic(c.de) ? '<span class="phon-note">规则推导音标 · 非词典标音</span>' : ""}</div>
       ${formLabel}
       ${strengthHtml}
@@ -14032,6 +14137,7 @@ window.LD_PATH = [
         </div>
         <div class="hint" style="margin:6px 0 0">反馈只保存在本机，导出学习数据时会一并带走，方便后续人工校对。</div>
       </details>`;
+    fitWord(stage);
     const flip = () => {
       flipped = true;
       host.querySelector("#reveal").style.display = "block";
@@ -20587,17 +20693,35 @@ window.LD_PATH = [
     });
   }
 
-  /* 新设备首次登录：本机没有任何学习痕迹时，尝试接回云端的旧档案（诊断只做一次） */
+  /* 启动时接回云端进度（3.21.0 起覆盖回访设备）：
+     ① 本机全新（无诊断、无流水）→ 直接恢复云端快照（原行为）；
+     ② 本机有数据且曾登录过账号 → 拉取 → 字段级合并，确有新内容才整页刷新一次
+        （合并幂等：刷新后二次合并必为 0/0，不会形成刷新循环）；
+     ③ 未登录的老设备维持原状，启动不发同步请求。 */
   function restoreFromCloud() {
     return new Promise(resolve => {
       try {
         const s = LD.Store.s;
-        if (s.diagnosed || (s.log || []).length) return resolve();
+        const fresh = !s.diagnosed && !(s.log || []).length;
+        if (!fresh && !localStorage.getItem("linguade.acct")) return resolve();
+        if (!fresh && sessionStorage.getItem("linguade.cloudMerged")) return resolve();
         const doPull = () => {
           if (!LD.Backend || !LD.Backend.ready()) return resolve();
-          LD.Backend.pullSync().then(j => {
-            if (j && j.snapshot && j.snapshot.diagnosed && LD.Store.restoreSnapshot(j.snapshot)) {
-              LD.UI.toast("已恢复云端学习档案", "ok");
+          if (fresh) {
+            LD.Backend.pullSync().then(j => {
+              if (j && j.snapshot && j.snapshot.diagnosed && LD.Store.restoreSnapshot(j.snapshot)) {
+                LD.UI.toast("已恢复云端学习档案", "ok");
+              }
+              resolve();
+            }).catch(() => resolve());
+            return;
+          }
+          LD.Store.sync().then(r => {
+            const m = (r && r.merge) || { added: 0, updated: 0 };
+            if (m.added || m.updated) {
+              try { sessionStorage.setItem("linguade.cloudMerged", m.added + "/" + m.updated); } catch (e) { }
+              location.reload();          // bootApp 之前刷新，合并结果首屏即生效
+              return;
             }
             resolve();
           }).catch(() => resolve());
@@ -20612,6 +20736,15 @@ window.LD_PATH = [
   }
 
   function bootApp() {
+    /* 启动合并后的反馈：reload 前写入的标记在这里消费，只提示一次 */
+    try {
+      const merged = sessionStorage.getItem("linguade.cloudMerged");
+      if (merged) {
+        sessionStorage.removeItem("linguade.cloudMerged");
+        const parts = merged.split("/");
+        LD.UI.toast(`已同步云端进度（新增 ${parts[0]} 条 · 更新 ${parts[1]} 条）`, "ok");
+      }
+    } catch (e) { /* sessionStorage 不可用时静默 */ }
     if (LD.Store.s.cfg.theme === "dark") document.documentElement.classList.add("dark");
 
     /* 后端就绪探测：后台跑一次并缓存；失败不影响任何功能（上层按离线口径展示） */

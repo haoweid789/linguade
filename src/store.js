@@ -217,6 +217,19 @@
   };
   const today = () => dayKey();
 
+  /* 3.21.0 云端自动同步：作答后 debounce 推送本设备快照（pagehide 兜底）。
+     只推不拉：不打断当前学习；两台设备即便短暂互相覆盖快照，
+     下次启动的 sync() 会做字段级并集合并，任何一侧的记录都不会丢。 */
+  let pushTimer = null, pushDirty = false;
+
+  /* 记录最近一次云端同步时间（设置 → 数据管理 展示；不入快照、不参与合并） */
+  function markSynced() {
+    try {
+      localStorage.setItem("linguade.lastSyncAt", String(Date.now()));
+      document.dispatchEvent(new CustomEvent("linguade:synced"));
+    } catch (e) { /* 隐私模式等场景静默，不影响主流程 */ }
+  }
+
   /* 导出校验和：FNV-1a 32 位，够用来发现截断/手改，不是加密签名 */
   function fnv1a(str) {
     let h = 0x811c9dc5;
@@ -443,6 +456,7 @@
     Store.questProgress(rec);
     Store.checkBadges();
     save();
+    Store.autoPushSchedule();      // 云端自动同步：作答即排队推送（debounce 20s）
   },
 
   /* ---- XP / 等级（对标 Duolingo：XP 只增不减） ---- */
@@ -880,16 +894,18 @@
       return { state: out, stats: { added, updated } };
     },
 
-    /* 与后端同步（可选）：先拉取云端 → 字段级合并 → 推送合并结果，双设备不再互相覆盖 */
-    sync() {
+    /* 推送快照到云端（手动同步 / 启动合并 / 作答自动推送共用）。
+       keepalive=true 供 pagehide 兜底；浏览器限制 64KB，大快照自动退化为普通请求。 */
+    pushSnapshot(snapshot, stats, keepalive) {
       const base = String(Store.s.cfg.backend || "").replace(/\/$/, "");   // 空 = 与站点同源
       /* file:// 且没有填写后端绝对地址：相对路径会解析成 file:///.../api/sync 并报错，直接拒绝 */
       if (!base && !/^https?:$/.test(location.protocol)) {
         return Promise.reject(new Error("单文件版离线运行，未配置后端地址"));
       }
-      const push = (snapshot, stats) => fetch(base + "/api/sync", {
+      return fetch(base + "/api/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        keepalive: keepalive === true && JSON.stringify(snapshot).length < 60000,
         body: JSON.stringify({
           open_id: Store.s.open_id,
           profile: Store.s.profile, ability: Store.s.ability,
@@ -897,23 +913,59 @@
           snapshot
         })
       }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json().then(j => Object.assign(j, { merge: stats })); });
+    },
 
+    /* 与后端同步（可选）：先拉取云端 → 字段级合并 → 推送合并结果，双设备不再互相覆盖。
+       opts.force=true（手动同步 / 诊断完成）始终推送；启动自动合并只在
+       「云端为空或合并有增量」时才推，避免每次回访都上传整份快照。 */
+    sync(opts) {
+      const base = String(Store.s.cfg.backend || "").replace(/\/$/, "");   // 空 = 与站点同源
+      if (!base && !/^https?:$/.test(location.protocol)) {
+        return Promise.reject(new Error("单文件版离线运行，未配置后端地址"));
+      }
       /* 先读云端：读到就合并（并集）再推；读不到（首次同步 / 后端不可达）就推本机 */
       return fetch(base + "/api/sync?open_id=" + encodeURIComponent(Store.s.open_id), {
         credentials: "same-origin", headers: { "Content-Type": "application/json" }
       }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
         const cloud = j && j.ok && j.snapshot ? j.snapshot : null;
-        if (!cloud) return push(Store.snapshot(), { added: 0, updated: 0 });
-        const { state: merged, stats } = Store.mergeStates(Store.s, cloud);
-        const keepCfg = state.cfg, keepOid = state.open_id;
-        state = merged;
-        state.cfg = keepCfg;              // 本机设置与设备标识不上云、也不被云覆盖
-        state.open_id = keepOid;
-        ensureOpenId(state);
-        save();
-        return push(Store.snapshot(), stats);
+        let stats = { added: 0, updated: 0 };
+        if (cloud) {
+          const merged = Store.mergeStates(Store.s, cloud);
+          stats = merged.stats;
+          if (stats.added || stats.updated) {
+            const keepCfg = state.cfg, keepOid = state.open_id;
+            state = merged.state;
+            state.cfg = keepCfg;          // 本机设置与设备标识不上云、也不被云覆盖
+            state.open_id = keepOid;
+            ensureOpenId(state);
+            save();
+          }
+        }
+        if (!(opts && opts.force) && cloud && !stats.added && !stats.updated) {
+          markSynced();
+          return { ok: true, merge: stats };
+        }
+        return Store.pushSnapshot(Store.snapshot(), stats).then(r => { markSynced(); return r; });
       });
-    }
+    },
+
+    /* 作答后调用：20s 静默窗口内的多次作答只推一次 */
+    autoPushSchedule() {
+      pushDirty = true;
+      if (pushTimer) return;
+      pushTimer = setTimeout(() => { pushTimer = null; Store.autoPushFlush(false); }, 20000);
+    },
+    /* 立即推送待同步内容（测试 / 切后台 / 页面关闭兜底）。未登录或离线静默跳过。 */
+    autoPushFlush(keepalive) {
+      if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+      if (!pushDirty) return Promise.resolve({ skipped: true });
+      let authed = false;
+      try { authed = !!localStorage.getItem("linguade.acct"); } catch (e) { }
+      if (!authed) return Promise.resolve({ skipped: true });
+      return Store.pushSnapshot(Store.snapshot(), { added: 0, updated: 0 }, keepalive === true)
+        .then(r => { pushDirty = false; markSynced(); return r; })
+        .catch(() => { pushDirty = true; return { skipped: true }; });
+    },
   };
 
   /* 词库册内容包 → 内存词表（幂等）：使所有 window.LD_LEX 读取点自动受益。
@@ -936,4 +988,10 @@
   load();
   applyContentPack();                      // 启动即挂载已持久化的词库册（刷新不丢）
   window.LD.Store.applyContentPack = applyContentPack;
+
+  /* 自动推送兜底：切到后台或页面关闭前，把还没推出去的作答冲掉 */
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { try { Store.autoPushFlush(false); } catch (e) { } }
+  });
+  window.addEventListener("pagehide", () => { try { Store.autoPushFlush(true); } catch (e) { } });
 })();

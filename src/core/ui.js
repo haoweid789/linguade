@@ -187,13 +187,20 @@
       const exported = S().lastExportAt || 0;
       const protectedAt = Math.max(day ? new Date(day + "T00:00:00").getTime() : 0, exported);
       const age = protectedAt ? Math.max(0, Math.floor((Date.now() - protectedAt) / 86400000)) : Infinity;
-      if (!day && !exported) { backupStatus.textContent = "尚无每日快照；产生学习记录并再次保存后会自动建立。建议先导出一份 JSON。"; return; }
+      /* 3.21.0：展示最近云端同步时间（含作答自动推送），由 linguade:synced 事件驱动刷新 */
+      let syncText = "";
+      try {
+        const lastSyncAt = +(localStorage.getItem("linguade.lastSyncAt") || 0);
+        syncText = lastSyncAt ? `最近云端同步：${new Date(lastSyncAt).toLocaleString("zh-CN")}` : "尚未云端同步";
+      } catch (e) { /* 隐私模式忽略 */ }
+      if (!day && !exported) { backupStatus.textContent = `尚无每日快照；产生学习记录并再次保存后会自动建立。建议先导出一份 JSON。${syncText ? " · " + syncText : ""}`; return; }
       const snapshotText = day ? `最近本机快照：${day}` : "尚无每日快照";
       const exportText = exported ? `最近导出：${new Date(exported).toLocaleDateString("zh-CN")}` : "尚无浏览器之外的导出文件";
-      backupStatus.textContent = age >= 7
+      backupStatus.textContent = (age >= 7
         ? `${snapshotText} · ${exportText}。建议现在导出 JSON 到浏览器之外。`
-        : `${snapshotText} · ${exportText}。若清理浏览器站点数据，本地副本也可能被删除。`;
+        : `${snapshotText} · ${exportText}。若清理浏览器站点数据，本地副本也可能被删除。`) + (syncText ? " · " + syncText : "");
     };
+    document.addEventListener("linguade:synced", paintBackupStatus);
 
     const paintContentReports = () => {
       const box = document.getElementById("contentReportStatus");
@@ -405,8 +412,9 @@
     if (syncBtn) syncBtn.onclick = () => {
       if (!LD.Backend || !LD.Backend.ready()) { toast("当前离线模式，未连到后端", "err"); return; }
       syncBtn.disabled = true;
-      /* 同步已改为「先拉云端 → 字段级合并 → 推并集」：不再整档覆盖，也不需要冲突确认 */
-      LD.Store.sync().then(r => {
+      /* 同步已改为「先拉云端 → 字段级合并 → 推并集」：不再整档覆盖，也不需要冲突确认。
+         手动点按属于明确意图，force 始终推送（启动自动合并才按增量省流量）。 */
+      LD.Store.sync({ force: true }).then(r => {
         const m = (r && r.merge) || { added: 0, updated: 0 };
         toast(`已同步：合并云端记录（新增 ${m.added} 条 · 更新 ${m.updated} 条）`, "ok");
         if (m.added || m.updated) setTimeout(() => location.reload(), 700);

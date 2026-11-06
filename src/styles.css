@@ -169,7 +169,7 @@ body[data-route="weak"] .content{max-width:1120px}
 .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media(max-width:960px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g2{grid-template-columns:1fr}}
+@media(max-width:960px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g2{grid-template-columns:minmax(0,1fr)}}
 
 /* 移动端导航：汉堡按钮与遮罩在桌面端隐藏 */
 #menuBtn{display:none}
@@ -189,7 +189,7 @@ body[data-route="weak"] .content{max-width:1120px}
   .cover{padding:22px 16px}
   .cover h1{font-size:23px}
   .cover-stats{gap:10px}
-  .g2,.g3{grid-template-columns:1fr}
+  .g2,.g3{grid-template-columns:minmax(0,1fr)}
   .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
   button,.btn,.icon-btn,.nav-item{min-height:44px}
   .icon-btn{width:44px;height:44px}
@@ -781,6 +781,7 @@ table.tbl tr:hover td{background:var(--panel-2)}
   .nav-more .nav-item{min-height:40px;padding-top:10px;padding-bottom:10px}
   .nav-more>summary{min-height:40px}
   .banner-dismiss{padding:0 12px}
+  .fw-task .btn,[data-path-go],.rd-chip{min-width:40px;justify-content:center}
   .hero-stat b{font-size:23px}
 }
 

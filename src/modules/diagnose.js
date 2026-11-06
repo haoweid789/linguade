@@ -71,6 +71,8 @@
     window.LD.Store.logAnswer({ type: "diagnose", ability: q.ability, ok, ms: 12000, item: q.id, noXP: true });
     [...oBox.children].forEach((c, k) => {
       c.style.pointerEvents = "none";
+      /* pointer-events 拦不住键盘 Enter，禁用按钮才能保证一题只计一次 */
+      c.disabled = true;
       if (k === q.a) c.style.background = "var(--ok-soft)";
       if (k === i && !ok) c.style.background = "var(--danger-soft)";
     });
@@ -169,7 +171,7 @@
     window.LD.Store.addXp(25);   // 完成诊断一次性奖励（低于一次正常练习的量级）
     /* 完成状态跟随账号：服务端记一份（换浏览器也认），并同步学习档案 */
     if (window.LD.Auth && window.LD.Auth.markDiagnosed) window.LD.Auth.markDiagnosed();
-    try { window.LD.Store.sync().catch(() => {}); } catch (e) { /* 离线模式忽略 */ }
+    try { window.LD.Store.sync({ force: true }).catch(() => {}); } catch (e) { /* 离线模式忽略 */ }
     if (window.LD.router && window.LD.router.renderNav) window.LD.router.renderNav();
     if (window.LD.UI && window.LD.UI.updateChips) window.LD.UI.updateChips();
     window.LD.Charts.radar(host.querySelector("#rd"), E().radarData(), { h: 240 });

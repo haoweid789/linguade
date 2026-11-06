@@ -10,6 +10,7 @@
      显式配置了后端地址（或 nginx 反代同源部署、且已探测通过）才算 ready；
      file:// 与纯静态托管（无 /api 或 /api 不可达）一律不谎称"后端可用"。 */
   const probeState = { at: 0, ok: null };           // ok: null 未知 | true | false
+  let caps = null;                                  // 健康检查带回的能力（tts/asr），避免向未启用的通道发请求
   const PROBE_TTL = 60000, PROBE_FAIL_TTL = 300000; // 成功 60s 内有效；失败缓存 5 分钟避免风暴
   /* 同源 + 本地回环（e2e 静态服务器 / 本地静态托管）通常没有 /api：探测只会拿到 404 并污染控制台，
      直接判为「无后端」。用 docker-compose 在 localhost 起整站、确实有 /api 时，请在设置里显式填写
@@ -18,7 +19,7 @@
   function probeHealth(timeoutMs) {
     /* 短路也必须把结论写进 probeState：否则 healthState() 永远停在 "unknown"，
        依赖「探测完成后重渲染」的页面（如口语测评的 checking 态）会无限重渲染直到渲染进程崩溃。 */
-    const settle = ok => { probeState.at = Date.now(); probeState.ok = ok; return ok; };
+    const settle = ok => { probeState.at = Date.now(); probeState.ok = ok; if (!ok) caps = null; return ok; };
     if (!/^https?:$/.test(location.protocol)) return Promise.resolve(settle(false));
     if (!base() && LOOPBACK_HOST.test(location.hostname || "")) return Promise.resolve(settle(false));
     const now = Date.now();
@@ -27,9 +28,15 @@
     }
     const t = withTimeout(timeoutMs || 1800);
     return fetch(base() + "/api/health", { signal: t.signal })
-      .then(r => !!(r && r.ok))
+      .then(r => {
+        if (!(r && r.ok)) return false;
+        return r.json().then(j => {
+          caps = { tts: !!(j && j.tts && j.tts.ready), asr: !!(j && j.asr) };
+          return true;
+        }).catch(() => true);
+      })
       .catch(() => false)
-      .then(ok => { t.done(); probeState.at = Date.now(); probeState.ok = ok; return ok; });
+      .then(ok => { t.done(); probeState.at = Date.now(); probeState.ok = ok; if (!ok) caps = null; return ok; });
   }
   const healthState = () => {
     if (base()) return "configured";                 // 显式配置了后端地址：信任用户，请求失败会如实报错
@@ -234,6 +241,7 @@
   const ttsCache = new Map();
   async function tts(text) {
     if (!ready() || !hasApi()) return null;   // 本机静态服务器没有 /api，POST 只会留下 501 噪音
+    if (caps && caps.tts === false) return null;   // 健康检查已说明 TTS 未启用，直接回落浏览器语音
     const key = String(text || "").trim();
     if (!key) return null;
     if (ttsCache.has(key)) return ttsCache.get(key);
@@ -246,7 +254,10 @@
         signal: t.signal
       });
       t.done();
-      if (!r.ok) return null;
+      if (!r.ok) {
+        if (r.status === 501) caps = Object.assign({}, caps, { tts: false });
+        return null;
+      }
       const blob = await r.blob();
       if (!/^audio\//.test(blob.type)) return null;
       const url = URL.createObjectURL(blob);
