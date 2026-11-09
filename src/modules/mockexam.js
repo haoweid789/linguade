@@ -19,7 +19,7 @@
   let qs = [], qi = 0, answers = [];            // lesen / hoeren 共用题流
   let writeText = "", writeTask = null;
   let speakDone = 0, speakIdx = 0, speakPhase = "prep";
-  let timerHandle = null, timerTick = null, deadline = 0;
+  let timerHandle = null, timerTick = null, deadline = 0, timerHost = null;
   let result = null;
 
   const Mod = {
@@ -124,16 +124,17 @@
 
   function startTimer(host) {
     stopTimer();
+    timerHost = host;    // 切到别页时收口，避免向任意路由交付答卷（deadline 自行交卷 bug）
     timerTick = () => {
       const el = document.getElementById("mxTimer");
       const left = Math.max(0, deadline - Date.now());
-      if (!el) return;
+      if (!el) { stopTimer(); return; }   // 人已不在模考页：先收口，不交付
       const m = Math.floor(left / 60000), s = Math.floor(left % 60000 / 1000);
       el.textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
       el.style.color = left < 5 * 60000 ? "var(--danger)" : "";
       if (left <= 0) {
         stopTimer();
-        const host = document.getElementById("view");
+        const host = (timerHost && document.contains(timerHost)) ? timerHost : null;
         if (host) finishSection(host, null, true);
       }
     };
