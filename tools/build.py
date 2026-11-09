@@ -119,6 +119,8 @@ def content_packs():
             "withAudio": data.get("withAudio") if isinstance(data.get("withAudio"), int) else 0,
             "generatedAt": data.get("generatedAt") or "",
             "inline": kind not in INLINE_SKIP_KINDS,
+            # 主包 / 可选包分层（B4）：合成音频包不进单文件体积，按需在手机端下载
+            "tier": data.get("tier") or ("optional" if kind == "audio" else "main"),
         })
     return out
 

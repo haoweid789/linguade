@@ -7,6 +7,11 @@
   hwcloud      华为云 SIS RunTts（POST /v1/{project_id}/tts，音频 base64 于 result.data）。
                AK/SK 为账号级 IAM 凭证，直接复用 OCR 的 ocr_ak/ocr_sk/ocr_project_id，
                签名复用 hwcloud.sign；官方音色表目前仅中英文，德语内容请走 siliconflow。
+  voxcpm       自建 vLLM-Omni / Nano-vLLM 部署的 OpenBMB VoxCPM2（POST /v1/audio/speech，
+               OpenAI 兼容接口）。
+               零商业凭据：只需服务地址；德语支持由模型自带（30 语言，不需 language tag）。
+               本地自建默认不带 Bearer（有鉴权网关才配 voxcpm_api_key）。
+               默认按按钮/词卡发音策略控制 Real-Time 延迟：4000 字符以内、wav 48kHz。
   off（默认）  后端不参与：POST /api/tts 返回 501，前端自动回落浏览器 TTS（SpeechUtil.say）。
 """
 import base64
@@ -24,8 +29,9 @@ from .config import settings
 
 router = APIRouter(prefix="/api", tags=["tts"])
 
-MAX_CHARS = {"siliconflow": 5000, "hwcloud": 500}
-FORMATS = {"siliconflow": ("mp3", "wav", "pcm", "opus"), "hwcloud": ("wav", "mp3", "pcm")}
+MAX_CHARS = {"siliconflow": 5000, "hwcloud": 500, "voxcpm": 4000}
+FORMATS = {"siliconflow": ("mp3", "wav", "pcm", "opus"), "hwcloud": ("wav", "mp3", "pcm"),
+           "voxcpm": ("wav", "mp3")}
 MIME = {"mp3": "audio/mpeg", "wav": "audio/wav", "pcm": "audio/x-raw", "opus": "audio/ogg"}
 SF_FALLBACK_MODEL = "FunAudioLLM/CosyVoice2-0.5B"
 SF_FALLBACK_VOICE = SF_FALLBACK_MODEL + ":anna"
@@ -38,6 +44,8 @@ def tts_ready() -> bool:
     if ch == "hwcloud":
         return bool(settings.tts_sis_endpoint and settings.ocr_project_id
                     and settings.ocr_ak and settings.ocr_sk)
+    if ch == "voxcpm":
+        return bool(settings.voxcpm_base_url)
     return False
 
 
@@ -85,6 +93,36 @@ async def _synthesize_sf(text: str, fmt: str) -> tuple:
     raise RuntimeError(last)
 
 
+async def _synthesize_voxcpm(text: str, fmt: str) -> tuple:
+    """VoxCPM2（vLLM-Omni / Nano-vLLM OpenAI 兼容接口），零凭据默认无 Bearer。"""
+    url = settings.voxcpm_base_url.rstrip("/") + "/v1/audio/speech"
+    body = {"model": settings.voxcpm_model or "openbmb/VoxCPM2",
+            "input": text, "voice": settings.voxcpm_voice or "default",
+            "response_format": fmt}
+    headers = {"Content-Type": "application/json"}
+    if settings.voxcpm_api_key:
+        headers["Authorization"] = "Bearer " + settings.voxcpm_api_key
+    async with httpx.AsyncClient(timeout=60) as cli:
+        r = await cli.post(url, headers=headers, json=body)
+    if r.status_code >= 400:
+        raise RuntimeError("voxcpm HTTP %s：%s" % (r.status_code, r.text[:160]))
+    audio = r.content
+    # 返回可能是 wav/mp3 二进制，或 JSON 包音频 base64（部分网关形态）
+    if audio[:1] == b"{":
+        try:
+            doc = r.json()
+        except ValueError:
+            raise RuntimeError("voxcpm 返回不是音频流：%s" % audio[:160].decode("utf-8", "replace")) from None
+        b64 = (doc.get("data") or (doc.get("audio") if isinstance(doc.get("audio"), str) else None)
+               or doc.get("b64"))
+        if not b64:
+            raise RuntimeError("voxcpm 返回 JSON 但缺少音频载体：%s" % str(doc)[:160])
+        audio = base64.b64decode(b64)
+    if len(audio) < 100:
+        raise RuntimeError("voxcpm 返回为空或过短（%d bytes）" % len(audio))
+    return audio, settings.voxcpm_model or "openbmb/VoxCPM2"
+
+
 async def _synthesize_sis(text: str, fmt: str) -> tuple:
     url = settings.tts_sis_endpoint.rstrip("/") + "/v1/" + quote(settings.ocr_project_id) + "/tts"
     payload = json.dumps({"text": text[:MAX_CHARS["hwcloud"]], "config": {
@@ -112,7 +150,7 @@ async def synthesize(text: str, fmt: str = "mp3") -> dict:
     """文本 → {audio: bytes, format, model, cached}。同句同配置结果走缓存（音频 base64 存储）。"""
     ch = settings.tts_channel
     if ch not in MAX_CHARS:
-        raise RuntimeError("TTS 未启用：请设置 LINGUADE_TTS_CHANNEL=siliconflow 或 hwcloud")
+        raise RuntimeError("TTS 未启用：请设置 LINGUADE_TTS_CHANNEL=siliconflow / hwcloud / voxcpm")
     fmt = fmt if fmt in FORMATS[ch] else ("mp3" if ch == "siliconflow" else "wav")
     if len(text) > MAX_CHARS[ch]:
         raise RuntimeError("文本超过 %s 通道 %d 字符上限（当前 %d）" % (ch, MAX_CHARS[ch], len(text)))
@@ -120,7 +158,8 @@ async def synthesize(text: str, fmt: str = "mp3") -> dict:
     key = "tts:" + hashlib.sha1("|".join(
         [ch, text, fmt, settings.siliconflow_base_url,
          settings.siliconflow_tts_model, settings.siliconflow_tts_voice,
-         settings.tts_sis_property]).encode()).hexdigest()[:16]
+         settings.tts_sis_property, settings.voxcpm_base_url, settings.voxcpm_model,
+         settings.voxcpm_voice]).encode()).hexdigest()[:16]
     hit = await cache.get(key)
     if hit:
         return {"audio": base64.b64decode(hit["b64"]), "format": hit["format"],
@@ -128,6 +167,8 @@ async def synthesize(text: str, fmt: str = "mp3") -> dict:
 
     if ch == "siliconflow":
         audio, model = await _synthesize_sf(text, fmt)
+    elif ch == "voxcpm":
+        audio, model = await _synthesize_voxcpm(text, fmt)
     else:
         audio, model = await _synthesize_sis(text, fmt)
     await cache.set(key, {"b64": base64.b64encode(audio).decode(),

@@ -160,16 +160,19 @@
     const vr = S().visited || {};
     if ((vr.reading || 0) > 0 || (vr.notebook || 0) > 0 || (vr.chat || 0) > 0) return "";
     if ((S().contentPacksImported || {})[packs[0].file]) return "";
+    const mainPacks = packs.filter(p => (p.tier || "main") !== "optional");
+    const optPacks = packs.filter(p => (p.tier || "main") === "optional");
     const total = packs.reduce((a, p) => a + (p.count || 0), 0);
     const single = !/^https?:$/.test(location.protocol) && packs.every(p => p.inline);
-    const summary = packs.map(p => `${p.label} ${p.count || 0}${p.kind === "speech" && p.withAudio ? `（真人录音 ${p.withAudio}）` : ""}`).join(" · ");
+    const summary = mainPacks.map(p => `${p.label} ${p.count || 0}${p.kind === "speech" && p.withAudio ? `（真人录音 ${p.withAudio}）` : ""}`).join(" · ");
+    const optSummary = optPacks.map(p => `${p.label} ${p.count || 0} 条`).join(" · ");
     const shortLicense = l => /Tatoeba/i.test(l) ? "Tatoeba CC BY 2.0 FR（音频逐条许可）" : l;
     const licenses = [...new Set(packs.map(p => shortLicense(p.license || "")).filter(Boolean))].join(" / ");
     /* 法务条款折叠到「来源与许可」里，不占学习者每天第一眼 */
     const licDetails = licenses ? `<details class="banner-license"><summary>来源与许可</summary><div class="banner-license-body">${licenses} · 详见「关于 LinguaDE」。</div></details>` : "";
     return homeBanner("packBanner", "pack", "info", LD.icon("pack"),
       `${single ? "单文件版已内置" : "发现"} ${packs.length} 个内容包${total ? ` · 共 ${total} 条` : ""}`,
-      `<div>${summary}。${single ? "正文已随单文件打包，无需联网或配置后端。" : "导入后显示来源与许可。"}</div>${licDetails}`,
+      `<div>${summary}。${single ? "正文已随单文件打包，无需联网或配置后端。" : "导入后显示来源与许可。"}${optSummary ? `<div style="margin-top:6px;font-size:12.5px;color:var(--text-3)">可选包（按需下载，不进单文件体积）：${optSummary}</div>` : ""}</div>${licDetails}`,
       '<button class="btn btn-primary" id="importPacks">一键导入</button>');
   }
 

@@ -35,7 +35,8 @@ class Settings(BaseSettings):
     ocr_ak: str = ""
     ocr_sk: str = ""
     # TTS 发音合成（可选通道）：off（默认，前端回落浏览器 TTS）/ siliconflow（语言 API Key，
-    # 德语可用）/ hwcloud（SIS RunTts，复用 OCR 的账号级 AK/SK，官方音色表仅中英文）
+    # 德语可用）/ hwcloud（SIS RunTts，复用 OCR 的账号级 AK/SK，官方音色表仅中英文）/
+    # voxcpm（自建 vLLM-Omni / Nano-vLLM 的 OpenBMB VoxCPM2，零商业凭据；失败走 501）
     tts_channel: str = "off"
     siliconflow_base_url: str = "https://api.siliconflow.cn"
     siliconflow_api_key: str = ""
@@ -43,6 +44,10 @@ class Settings(BaseSettings):
     siliconflow_tts_voice: str = ""                              # HeyGen UUID voice_id；留空走 CosyVoice2
     tts_sis_endpoint: str = ""                                   # 如 https://sis-ext.cn-north-4.myhuaweicloud.com
     tts_sis_property: str = "chinese_xiaoyu_common"
+    voxcpm_base_url: str = ""                                    # 如 http://127.0.0.1:8000（vllm serve --omni）
+    voxcpm_api_key: str = ""                                     # 本地自建默认空；有鉴权网关才填
+    voxcpm_model: str = "openbmb/VoxCPM2"
+    voxcpm_voice: str = ""                                       # 留空走服务端默认音色
     # 音素评估通道（3.7.0 可选通道）：rule（默认，零依赖规则式 G2P）/ acoustic（外部声学服务）/ off
     phoneme_channel: str = "rule"
     phoneme_base_url: str = ""
@@ -57,6 +62,8 @@ class Settings(BaseSettings):
     invite_code: str = ""
     admin_user: str = ""
     session_days: int = 7
+    # HTTPS 部署时置 1：会话 Cookie 带 Secure，浏览器不会在明文 HTTP 上发送
+    cookie_secure: bool = False
     # AI 配额：按账号滚动 24 小时 / 每分钟；单进程内存计数
     ai_daily_limit: int = 200
     ai_minute_limit: int = 12

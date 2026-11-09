@@ -13,6 +13,16 @@
 ### 测试
 - 新增 `tests/flow_v32.py` 5 项（A1–A5 渲染断言）。全量回归 259 passed
 
+### 合成音源供给（VoxCPM2，自建 TTS）
+- **后端 voxcpm 通道**：`backend/app/tts.py` 增自建 OpenBMB VoxCPM2 通道（vLLM-Omni / Nano-vLLM OpenAI 兼容接口 `/v1/audio/speech`），零商业凭据（默认无 Bearer）；`LINGUADE_TTS_CHANNEL=voxcpm` + `LINGUADE_VOXCPM_BASE_URL`；失败走既有 501 降级，`channel_status` 与健康检查同构。`deploy/env.example` / `docker-compose.yml` 已同步键。
+- **德语发音抽检**：新增 `tools/tts_de_sample.py`——16 类最小对立对（对照 `phonetics.js` PAIRS）→ 真实合成 → 时长/RMS 结构自检 + 样例落盘（mock 自测流水线 35/35 结构通过）。真实结论需人耳逐条听（docs/tts-de-eval-*.md）。
+- **批量合成供给脚本**：新增 `tools/tts_supply.py`——词库全表 5907 词 + 跟读句 300 + 阅读段落 509，输出 `dist/content-pack-audio.json`（合成音源包）+ `dist/audio-v2/`；合成包的 `pack:"audio"` 分支并入 `contentPack.audio` 槽位（不进 speech 池，实人录音优先），包内 `audioLicense` 非 NC/ND 由前端结构校验门把守。
+- **内容包分层**：清单 `tier` 字段——`audio` 为可选包（按需下载，不进单文件体积），其余主包；首页横幅分组显示「可选包（按需下载…)」；已占位的不内联逻辑回归为测试断言。
+- **批量 CLI 通道**：`tools/tts_generate.py` 增 `--channel voxcpm`（OpenAI 兼容形状与鉴权策略同后端）。
+
+### 测试
+- 新增 `tests/flow_v33.py` 3 项（音频包导入 / NC 红线回归 / 清单分层与不内联），并新增 `tests/test_tts.py` voxcpm 4 项（零凭据就绪与请求形状/缓存/JSON 载体/错误映射）。全量回归 266 passed。
+
 ## [3.24.0] — 长期使用报告整改（docs/ux-report-3.23-longterm.md）
 
 ### 调度与数字

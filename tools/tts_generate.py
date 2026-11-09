@@ -12,6 +12,11 @@
   hwcloud      华为云 SIS 语音合成 RunTts（AK/SK 签名，仅标准库实现，与 hwcloud.py
                同一套 SDK-HMAC-SHA256 算法）。文本 <=500 字符。注意：官方 RunTts
                音色表目前仅中英文发音人，德语内容请走 siliconflow 通道。
+  voxcpm       自建 vLLM-Omni / Nano-vLLM 部署的 OpenBMB VoxCPM2（POST /v1/audio/speech，
+               OpenAI 兼容接口）。零商业凭据（有鉴权网关才加 Bearer），--api-key 包在
+               Authorization 里，服务端本地时可省略。文本 <=4000 字符；格式只支持
+               wav/mp3（默认 wav 48kHz）。
+               服务端：vllm serve openbmb/VoxCPM2 --omni --port 8000
   mock         零凭证模拟通道：生成 0.5s 静音 WAV，用于无 Key 验证整条流水线。
 
 输入（三选一）：
@@ -193,6 +198,32 @@ def sis_synth(text: str, args) -> bytes:
     return base64.b64decode(b64)
 
 
+def vox_synth(text: str, args) -> bytes:
+    """VoxCPM2（vLLM-Omni / Nano-vLLM OpenAI 兼容接口），零凭据默认无 Bearer。"""
+    url = args.voxcpm_base_url.rstrip("/") + "/v1/audio/speech"
+    body = {"model": args.voxcpm_model or "openbmb/VoxCPM2",
+            "input": text, "voice": args.voxcpm_voice or "default",
+            "response_format": args.format}
+    headers = {"Content-Type": "application/json"}
+    if args.api_key:
+        headers["Authorization"] = "Bearer " + args.api_key
+    _, data = http_post_json(url, headers, json.dumps(body).encode("utf-8"),
+                             args.timeout)
+    if data[:1] == b"{":
+        try:
+            doc = json.loads(data.decode("utf-8"))
+        except ValueError:
+            raise RuntimeError("VoxCPM2 返回不是音频流：%s" % data[:200].decode("utf-8", "replace")) from None
+        b64 = (doc.get("data") or (doc.get("audio") if isinstance(doc.get("audio"), str) else None)
+               or doc.get("b64"))
+        if not b64:
+            raise RuntimeError("VoxCPM2 返回 JSON 但缺少音频载体：%s" % str(doc)[:160])
+        data = base64.b64decode(b64)
+    if len(data) < 100:
+        raise RuntimeError("VoxCPM2 返回为空或过短（%d bytes）" % len(data))
+    return data
+
+
 def mock_synth(text: str) -> bytes:
     """零凭证模拟通道：0.5s 静音 WAV，只用于验证流水线（命名/落盘/清单/重试）。"""
     sr = 22050
@@ -214,6 +245,8 @@ def candidates_for(args):
 def synth_once(text: str, model, voice, args) -> bytes:
     if args.channel == "siliconflow":
         return sf_synth(text, model, voice, args)
+    if args.channel == "voxcpm":
+        return vox_synth(text, args)
     if args.channel == "hwcloud":
         return sis_synth(text, args)
     return mock_synth(text)
@@ -277,13 +310,13 @@ def main():
     ap = argparse.ArgumentParser(description="LinguaDE TTS 批量发音音频生成（详见文件头 docstring）")
     ap.add_argument("--selftest", action="store_true", help="零凭证自测：mock 通道跑 2 条并校验 WAV 头")
     ap.add_argument("--channel", default=os.environ.get("LINGUADE_TTS_CHANNEL", "siliconflow"),
-                    choices=["siliconflow", "hwcloud", "mock"])
+                    choices=["siliconflow", "hwcloud", "voxcpm", "mock"])
     ap.add_argument("--text", help="单句模式")
     ap.add_argument("--input", help="词表文件：.txt 每行一句 / .jsonl 每行 {id,text}")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--out", default=DEFAULT_OUT)
     ap.add_argument("--format", default="mp3", choices=["mp3", "wav", "pcm", "opus"],
-                    help="音频格式（hwcloud 仅支持 wav/mp3/pcm，opus 仅 siliconflow）")
+                    help="音频格式（hwcloud 仅支持 wav/mp3/pcm，opus 仅 siliconflow，voxcpm 仅 wav/mp3）")
     ap.add_argument("--concurrency", type=int, default=4)
     ap.add_argument("--retries", type=int, default=2, help="每个（模型，音色）候选的重试次数")
     ap.add_argument("--timeout", type=float, default=60.0)
@@ -313,12 +346,20 @@ def main():
     ap.add_argument("--sis-sample-rate", default="16000", help='SIS 采样率字符串："8000"/"16000"')
     ap.add_argument("--sis-speed", type=int, default=0, help="SIS 语速 -500~500")
     ap.add_argument("--sis-volume", type=int, default=50, help="SIS 音量 0~100")
+    # voxcpm（自建 VoxCPM2）
+    ap.add_argument("--voxcpm-base-url", default=os.environ.get("LINGUADE_VOXCPM_BASE_URL", ""),
+                    help="自建 VoxCPM2 服务地址，如 http://127.0.0.1:8000（vllm serve --omni）")
+    ap.add_argument("--voxcpm-model", default=os.environ.get("LINGUADE_VOXCPM_MODEL", "openbmb/VoxCPM2"))
+    ap.add_argument("--voxcpm-voice", default="",
+                    help="留空走服务端默认音色；--api-key 有鉴权网关时才填")
     args = ap.parse_args()
 
     if args.selftest:
         return selftest(args)
 
     # 凭证与参数前置校验（失败即用法错误，退出码 2）
+    if args.channel == "voxcpm" and not args.voxcpm_base_url:
+        ap.error("voxcpm 通道需要 --voxcpm-base-url 或环境变量 LINGUADE_VOXCPM_BASE_URL")
     if args.channel == "siliconflow" and not args.api_key:
         ap.error("siliconflow 通道需要 --api-key 或环境变量 LINGUADE_SILICONFLOW_API_KEY")
     if args.channel == "hwcloud":

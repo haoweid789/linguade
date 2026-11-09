@@ -5,6 +5,7 @@
   - off 通道：端点 501（前端据此回落浏览器 TTS）
   - siliconflow：happy path + 同句缓存命中（上游只打一次）+ heygen 失败自动降级 CosyVoice2
   - hwcloud SIS：AK/SK 签名头与 /v1/{project}/tts 路径断言 + result.data base64 解码
+  - voxcpm：零凭据默认无 Bearer、二进制与 JSON 两种载体解析、请求形状断言
   - 边界：空文本 422、超长文本 501
 """
 import asyncio
@@ -213,3 +214,76 @@ def test_sis_error_mapping(monkeypatch):
     r = _post({"text": "Auf Wiedersehen", "fmt": "wav"})
     assert r.status_code == 501
     assert "SIS.0032" in r.json()["detail"]
+
+
+# ---------------------------------------------------------------- voxcpm
+
+def _voxcpm_settings(settings, **kw):
+    kwds = dict(tts_channel="voxcpm", voxcpm_base_url="http://127.0.0.1:8000",
+                voxcpm_api_key="", voxcpm_model="openbmb/VoxCPM2", voxcpm_voice="")
+    kwds.update(kw)
+    for k, v in kwds.items():
+        setattr(settings, k, v)
+
+
+def test_voxcpm_ready_without_credentials(monkeypatch):
+    tts_mod, settings = _api()
+    _voxcpm_settings(settings)
+    assert tts_mod.tts_ready() is True        # 零凭据即可（自建服务）
+    _voxcpm_settings(settings, voxcpm_base_url="")
+    assert tts_mod.tts_ready() is False       # 没配地址不就绪
+    assert tts_mod.channel_status() == {"channel": "voxcpm", "ready": False}
+
+
+def test_voxcpm_request_shape_and_binary(monkeypatch):
+    tts_mod, settings = _api()
+    _voxcpm_settings(settings)
+    captured = {}
+
+    def handler(request):
+        captured["url"] = str(request.url)
+        captured["auth"] = "Authorization" in request.headers
+        captured["body"] = json.loads(request.read())
+        return httpx.Response(200, content=FAKE_WAV)
+
+    calls = _patch_http(monkeypatch, handler)
+    out = _run(tts_mod.synthesize("Guten Tag, wie geht es dir?", "wav"))
+    assert out["audio"] == FAKE_WAV and out["model"] == "openbmb/VoxCPM2"
+    assert captured["url"].endswith("/v1/audio/speech")
+    assert captured["auth"] is False          # 本地自建默认无 Bearer
+    assert captured["body"]["model"] == "openbmb/VoxCPM2"
+    assert captured["body"]["voice"] == "default"
+    assert captured["body"]["input"] == "Guten Tag, wie geht es dir?"
+    assert captured["body"]["response_format"] == "wav"
+
+    r = _post({"text": "Guten Tag, wie geht es dir?", "fmt": "wav"})
+    assert r.status_code == 200
+    assert r.headers["x-tts-cached"] == "1"   # 同句命中缓存，上游只打一次
+    assert len(calls) == 1
+
+
+def test_voxcpm_json_carrier_and_key(monkeypatch):
+    tts_mod, settings = _api()
+    _voxcpm_settings(settings, voxcpm_api_key="secret", voxcpm_voice="anna")
+    captured = {}
+
+    def handler(request):
+        captured["auth"] = request.headers.get("Authorization", "")
+        captured["body"] = json.loads(request.read())
+        return httpx.Response(200, json={"data": base64.b64encode(FAKE_WAV).decode(),
+                                         "sample_rate": 48000})
+
+    _patch_http(monkeypatch, handler)
+    out = _run(tts_mod.synthesize("Hallo Welt", "wav"))
+    assert out["audio"] == FAKE_WAV
+    assert captured["auth"] == "Bearer secret"
+    assert captured["body"]["voice"] == "anna"
+
+
+def test_voxcpm_error_mapping(monkeypatch):
+    tts_mod, settings = _api()
+    _voxcpm_settings(settings)
+    _patch_http(monkeypatch, lambda request: httpx.Response(503, text='{"error":"overloaded"}'))
+    r = _post({"text": "Auf Wiedersehen"})
+    assert r.status_code == 501
+    assert "voxcpm HTTP 503" in r.json()["detail"]

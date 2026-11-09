@@ -33,7 +33,9 @@
     interviews: [],     // 模拟面试记录
     speeches: [],       // 口语测评记录
     plan: null,         // 自适应学习计划
-    firstWeek: null,    // 诊断后生成的首周计划 {generatedAt, sig, daily, focus, plan:[7 天]}
+    planBase: null,     // 28 天基础排期；7/14/28 天与首页首周都从这里切片
+    firstWeek: null,    // 诊断后生成的首周计划 {version, generatedAt, sig, daily, focus, plan:[7 天]}
+    planDone: {},       // 任务完成：{taskId: {done, at}}；随导出/云同步，旧版布尔值自动迁移
     xp: 0,              // 经验值（只增不减：进度指标，非能力指标——Duolingo 设计原则）
     quests: null,       // 每日任务 {date, items:[{id,nm,ic,target,mod,xp,progress,done}]}
     diagnosed: false,   // 是否完成入学诊断
@@ -95,8 +97,24 @@
       const value = parsed && parsed[k];
       data[k] = Object.assign({}, DEF[k], value && typeof value === "object" && !Array.isArray(value) ? value : {});
     });
-    ["cards", "daily", "chats", "chatActive", "timelineDone", "path", "visited", "contentPacksImported", "writingDrafts", "readingDone"].forEach(k => {
+    ["cards", "daily", "chats", "chatActive", "timelineDone", "path", "visited", "contentPacksImported", "writingDrafts", "readingDone", "planDone"].forEach(k => {
       if (!data[k] || typeof data[k] !== "object" || Array.isArray(data[k])) data[k] = {};
+    });
+    /* 不把 DEF.planDone 的引用带进解析结果，避免一次迁移污染后续默认档案 */
+    data.planDone = Object.assign({}, data.planDone);
+    Object.keys(data.planDone).forEach(k => {
+      const v = data.planDone[k];
+      if (v === true) data.planDone[k] = { done: true, at: 0 };
+      else if (!v || typeof v !== "object" || Array.isArray(v)) delete data.planDone[k];
+      else data.planDone[k] = {
+        done: !!v.done,
+        at: Number.isFinite(+v.at) ? +v.at : 0,
+        src: typeof v.src === "string" && v.src ? v.src : "self",
+        attemptId: typeof v.attemptId === "string" ? v.attemptId : "",
+        evidence: Array.isArray(v.evidence) ? v.evidence.filter(x => typeof x === "string").slice(0, 8) : [],
+        progress: Number.isFinite(+v.progress) ? +v.progress : 0,
+        target: Number.isFinite(+v.target) ? +v.target : 0
+      };
     });
     ["log", "wrong", "wordbank", "sessions", "chatReports", "interviews", "speeches", "badges", "mockexams", "writingHist", "favorites", "recentModules", "contentReports"].forEach(k => {
       if (!Array.isArray(data[k])) data[k] = [];
@@ -119,7 +137,13 @@
         const h = data.hlr[w];
         if (!h || typeof h !== "object" || !Number.isFinite(+h.h) || !Number.isFinite(+h.last)) delete data.hlr[w];
       });
+      /* 3.24 HLR 调参（initH 1 → 3.5）：旧档案的半衰期按同一比例放大一次，
+         否则老用户的积压不会因为调参而消失 */
+      if (!(parsed && parsed.hlrV2)) {
+        Object.keys(data.hlr).forEach(w => { data.hlr[w].h = Math.min(365, Math.max(0.5, +data.hlr[w].h * 3.5)); });
+      }
     }
+    data.hlrV2 = true;
     Object.keys(data.daily).forEach(d => {
       const v = +data.daily[d];
       data.daily[d] = Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
@@ -151,17 +175,34 @@
     return data;
   }
 
+  /* 3.20 的勾选只写在 linguade.planDone 镜像里；升级后把旧布尔值并入主档案，
+     之后由主档案负责导出与云同步，镜像仅保留给旧页面/外部脚本读取。 */
+  function importLegacyPlanDone(next) {
+    try {
+      const raw = localStorage.getItem("linguade.planDone");
+      if (!raw) return;
+      const legacy = JSON.parse(raw);
+      if (!legacy || typeof legacy !== "object") return;
+      Object.keys(legacy).forEach(k => {
+        if (legacy[k] === true && !next.planDone[k]) next.planDone[k] = { done: true, at: 0 };
+      });
+    } catch (e) { /* 旧镜像损坏不影响主档案 */ }
+  }
+
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         state = migrate(parsed);
+        importLegacyPlanDone(state);
         ensureOpenId(state);
         return state;
       }
     } catch (e) { console.warn("读取本地数据失败，使用默认档案", e); }
     state = JSON.parse(JSON.stringify(DEF));
+    state.hlrV2 = true;
+    importLegacyPlanDone(state);
     ensureOpenId(state);
     return state;
   }
@@ -189,6 +230,13 @@
     /* 每日滚动备份与 IndexedDB 镜像都在主键写成功之后再做：
        否则配额满时备份先抛，主键也一起被堵；两份「保险」还会停在不同时刻。 */
     if (ok) {
+      try {
+        const legacy = {};
+        Object.keys(state.planDone || {}).forEach(k => {
+          if (state.planDone[k] && state.planDone[k].done) legacy[k] = true;
+        });
+        localStorage.setItem("linguade.planDone", JSON.stringify(legacy));
+      } catch (e) { /* 镜像失败不影响主档案 */ }
       try {
         const day = today();
         if (previous && localStorage.getItem("linguade.backup.day") !== day) {
@@ -244,14 +292,19 @@
     get s() { return state || load(); },
     load, save,
     dayKey, today,
-    reset() { state = JSON.parse(JSON.stringify(DEF)); save(); },
+    reset() { state = JSON.parse(JSON.stringify(DEF)); state.hlrV2 = true; save(); },
     hydrate() {
       return idbGet("current").then(row => {
         if (!row || !row.data) return false;
         let local = null;
         try { local = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { }
         if (!local || (+row.savedAt > +(local.updatedAt || 0))) {
-          try { state = migrate(JSON.parse(row.data)); localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { }
+          try {
+            state = migrate(JSON.parse(row.data));
+            importLegacyPlanDone(state);
+            localStorage.setItem(KEY, JSON.stringify(state));
+            return true;
+          } catch (e) { }
         }
         return false;
       });
@@ -279,6 +332,36 @@
     },
     dismissBannerForever(key) {
       try { localStorage.setItem("linguade.bannerforever." + key, "1"); } catch (e) { }
+    },
+    /* 计划任务完成是用户自报状态，不是能力掌握；取消勾选以较新时间覆盖旧状态 */
+    isPlanTaskDone(taskId) {
+      const e = Store.s.planDone && Store.s.planDone[taskId];
+      return !!(e && e.done);
+    },
+    planTaskEntry(taskId) {
+      return (Store.s.planDone && Store.s.planDone[taskId]) || null;
+    },
+    /* src 记录完成来源；meta 保存 attemptId / evidence / progress，供回执与跨端审计 */
+    setPlanTaskDone(taskId, done, src, meta) {
+      if (!taskId) return false;
+      Store.s.planDone = Store.s.planDone || {};
+      const prev = Store.s.planDone[taskId] || {};
+      Store.s.planDone[taskId] = {
+        done: !!done,
+        at: Date.now(),
+        src: done ? (src || "self") : "self",
+        attemptId: done && meta && meta.attemptId ? String(meta.attemptId) : (done ? prev.attemptId || "" : ""),
+        evidence: done && meta && Array.isArray(meta.evidence) ? meta.evidence.filter(x => typeof x === "string").slice(0, 8) : (done ? prev.evidence || [] : []),
+        progress: done && meta && Number.isFinite(+meta.progress) ? +meta.progress : (done ? prev.progress || 0 : 0),
+        target: done && meta && Number.isFinite(+meta.target) ? +meta.target : (done ? prev.target || 0 : 0)
+      };
+      save();
+      if (Store.autoPushSchedule) Store.autoPushSchedule();
+      return !!done;
+    },
+    planDayDone(day) {
+      const tasks = (day && day.tasks) || [];
+      return tasks.filter(t => Store.isPlanTaskDone(t.id)).length;
     },
     markExported() { Store.s.lastExportAt = Date.now(); save(); },
     reportContent(de, fields) {
@@ -460,7 +543,10 @@
   },
 
   /* ---- XP / 等级（对标 Duolingo：XP 只增不减） ---- */
-  LEVELS: [0, 100, 250, 500, 900, 1400, 2100, 3000, 4200, 5600],
+  /* 3.24：原 10 档 5600 XP 约两周即满级。延长到 30 档（约 4–5 个月持续学习），前 10 档不变 */
+  LEVELS: [0, 100, 250, 500, 900, 1400, 2100, 3000, 4200, 5600,
+    7200, 9000, 11000, 13200, 15600, 18200, 21000, 24000, 27200, 30600,
+    34200, 38000, 42000, 46200, 50600, 55200, 60000, 65000, 70200, 75600],
   addXp(n) {
     const s = Store.s;
     s.xp = (s.xp || 0) + Math.max(0, Math.round(n));
@@ -741,12 +827,32 @@
           audioUrl: i.hasAudio && i.audioLicense && !/NC/i.test(i.audioLicense) ? `https://audio.tatoeba.org/sentences/deu/${encodeURIComponent(i.id)}.mp3` : ""
         }));
         if (!items.length) return { ok: false, error: "内容包为空或格式无效" };
+        /* 内容包结构校验：每条至少带 id+de；audioLicense 非 NC/ND 是已有红线 */
+        if (items.some(i => i.hasAudio && /NC|ND/i.test(i.audioLicense || ""))) return { ok: false, error: "内容包含 NC/ND 授权音频，已拒绝导入" };
         const s = Store.s;
         s.contentPack = s.contentPack || {};
         const seen = new Set((s.contentPack.speech || []).map(i => i.id));
         s.contentPack.speech = (s.contentPack.speech || []).concat(items.filter(i => !seen.has(i.id)));
         save();
         return { ok: true, kind: "pack", imported: items.length };
+      }
+      /* 内容包 · 合成音源（tools/tts_supply.py 产物）：按文本 hash id 关联发音，
+         并入 contentPack.audio 槽位（不进 speech 池，避免把合成音频混进 Tatoeba 实人录音链） */
+      if (data && data.pack === "audio" && Array.isArray(data.items)) {
+        const items = data.items.filter(i => i && i.id && i.text && i.file);
+        if (!items.length) return { ok: false, error: "合成音源包为空或格式无效" };
+        if (/NC|ND/i.test(data.license || "")) return { ok: false, error: "合成音源包授权含 NC/ND，已拒绝导入" };
+        const s = Store.s;
+        s.contentPack = s.contentPack || {};
+        const seen = new Set((s.contentPack.audio || []).map(i => String(i.id)));
+        const fresh = [];
+        items.forEach(i => {
+          const k = String(i.id);
+          if (!seen.has(k)) { seen.add(k); fresh.push(i); }
+        });
+        s.contentPack.audio = (s.contentPack.audio || []).concat(fresh);
+        save();
+        return { ok: true, kind: "pack", imported: fresh.length };
       }
       /* 内容包 · Tatoeba 德中双语（tools/knowledge_ingest.py 产物）：供 AI 出题 grounding */
       if (data && data.pack === "pairs" && Array.isArray(data.items)) {
@@ -878,6 +984,40 @@
       ["timelineDone", "path", "readingDone", "chatActive"].forEach(k => {
         out[k] = Object.assign({}, b[k] || {}, out[k] || {});
       });
+      /* 计划勾选按每项最后操作时间合并：取消勾选也会以较新时间传播，
+         不会被另一台设备上较旧的“已完成”永久覆盖；云端较新的同键也必须计入增量。 */
+      const minePlan = a.planDone || {}, theirsPlan = b.planDone || {};
+      let planChanged = false;
+      out.planDone = {};
+      const planKeys = new Set([...Object.keys(minePlan), ...Object.keys(theirsPlan)]);
+      planKeys.forEach(k => {
+        const mine = minePlan[k], theirs = theirsPlan[k];
+        const mineAt = +((mine && mine.at) || 0), theirsAt = +((theirs && theirs.at) || 0);
+        const pick = !mine ? theirs : !theirs ? mine : (mineAt >= theirsAt ? mine : theirs);
+        if (!pick) return;
+        if (!mine || !theirs || JSON.stringify(pick) !== JSON.stringify(mine)) planChanged = true;
+        out.planDone[k] = pick;
+      });
+      /* 计划本体也随快照同步：优先保留“已勾选任务重合最多”的一份，
+         重合度相同再取生成时间较新的；避免另一台设备把今天的任务键整体换掉。 */
+      const planOverlap = p => {
+        if (!p || !Array.isArray(p.plan)) return -1;
+        const done = out.planDone || {};
+        return p.plan.reduce((n, d) => n + (d.tasks || []).filter(t => t && done[t.id]).length, 0);
+      };
+      const choosePlan = (mine, theirs) => {
+        if (!mine) return theirs || null;
+        if (!theirs) return mine;
+        const sm = planOverlap(mine), st = planOverlap(theirs);
+        if (sm !== st) return sm > st ? mine : theirs;
+        const tm = +mine.generatedAt || 0, tt = +theirs.generatedAt || 0;
+        return tt > tm ? theirs : mine;
+      };
+      const chosenFw = choosePlan(a.firstWeek, b.firstWeek);
+      if (chosenFw && chosenFw !== a.firstWeek) { out.firstWeek = chosenFw; planChanged = true; }
+      const chosenBase = choosePlan(a.planBase, b.planBase);
+      if (chosenBase && chosenBase !== a.planBase) { out.planBase = chosenBase; planChanged = true; }
+      if (planChanged) updated++;
 
       ["xp", "freezes", "bestStreak", "_questsPerfect", "lastExportAt"].forEach(k => {
         out[k] = Math.max(+a[k] || 0, +b[k] || 0);
