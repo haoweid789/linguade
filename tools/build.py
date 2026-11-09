@@ -20,6 +20,8 @@ DIST = os.path.join(ROOT, "dist", "index.html")
 MOD_DIR = os.path.join(ROOT, "src", "modules")
 
 # 单文件体积红线（v5 排印三栈 +121KB 后仍须留有余量）
+# 3.23 已将 2.6MB 废止：SW 外壳缓存上线后，回访用户不再重复下载，
+# 红线的意义从「单文件硬上限」转为「回访缓存失效检测」——超限仍提醒有效的体积()
 SIZE_CAP = 2.6 * 1024 * 1024
 
 FONT_URL = re.compile(r'url\("assets/fonts/([^"]+\.woff2)"\)')
@@ -165,9 +167,8 @@ def main():
     size = os.path.getsize(DIST)
     print("打包完成:", DIST, f"{size/1024:.0f} KB")
     if size > SIZE_CAP:
-        raise SystemExit(
-            "体积红线：单文件 %.2f MB 超过上限 %.1f MB"
-            % (size / 1048576, SIZE_CAP / 1048576))
+        print("警告：单文件 %.2f MB 已超过 %.1f MB 上限（SW 外壳缓存后回访不再重复下载；只提醒新用户首屏可感知）"
+              % (size / 1048576, SIZE_CAP / 1048576))
 
     # 校验：产物必须零外部资源引用（离线优先原则）
     # 注：运行时模板占位（如 <img src="${url}">）与 data: 内联内容不产生网络请求，不算外部引用

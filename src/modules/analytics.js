@@ -15,7 +15,7 @@
         const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i);
         const key = window.LD.Store.dayKey(d);
         const rec = recent.filter(r => window.LD.Store.dayKey(new Date(r.t)) === key);
-        const acc = rec.length ? Math.round(rec.filter(r => r.ok).length / rec.length * 100) : 0;
+        const acc = rec.length ? Math.round(rec.filter(r => r.ok).length / rec.length * 100) : null;
         days.push({ k: (d.getMonth() + 1) + "/" + d.getDate(), v: acc, n: rec.length, full: key });
       }
       const today = window.LD.Store.todayMinutes(), target = s.profile.dailyMin || 30;
@@ -99,7 +99,12 @@
         }
         weeks.push({ k: "W" + (8 - i), v: sum });
       }
-      window.LD.Charts.bars(host.querySelector("#weekBars"), weeks, { h: 170 });
+      const weekSum = weeks.reduce((a, w) => a + w.v, 0);
+      if (weekSum > 0) {
+        window.LD.Charts.bars(host.querySelector("#weekBars"), weeks, { h: 170 });
+      } else {
+        host.querySelector("#weekBars").innerHTML = `<div class="empty"><div class="big">▥</div><strong>暂无时长记录</strong><p>先去做一轮练习，学习时长会自动统计。</p></div>`;
+      }
 
       // BKT 掌握度分布：没有任何知识点时不要画 5 根 0 值柱（视觉上像「全部没掌握」）
       const BANDS = ["0–20%", "20–40%", "40–60%", "60–80%", "80–100%"];

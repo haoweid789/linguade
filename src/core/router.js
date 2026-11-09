@@ -33,6 +33,49 @@
     return p ? `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>` : (m.icon || "");
   }
 
+  /* 移动端「学练」入口：不再把整个学习分组硬绑到词汇页 */
+  const LEARN_ROUTES = ["vocab", "grammar", "chat", "speech", "listening", "drill", "reading", "writing", "weak", "phonetics"];
+  function learnModules() {
+    return LEARN_ROUTES.map(r => LD.Modules[r] ? Object.assign({ route: r }, LD.Modules[r]) : null).filter(Boolean);
+  }
+  function closeLearnSheet() {
+    const sheet = document.getElementById("learnSheet");
+    const mask = document.getElementById("learnMask");
+    if (sheet) sheet.hidden = true;
+    if (mask) mask.hidden = true;
+    document.body.classList.remove("learn-sheet-open");
+    const tab = document.querySelector('[data-mobile-route="learn"]');
+    if (tab) tab.setAttribute("aria-expanded", "false");
+  }
+  function openLearnSheet() {
+    const sheet = document.getElementById("learnSheet");
+    const mask = document.getElementById("learnMask");
+    const body = document.getElementById("learnSheetBody");
+    if (!sheet || !body) return;
+    const mods = learnModules();
+    body.innerHTML = `<div class="learn-sheet-grid">${mods.map(m => `
+      <a class="learn-sheet-item${m.route === curRoute ? " active" : ""}" href="#${m.route}" data-learn-route="${m.route}">
+        <span class="learn-sheet-ic">${iconOf(m)}</span>
+        <span class="learn-sheet-name">${m.label || m.route}</span>
+        <span class="learn-sheet-desc">${m.ds || ""}</span>
+      </a>`).join("")}</div>
+      <button type="button" class="btn btn-ghost btn-block" id="learnAllBtn">打开全部模块与数据</button>`;
+    sheet.hidden = false;
+    if (mask) mask.hidden = false;
+    document.body.classList.add("learn-sheet-open");
+    const tab = document.querySelector('[data-mobile-route="learn"]');
+    if (tab) tab.setAttribute("aria-expanded", "true");
+    body.querySelectorAll("[data-learn-route]").forEach(a => a.onclick = e => {
+      e.preventDefault();
+      const route = a.dataset.learnRoute;
+      closeLearnSheet();
+      go(route);
+    });
+    const all = body.querySelector("#learnAllBtn");
+    if (all) all.onclick = () => { closeLearnSheet(); const btn = document.getElementById("menuBtn"); if (btn) btn.click(); };
+  }
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeLearnSheet(); });
+
   /* 最近 7 天学习时长日历（可视化连续性） */
   function weekCalendar() {
     const s = S();
@@ -77,16 +120,33 @@
     </div>`;
   }
 
-  /* 隔日未复习提醒：有到期词 + 昨天空窗 → 首页横幅拉回（通知开关之外的站内提醒面） */
+  /* 距上次学习的天数（今天已学 = 0；从没学过 = null） */
+  function daysAway() {
+    const s = S();
+    if (LD.Store.todayMinutes() > 0) return 0;
+    for (let i = 1; i < 400; i++) {
+      const key = LD.Store.dayKey(new Date(Date.now() - i * 86400000));
+      if ((s.daily[key] || 0) > 0) return i;
+    }
+    return null;
+  }
+
+  /* 断学 ≥2 天回来：首屏换成「回归模式」，不再叠三块提醒 */
+  function returnMode() {
+    const away = daysAway();
+    return away != null && away >= 3 ? away - 1 : 0;   // 返回的是「中间空了几天」
+  }
+
+  /* 未复习提醒：有到期词 + 昨天空窗 → 首页横幅拉回（回归模式下由首屏承担，不再重复） */
   function dueReminder() {
     let due = 0, back = null;
     try { due = LD.Engine.dueCount(); back = LD.Engine.backlogStats(); } catch (e) { return ""; }
     const gap = LD.Store.streakBeforeToday() === 0 && LD.Store.todayMinutes() === 0;
-    if (due > 0 && gap) {
+    if (due > 0 && gap && !returnMode()) {
       return homeBanner("dueBanner", "due", "warn", LD.icon("clock"),
-        `你已隔日未复习 —— ${back ? back.due : due} 个词条的回忆概率低于阈值`,
-        back ? `今天按 ${back.budget} 张的预算先做最危急的 ${back.reviewSlots} 个${back.deferred > 0 ? `，其余 ${back.deferred} 个顺延在后面（单词练习页可一键瘦身）` : ""}。` : "HLR 模型显示这批词的回忆概率已低于阈值。",
-        '<button class="btn btn-primary" id="dueGoVocab">开始今天的队列</button>');
+        `你已隔日未复习 —— ${back ? back.due : due} 个词到了该复习的时候`,
+        back ? `今天先做最急的 ${back.reviewSlots} 个${back.deferred > 0 ? `，其余 ${back.deferred} 个往后排（单词练习页可一键顺延）` : ""}。` : "",
+        '<button class="btn btn-ghost" id="dueGoVocab">去复习</button>');
     }
     return "";
   }
@@ -116,12 +176,21 @@
   function backupReminder() {
     const s = S();
     if (!s.updatedAt) return "";
+    /* 学了不到 3 天、不到 50 题时还没什么可丢的，太早提醒只会被当成噪音 */
+    const studyDays = Object.keys(s.daily || {}).filter(d => s.daily[d] > 0).length;
+    const answers = (s.log || []).filter(x => x && !x.noXP).length;
+    if (studyDays < 3 && answers < 50) return "";
+    if (returnMode()) return "";
     const day = LD.Store.localBackupDay ? LD.Store.localBackupDay() : "";
     /* 本机快照每次保存都会刷成「今天」，而且它和主数据同样躺在浏览器里：
        清站点数据一起没。所以提醒只看「有没有把 JSON 导出到浏览器之外」。 */
     const exportedAt = s.lastExportAt || 0;
     const age = exportedAt ? Math.max(0, Math.floor((Date.now() - exportedAt) / 86400000)) : Infinity;
     if (age < 7) return "";
+    /* 云端同步豁免（3.21 起自动推送）：已同步且 7 天内，数据本就已在云端，不再提示「只存本机」 */
+    let lastSyncAt = 0;
+    try { lastSyncAt = +(localStorage.getItem("linguade.lastSyncAt") || 0); } catch (e) { /* localStorage 不可用 */ }
+    if (lastSyncAt && Date.now() - lastSyncAt < 7 * 86400000) return "";
     const message = `学习数据只存在这台设备的浏览器里${day ? `（最近一次本机快照 ${day}）` : ""}。`
       + (exportedAt
         ? `上次导出 JSON 是 ${new Date(exportedAt).toLocaleDateString("zh-CN")}，已超过 7 天。`
@@ -153,7 +222,7 @@
       : days <= 14
         ? "离考试只剩两周，建议把每日时间往单词和阅读上集中，其余模块先暂停。"
         : days <= 30
-          ? "剩下的时间只够覆盖一部分词库，建议优先吃透一分词库的常用部分，而不是贪多。"
+          ? "剩下的时间只够覆盖一部分词库，建议优先吃透高频词和错题，而不是贪多。"
           : "现在做决定还来得及——每日时间设置和考试日期都可以调整。";
     return `<div class="hint" style="margin:8px 0 0;color:var(--accent-text)">${note}</div>`;
   }
@@ -177,6 +246,10 @@
       const quests = LD.Store.todayQuests();
       const tl = LD.Timeline ? LD.Timeline.status() : null;
       const fw = s.diagnosed && LD.Engine.firstWeekPlan ? LD.Engine.firstWeekPlan() : null;
+      const planEntry = fw ? (fw.plan.find(d => d.date === LD.Store.dayKey()) || fw.plan[0] || null) : null;
+      const planDone = planEntry ? LD.FirstWeek.count(planEntry) : 0;
+      const nextTask = planEntry ? (planEntry.tasks.find(t => !LD.FirstWeek.isDone(t.id)) || planEntry.tasks[0]) : null;
+      const nextRoute = nextTask ? LD.FirstWeek.route(nextTask.mod, nextTask) : "vocab";
       const routes = new Map(all.map(m => [m.route, m]));
       const recentModules = LD.Store.recentRoutes().map(r => routes.get(r)).filter(Boolean);
       const favoriteModules = (s.favorites || []).map(r => routes.get(r)).filter(Boolean);
@@ -211,19 +284,41 @@
         [(m.n ? m.avg : 0) + "%", "BKT 平均掌握度"],
         [daysLeft === null ? "未设置" : daysLeft + " 天", `距 ${s.profile.exam}`]
       ];
+      const away = returnMode();
+      const vocabTask = planEntry ? planEntry.tasks.find(t => t.mod === "vocab" && !LD.FirstWeek.isDone(t.id)) : null;
+      const recoverCards = vocabTask && vocabTask.words ? vocabTask.words : Math.max(1, Math.min(back.reviewSlots || todayCards, 12));
+      const reviveLine = (() => {
+        if (!gamify || !away) return "";
+        if (s.revive && Date.now() < s.revive.until) {
+          const hrs = Math.max(1, Math.ceil((s.revive.until - Date.now()) / 3600000));
+          return `<p class="home-revive">今天学任意一项，就能恢复 ${s.revive.target} 天连胜（还剩约 ${hrs} 小时）。</p>`;
+        }
+        return (s.bestStreak || 0) >= 3 ? `<p class="home-revive">今天学任意一项，就能恢复之前 ${s.bestStreak} 天的连胜。</p>` : "";
+      })();
+      const allDone = planEntry && planDone >= planEntry.tasks.length;
+      const heroText = away
+        ? `你离开了 ${away} 天，这很正常。先做 ${recoverCards} 张最急的词卡（约 ${Math.max(3, Math.round(recoverCards * 1.2))} 分钟），就算回到节奏了，其余的会往后排。`
+        : planEntry
+          ? `今天 ${planEntry.tasks.length} 项，约 ${planEntry.tasks.reduce((a, t) => a + t.min, 0)} 分钟，已完成 ${planDone} 项。${allDone ? "都完成了，可以休息或自由练习。" : ""}`
+          : (recommendations.length ? "先从一项短练习开始。" : "今天没有到期复习；可以用一组短练习保持节奏。");
+      const startRoute = away ? "vocab" : nextRoute;
       host.innerHTML = `
-        <section class="home-hero card" aria-labelledby="homeTitle">
+        <section class="home-hero card${away ? " home-hero-return" : ""}" aria-labelledby="homeTitle">
           <div class="home-hero-main">
             <div class="home-kicker">${todayLabel} · 目标 ${s.profile.exam}${daysLeft !== null ? ` · 距考试 ${daysLeft} 天` : ""}${examDate ? "" : ' · <button type="button" class="inline-link" id="openExamSetting">设置考试日期</button>'}</div>
-            <h1 id="homeTitle">今天学什么</h1>
-            <p>${recommendations.length ? "根据到期队列、错题和近期练习，今天最值得先做的是下面三件事。" : "今天没有到期复习；可以用一组短练习保持节奏。"}</p>
+            <h1 id="homeTitle">${away ? "欢迎回来" : "今天学什么"}</h1>
+            <p>${heroText}</p>
+            ${reviveLine}
+            <div class="home-mobile-glance" aria-label="今日概览">
+              <span><b>${todayCards}</b> 张词卡</span><span><b>${pending}</b> 错题</span><span><b>${todayMin}</b> 今日分钟</span>
+            </div>
             <div class="home-hero-actions">
-              <a class="btn btn-primary" href="#vocab" data-home-route="vocab">${examDate ? "开始今日倒排队列" : "开始今日队列"}</a>
+              <a class="btn btn-primary" id="homeStart" href="#${startRoute}" data-home-route="${startRoute}">${away ? `先做 ${recoverCards} 张` : (allDone ? "复习今日内容" : "开始下一项")}</a>
               <button class="btn btn-ghost" id="homeMoreBtn">更多数据与模块</button>
             </div>
           </div>
           <div class="hero-stats">
-            <div class="hero-stat"><b>${back.due}</b><span>待复习（含濒临遗忘）</span></div>
+            <div class="hero-stat"><b>${todayCards}</b><span>今天的词卡</span>${back.deferred > 0 ? `<small>另有 ${back.deferred} 个排在之后</small>` : ""}</div>
             <div class="hero-stat"><b>${pending}</b><span>未掌握错题</span></div>
             <div class="hero-stat"><b>${todayMin}</b><span>今日已学分钟</span></div>
           </div>
@@ -235,25 +330,17 @@
 
         ${fw ? LD.FirstWeek.render(fw.plan, {
           id: "homeFirstWeek",
-          title: "首周学习计划",
-          subtitle: `诊断后自动生成 · 每天约 ${fw.daily} 分钟 · 今日切片`
+          title: "今日任务",
+          subtitle: `按每日约 ${fw.daily} 分钟安排`
         }) : ""}
-
-        <section class="home-focus" aria-labelledby="todayFocusTitle">
-          <div class="home-section-head"><div><h2 id="todayFocusTitle">今日三件事</h2><p>${recommendations.length ? "按到期队列、错题与近期练习生成；仅作学习安排参考。" : "没有紧急项，从任一模块开始都可以。"}</p></div><span class="tag">目标 ${s.profile.dailyMin || 30} 分钟</span></div>
-          <div class="grid g3">
-            ${recommendations.slice(0, 3).map((r, i) => `<a class="card home-recommendation" href="#${r.route}" data-home-route="${r.route}">
-              <span class="recommendation-index">0${i + 1}</span><b>${r.title}</b><span>${r.reason}</span><small>${r.time}</small>
-            </a>`).join("")}
-          </div>
-        </section>
 
         ${examDate ? `<div class="home-exam card">
           <div class="home-exam-days">${daysLeft}<small>天</small></div>
           <div style="flex:1;min-width:200px">
             <b>距 ${s.profile.exam} 考试还有 ${daysLeft} 天</b>
-            <div class="hint" style="margin:2px 0 0">已启用考试倒排：临近考期时复习间隔会自动压缩，把晚于考期的词条提前。<b>按每日 ${back.budget} 张的预算</b>，剩余 ${daysLeft} 天约能过 ${Math.min(100, Math.round(back.budget * daysLeft / Math.max(1, (window.LD_LEX || []).length) * 100))}% 的词库——<button type="button" class="inline-link" id="openExamSetting">调整考试日期</button></div>
+            <div class="hint" style="margin:2px 0 0">越临近考试，复习间隔越短，考后才会到期的词会提前复习。按每天 ${back.budget} 张，剩下 ${daysLeft} 天约能过 ${Math.min(100, Math.round(back.budget * daysLeft / Math.max(1, (window.LD_LEX || []).length) * 100))}% 的词库。<button type="button" class="inline-link" id="openExamSetting">调整考试日期</button></div>
             ${examTierHint(daysLeft)}
+            ${daysLeft <= 30 ? `<div class="home-exam-acts"><button type="button" class="inline-link" data-home-route="mockexam">做一套全真模考</button><button type="button" class="inline-link" data-home-route="notebook">清错题本</button></div>` : ""}
           </div>
         </div>` : ""}
 
@@ -353,10 +440,17 @@
             <div class="grid g4" style="margin-top:14px">
               ${aboutStats.map(([v, k]) => `<div class="stat-tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("")}
             </div>
-            <div class="hint" style="margin-top:14px;line-height:1.8">内容来源与许可：项目自编词条与讲解；德语词形与例句参考 English Wiktionary / kaikki（CC BY-SA 3.0）、Tatoeba（CC BY 2.0 FR）、de.wikipedia（CC BY-SA 4.0）；英中释义参考 ECDICT（MIT）。AI 辅助释义条目会标注复核状态（自动复核 / 待人工复核），欢迎在词卡上报错；机器词条等级为词频估计，不代表官方 CEFR 认定。</div>
+            <div class="hint" style="margin-top:14px;line-height:1.8">内容来源与许可：项目自编词条与讲解；德语词形与例句参考 English Wiktionary / kaikki（CC BY-SA 3.0）、Tatoeba（CC BY 2.0 FR）、de.wikipedia（CC BY-SA 4.0）；英中释义参考 ECDICT（MIT）。AI 辅助释义条目会标注可信状态（人工编写 / 自动结构校验 / AI 生成未人工审校），欢迎在词卡上报错；机器词条等级为词频估计，不代表官方 CEFR 认定。</div>
           </div>
         </details>`;
-      [...host.querySelectorAll(".mod-card,[data-home-route]")].forEach(c => c.onclick = e => { e.preventDefault(); ctx.go(c.dataset.r || c.dataset.homeRoute); });
+      [...host.querySelectorAll(".mod-card,[data-home-route]")].forEach(c => c.onclick = e => {
+        e.preventDefault();
+        if (c.id === "homeStart" && planEntry) {
+          const t = away ? vocabTask : nextTask;
+          if (t) LD.FirstWeek.launch(t, planEntry.date, "home");
+        }
+        ctx.go(c.dataset.r || c.dataset.homeRoute);
+      });
       host.querySelectorAll("[data-favorite]").forEach(b => b.onclick = e => {
         e.stopPropagation();
         LD.Store.toggleFavorite(b.dataset.favorite);
@@ -375,8 +469,15 @@
       const tlGo = host.querySelector("#toTimeline");
       if (tlGo) tlGo.onclick = () => ctx.go("plan");
       if (fw) LD.FirstWeek.bind(host, {
-        onToggle: () => HOME.render(host, ctx),
-        onGo: route => ctx.go(route)
+        onToggle: id => {
+          HOME.render(host, ctx);
+          const row = host.querySelector('[data-fw-task="' + id + '"]');
+          const again = row ? row.querySelector(".fw-check") : null;
+          if (window.LD.FirstWeek.markRow) window.LD.FirstWeek.markRow(row);
+          if (again) again.focus({ preventScroll: true });
+        },
+        onGo: route => ctx.go(route),
+        returnTo: "home"
       });
       host.querySelectorAll("[data-banner-close]").forEach(b => b.onclick = () => {
         LD.Store.dismissBanner(b.dataset.bannerClose);
@@ -438,10 +539,8 @@
     sidebar.querySelectorAll(".nav-group,.nav-more,.nav-home").forEach(n => n.remove());
     const foot = sidebar.querySelector(".nav-foot");
     const homeLink = `<a class="nav-home${curRoute === "home" ? " active" : ""}" href="#home" data-route="home"${curRoute === "home" ? ' aria-current="page"' : ""}><i>◉</i><span>今天学什么</span></a>`;
-    const lockNote = S().diagnosed ? "" : `<div class="nav-group">
-      <div class="nav-group-title">开始之前</div>
-      <div style="padding:0 14px 10px;font-size:12px;line-height:1.7;color:var(--text-3)">${LD.icon("lock")} 完成入学能力测试后解锁全部学习功能；可从结果页重新诊断。</div>
-    </div>`;
+    /* 诊断页正文已说明「完成后解锁」，侧栏不再重复一遍 */
+    const lockNote = "";
     const primary = LD.primaryGroups();
     const more = LD.moreModules();
     const html = (S().diagnosed ? homeLink : "") + lockNote + primary.map(g => `
@@ -455,9 +554,20 @@
       </details>` : "");
     if (foot) foot.insertAdjacentHTML("beforebegin", html);
     else sidebar.insertAdjacentHTML("beforeend", html);
+    document.querySelectorAll("[data-mobile-route]").forEach(a => a.onclick = e => {
+      e.preventDefault();
+      if (a.dataset.mobileRoute === "learn") { openLearnSheet(); return; }
+      closeLearnSheet();
+      go(a.dataset.mobileRoute);
+    });
+    const learnMask = document.getElementById("learnMask");
+    if (learnMask) learnMask.onclick = closeLearnSheet;
+    const learnClose = document.getElementById("learnClose");
+    if (learnClose) learnClose.onclick = closeLearnSheet;
   }
 
   function go(route, payload) {
+    closeLearnSheet();
     /* 入学诊断两端都锁：未完成 → 任何路由拉回测试；已完成 → 任何入口落回首页 */
     if (!S().diagnosed) route = "diagnose";
     else if (route === "diagnose") route = "home";
@@ -500,6 +610,12 @@
     }
     [...document.querySelectorAll(".nav-item,.nav-home")].forEach(n => {
       const active = n.dataset.route === route;
+      n.classList.toggle("active", active);
+      if (active) n.setAttribute("aria-current", "page"); else n.removeAttribute("aria-current");
+    });
+    [...document.querySelectorAll("[data-mobile-route]")].forEach(n => {
+      const key = n.dataset.mobileRoute;
+      const active = key === "learn" ? LEARN_ROUTES.includes(route) : key === route;
       n.classList.toggle("active", active);
       if (active) n.setAttribute("aria-current", "page"); else n.removeAttribute("aria-current");
     });

@@ -97,7 +97,7 @@
 
     const streakChip = document.getElementById("streakChip");
     if (streakChip) {
-      streakChip.style.display = gamify ? "" : "none";
+      streakChip.style.display = gamify && S().diagnosed ? "" : "none";
       const fr = S().freezes || 0;
       let fv = streakChip.querySelector("#freezeVal");
       if (fr > 0) {
@@ -115,7 +115,7 @@
     const lv = LD.Store.levelInfo();
     const chip = document.getElementById("levelChip");
     if (chip) {
-      chip.style.display = gamify ? "" : "none";
+      chip.style.display = gamify && S().diagnosed ? "" : "none";
       chip.textContent = `Lv.${lv.level} · ${lv.xp} XP`;
       chip.title = `目标 ${S().profile.exam} · 经验值只增不减`;
     }
@@ -424,10 +424,23 @@
 
     document.addEventListener("keydown", e => {
       if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
-      if (e.code === "Space" && LD.router.current() === "vocab") {
-        const f = document.getElementById("view").querySelector("#flipBtn");
-        if (f) { e.preventDefault(); f.click(); }
+      if (LD.router.current() !== "vocab" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const view = document.getElementById("view");
+      if (e.code === "Space") {
+        const f = view.querySelector("#flipBtn");
+        const rateBar = view.querySelector("#rate");
+        if (f && !(rateBar && rateBar.style.display !== "none")) { e.preventDefault(); f.click(); }
+        return;
       }
+      /* 1–4 直接评分（翻面后生效；未翻面时先翻面，避免误评） */
+      const k = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[e.code];
+      if (k == null) return;
+      const rateBar = view.querySelector("#rate");
+      if (!rateBar) return;
+      e.preventDefault();
+      if (rateBar.style.display === "none") { const f = view.querySelector("#flipBtn"); if (f) f.click(); return; }
+      const b = rateBar.querySelector('.rate-btn[data-v="' + k + '"]');
+      if (b) b.click();
     });
   }
 
@@ -442,99 +455,378 @@
     host.querySelectorAll("[data-tab]").forEach(b => { b.onclick = () => LD.router.go(b.dataset.tab); });
   }
 
-  /* ---- 首周学习计划（3.20）：诊断后 7 天排期，首页与诊断结果共用同一套渲染/勾选 ---- */
+  /* ---- 学习计划（3.20 / 3.22）：首页、诊断、计划页共用同一套任务与勾选 ----
+     任务身份由引擎按「日期 + 内容」派生；勾选是自报完成，不等于能力掌握。
+     勾选状态存主档案（可导出/云同步），localStorage 镜像只用于兼容旧页面。 */
   const FW_KEY = "linguade.planDone";
-  function fwDoneMap() {
-    try { const v = JSON.parse(localStorage.getItem(FW_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; }
+  const FW_CTX = "linguade.taskContext";
+  const FW_RUN = "linguade.taskRun.v1";
+  const fwEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function fwReadRun() {
+    try {
+      const v = JSON.parse(localStorage.getItem(FW_RUN) || "null");
+      return v && typeof v === "object" ? v : null;
+    } catch (e) { return null; }
   }
-  function fwSaveMap(map) { try { localStorage.setItem(FW_KEY, JSON.stringify(map)); } catch (e) { } }
-  function fwKey(date, i) { return date + ":" + i; }
-  function fwDoneCount(day, map) { return (day.tasks || []).filter((_, i) => map[fwKey(day.date, i)]).length; }
+  function fwWriteRun(c) {
+    if (!c) return;
+    const raw = JSON.stringify(c);
+    try { localStorage.setItem(FW_RUN, raw); } catch (e) { }
+    try { sessionStorage.setItem(FW_CTX, raw); } catch (e) { }
+  }
+  function fwSpecTarget(task) {
+    const n = task && task.spec && +task.spec.target;
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  function fwDoneMap() {
+    const out = {};
+    const state = LD.Store && LD.Store.s;
+    if (state && state.planDone) {
+      Object.keys(state.planDone).forEach(k => { if (state.planDone[k] && state.planDone[k].done) out[k] = true; });
+    }
+    if (!Object.keys(out).length) {
+      try {
+        const v = JSON.parse(localStorage.getItem(FW_KEY) || "{}");
+        if (v && typeof v === "object") Object.keys(v).forEach(k => { if (v[k] === true) out[k] = true; });
+      } catch (e) { }
+    }
+    return out;
+  }
+  function fwIsDone(taskId) {
+    if (LD.Store && LD.Store.isPlanTaskDone) return LD.Store.isPlanTaskDone(taskId);
+    return !!fwDoneMap()[taskId];
+  }
+  function fwSetDone(taskId, done, src, meta) {
+    const run = fwContext();
+    if (done && run && run.taskId === taskId) fwClearContext();
+    if (LD.Store && LD.Store.setPlanTaskDone) return LD.Store.setPlanTaskDone(taskId, done, src, meta);
+    const map = fwDoneMap();
+    if (done) map[taskId] = true; else delete map[taskId];
+    try { localStorage.setItem(FW_KEY, JSON.stringify(map)); } catch (e) { }
+    return !!done;
+  }
+  function fwDoneCount(day) {
+    return (day.tasks || []).filter(t => t && t.id && fwIsDone(t.id)).length;
+  }
   function fwDate(date) {
     const d = new Date(date + "T00:00:00");
     return { md: (d.getMonth() + 1) + "/" + d.getDate(), wd: "日一二三四五六"[d.getDay()] };
   }
-  function fwRoute(mod) { return ({ speaking: "speech", review: "notebook" })[mod] || mod || "vocab"; }
-  function fwTaskRow(day, task, i, map) {
-    const key = fwKey(day.date, i);
-    const on = !!map[key];
-    return `<div class="fw-task${on ? " done" : ""}" data-fw-task="${key}" role="checkbox" aria-checked="${on}" tabindex="0">
-      <span class="fw-check" aria-hidden="true">${on ? "✓" : "○"}</span>
-      <span class="fw-task-text">${task.text}</span>
+  function fwRoute(mod, task) {
+    return (task && task.route) || ({ speaking: "speech", review: "notebook" })[mod] || mod || "vocab";
+  }
+  function fwTaskRow(day, task) {
+    const on = fwIsDone(task.id);
+    const meta = (LD.Store && LD.Store.planTaskEntry) ? LD.Store.planTaskEntry(task.id) : null;
+    const label = `${task.text} · ${task.min} 分钟`;
+    const fromRound = !!(on && meta && meta.src === "vocab-round");
+    return `<div class="fw-task${on ? " done" : ""}" data-fw-task="${fwEsc(task.id)}"${fromRound ? ' data-fw-src="vocab-round"' : ""}>
+      <button type="button" class="fw-check" data-fw-toggle aria-pressed="${on}" aria-label="${on ? (fromRound ? "已完成（词汇练习记录）" : "取消完成") : "标记完成"}：${fwEsc(task.text)}">${on ? "✓" : "○"}</button>
+      <span class="fw-task-text">${fwEsc(task.text)}</span>
       <span class="fw-task-min">${task.min}′</span>
-      <button type="button" class="btn btn-sm" data-fw-go="${fwRoute(task.mod)}">去</button>
+      <button type="button" class="btn btn-sm" data-fw-go="${fwRoute(task.mod, task)}" data-fw-id="${fwEsc(task.id)}" aria-label="去完成：${fwEsc(label)}">去</button>
     </div>`;
+  }
+  function fwDay(day, opts) {
+    opts = opts || {};
+    const dt = fwDate(day.date);
+    const today = (LD.Store && LD.Store.dayKey) ? LD.Store.dayKey() : new Date().toISOString().slice(0, 10);
+    return `<section class="fw-day-card${day.date === today ? " today" : ""}" id="${opts.id || ""}" aria-label="${dt.md} 周${dt.wd} 的任务">
+      <div class="fw-day-head"><b>${dt.md} 周${dt.wd}</b><span>${day.tasks.reduce((a, t) => a + t.min, 0)} 分钟</span></div>
+      ${day.tasks.map(t => fwTaskRow(day, t)).join("")}
+    </section>`;
   }
   function fwRender(plan, opts) {
     opts = opts || {};
     if (!Array.isArray(plan) || !plan.length) return "";
-    const map = fwDoneMap();
     const today = (LD.Store && LD.Store.dayKey) ? LD.Store.dayKey() : new Date().toISOString().slice(0, 10);
     const entry = plan.find(d => d.date === today) || plan[0];
     if (!entry) return "";
     const id = opts.id || "firstWeek";
+    const doneN = plan.reduce((a, d) => a + fwDoneCount(d), 0);
     const total = plan.reduce((a, d) => a + d.tasks.length, 0);
-    const doneN = plan.reduce((a, d) => a + fwDoneCount(d, map), 0);
+    const allTodayDone = entry.tasks.length > 0 && fwDoneCount(entry) >= entry.tasks.length;
+    const dayIndex = plan.findIndex(d => d.date === entry.date) + 1;
     const days = plan.map(d => {
       const dt = fwDate(d.date);
-      const n = fwDoneCount(d, map);
+      const n = fwDoneCount(d);
       const cls = [d.date === today ? "today" : "", n >= d.tasks.length ? "done" : ""].filter(Boolean).join(" ");
-      return `<div class="fw-day${cls ? " " + cls : ""}" title="${d.date} · ${n}/${d.tasks.length} 完成">
-        <b>${dt.wd}</b><span>${dt.md}</span><i>${n}/${d.tasks.length}</i></div>`;
+      return `<button type="button" class="fw-day${cls ? " " + cls : ""}" data-fw-day="${d.date}" title="${d.date} · ${n}/${d.tasks.length} 完成">
+        <b>${dt.wd}</b><span>${dt.md}</span><i>${n}/${d.tasks.length}</i></button>`;
     }).join("");
-    const todayRows = entry.tasks.map((t, i) => fwTaskRow(entry, t, i, map)).join("");
-    const full = opts.full ? `<div class="fw-week-grid">${plan.map(d => {
-      const dt = fwDate(d.date);
-      return `<div class="fw-day-card${d.date === today ? " today" : ""}">
-        <div class="fw-day-head"><b>${dt.md} 周${dt.wd}</b><span>${d.tasks.reduce((a, t) => a + t.min, 0)} 分钟</span></div>
-        ${d.tasks.map((t, i) => fwTaskRow(d, t, i, map)).join("")}
-      </div>`;
-    }).join("")}</div>` : `<div class="fw-today">
-      <div class="fw-today-head"><b>今天 · ${fwDate(entry.date).md}</b><span>${entry.tasks.reduce((a, t) => a + t.min, 0)} 分钟</span></div>
-      ${todayRows}
-    </div>`;
-    return `<section class="card card-pad first-week${opts.full ? " first-week-full" : ""}" id="${id}" aria-labelledby="${id}Title">
+    const compactWeek = !!(window.matchMedia && window.matchMedia("(max-width:680px)").matches);
+    const weekDesktop = `<div class="fw-days fw-days-desktop" aria-label="本周安排">${days}</div>`;
+    const weekMobile = `<details class="fw-week-mobile">
+      <summary><span>本周安排</span><b>${doneN}/${total} · 第 ${dayIndex} 天</b></summary>
+      <div class="fw-days">${days}</div>
+    </details>`;
+    const week = compactWeek ? weekMobile : weekDesktop;
+    const full = opts.full
+      ? `<div class="fw-week-grid">${plan.map(d => fwDay(d)).join("")}</div>`
+      : `<div class="fw-today">
+          <div class="fw-today-head"><b>今天 · ${fwDate(entry.date).md}</b><span>${entry.tasks.reduce((a, t) => a + t.min, 0)} 分钟</span></div>
+          ${entry.tasks.map(t => fwTaskRow(entry, t)).join("")}
+        </div>`;
+    return `<section class="card card-pad first-week${opts.full ? " first-week-full" : ""}${allTodayDone ? " all-done" : ""}" id="${id}" aria-labelledby="${id}Title">
       <div class="home-section-head">
-        <div><h2 id="${id}Title">${opts.title || "首周学习计划"}</h2><p>${opts.subtitle || "诊断后自动生成 · 每天约 20–30 分钟 · 今日切片"}</p></div>
-        <span class="tag tag-blue" data-fw-progress>${doneN} / ${total} 已完成</span>
+        <div><h2 id="${id}Title">${opts.title || "今日任务"}</h2><p>${opts.subtitle || "按诊断结果与每日时长生成。"}</p></div>
+        <span class="tag tag-blue" data-fw-progress>本周 ${doneN} / ${total}</span>
       </div>
-      ${opts.full ? "" : `<div class="fw-days">${days}</div>`}
+      ${opts.full ? "" : week}
       ${full}
-      <div class="fw-foot"><span>勾选即完成；任务按诊断薄弱项与每日时长生成。</span><a class="btn btn-sm" href="#plan" data-fw-plan>查看完整计划</a></div>
+      <div class="fw-foot">
+        <span>${allTodayDone ? "今天的任务都完成了，可以休息或自由练习。" : ""}</span>
+        <button type="button" class="btn btn-sm" data-fw-plan>${opts.full ? "在计划中查看本周" : "查看本周计划"}</button>
+      </div>
     </section>`;
   }
+  function fwContext() {
+    const run = fwReadRun();
+    let legacy = null;
+    try {
+      const c = JSON.parse(sessionStorage.getItem(FW_CTX) || "null");
+      legacy = c && typeof c === "object" ? c : null;
+    } catch (e) { legacy = null; }
+    const legacyAt = legacy ? (Number.isFinite(+legacy.at) ? +legacy.at : Infinity) : 0;
+    if (legacy && (!run || legacyAt > (+run.at || 0))) return legacy;
+    return run || legacy;
+  }
+  function fwClearContext() {
+    try { localStorage.removeItem(FW_RUN); } catch (e) { }
+    try { sessionStorage.removeItem(FW_CTX); } catch (e) { }
+  }
+  function fwLaunch(task, date, returnTo) {
+    if (!task || !task.id) return fwRoute(task && task.mod);
+    const route = fwRoute(task.mod, task);
+    const existing = fwReadRun();
+    const same = existing && existing.taskId === task.id && existing.date === date
+      && existing.status !== "done" && !fwIsDone(task.id);
+    const run = same ? existing : {
+      taskId: task.id,
+      date,
+      route,
+      text: task.text,
+      min: task.min,
+      limit: task.mod === "vocab" ? (task.words || Math.max(4, Math.round(task.min / 1.2))) : null,
+      reviewOnly: !!task.reviewOnly,
+      spec: task.spec || null,
+      target: fwSpecTarget(task) || 1,
+      attemptId: "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      startedAt: Date.now(),
+      progress: 0,
+      data: {},
+      evidence: [],
+      status: "active"
+    };
+    run.route = route;
+    run.returnTo = returnTo || "home";
+    run.at = Date.now();
+    fwWriteRun(run);
+    return route;
+  }
+  function fwContextFor(route) {
+    const c = fwContext();
+    if (!c) return null;
+    if (c.date && LD.Store && c.date !== LD.Store.dayKey()) { fwClearContext(); return null; }
+    if (route && c.route !== route) return null;
+    return c;
+  }
+  function fwSaveContext(c) { fwWriteRun(c); }
+  function fwUpdate(c, patch) {
+    if (!c) return null;
+    Object.assign(c, patch || {}, { at: Date.now() });
+    fwWriteRun(c);
+    return c;
+  }
+  function fwTarget(c) {
+    if (c && Number.isFinite(+c.target) && +c.target > 0) return +c.target;
+    const n = c && c.spec && +c.spec.target;
+    if (Number.isFinite(n) && n > 0) return n;
+    /* 兼容 3.22 旧上下文：“1 组（10 句）”取更大的数量作为本轮上限 */
+    const nums = [...String((c && c.text) || "").matchAll(/(\d+)\s*(句|篇|题|轮|组)/g)].map(m => +m[1]);
+    return nums.length ? Math.max(1, ...nums) : 1;
+  }
+  function fwBump(c) {
+    if (!c) return 0;
+    c.progress = (+c.progress || 0) + 1;
+    c.at = Date.now();
+    fwSaveContext(c);
+    return c.progress;
+  }
+  function fwEvidence(c, label) {
+    if (!c || !label) return;
+    c.evidence = Array.isArray(c.evidence) ? c.evidence : [];
+    if (!c.evidence.includes(label)) c.evidence.push(label);
+    c.at = Date.now();
+    fwSaveContext(c);
+  }
+  function fwEvidenceLabel(c) {
+    const list = c && Array.isArray(c.evidence) ? c.evidence.filter(Boolean) : [];
+    return list.length ? list.join("、") : "练习记录";
+  }
+  function fwNotice(c) {
+    if (!c) return "";
+    const progress = c.progress ? ` · 已完成 ${Math.min(c.progress, fwTarget(c))}/${fwTarget(c)}` : "";
+    return `<div class="card card-pad fw-context" role="status">
+      <div class="fw-context-main"><span class="tag tag-blue">今日计划任务</span><b>${fwEsc(c.text)}</b><span class="hint">约 ${c.min} 分钟${progress} · 暂时离开会保留进度</span></div>
+      <button type="button" class="btn btn-sm" data-fw-exit>退出计划练习</button>
+    </div>`;
+  }
+  /* 3.24：模块只有在达到任务目标、证据齐全时才会渲染确认入口——此刻直接记入今日任务，
+     不再要求用户二次确认。不清理任务上下文：「返回今日任务」按钮仍走原确认流程（幂等），
+     「撤销」把这条任务改回未完成。 */
+  function fwAutoDone(c, source) {
+    if (!c || !c.taskId || !LD.Store || !LD.Store.setPlanTaskDone) return false;
+    if (LD.Store.isPlanTaskDone(c.taskId)) return true;
+    LD.Store.setPlanTaskDone(c.taskId, true, source || "task-round", {
+      attemptId: c.attemptId || "",
+      evidence: Array.isArray(c.evidence) ? c.evidence : [],
+      progress: +c.progress || 0,
+      target: fwTarget(c)
+    });
+    return true;
+  }
+  function fwUndo(c) {
+    return c && c.taskId ? `<button type="button" class="btn btn-ghost" data-fw-undo="${fwEsc(c.taskId)}">撤销完成</button>` : "";
+  }
+  function fwResult(c, source, opts) {
+    opts = opts || {};
+    if (!c) return "";
+    const auto = opts.confirm !== false && fwAutoDone(c, source);
+    const confirm = opts.confirm === false ? "" : `<button type="button" class="btn btn-primary" data-fw-confirm="${fwEsc(source)}" data-fw-attempt="${fwEsc(c.attemptId || "")}">已记入今日任务 · 返回</button>`;
+    return `<div class="btn-row fw-result-actions">${confirm}${auto ? fwUndo(c) : `<button type="button" class="btn" data-fw-return>${fwEsc(opts.returnLabel || "先不标记，返回任务")}</button>`}</div>`;
+  }
+  function fwReceipt(c, opts) {
+    opts = opts || {};
+    if (!c) return "";
+    const evidence = opts.evidence || fwEvidenceLabel(c);
+    const auto = opts.confirm !== false && fwAutoDone(c, opts.source || "task-round");
+    const confirm = opts.confirm === false ? "" : `<button type="button" class="btn btn-primary" data-fw-confirm="${fwEsc(opts.source || "task-round")}" data-fw-attempt="${fwEsc(c.attemptId || "")}">已记入今日任务 · 返回</button>`;
+    return `<div class="${opts.embedded ? "fw-receipt fw-receipt-embedded" : "card card-pad fw-receipt"}" role="status" aria-label="本次任务回执">
+      <div class="fw-receipt-head"><span class="tag tag-ok">${fwEsc(opts.title || "本次完成")}</span><b>${fwEsc(opts.summary || c.text)}</b></div>
+      ${opts.detail ? `<div class="fw-receipt-detail">${opts.detail}</div>` : ""}
+      <div class="fw-receipt-meta">证据：${fwEsc(evidence)} · 本轮 ${Math.min(+c.progress || 0, fwTarget(c))}/${fwTarget(c)}</div>
+      <div class="btn-row fw-receipt-actions">${confirm}${auto ? fwUndo(c) : `<button type="button" class="btn" data-fw-return>${fwEsc(opts.returnLabel || "暂时离开，稍后继续")}</button>`}</div>
+    </div>`;
+  }
+  function fwMarkDone(row) {
+    if (!row || !row.classList) return;
+    if (!("matchMedia" in window) || !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      row.classList.add("fw-marked");
+      setTimeout(() => row.classList.remove("fw-marked"), 500);
+    }
+  }
   function fwBind(host, handlers) {
+    const findTask = id => {
+      const s = LD.Store.s;
+      const fw = s.firstWeek;
+      if (!fw || !Array.isArray(fw.plan)) return null;
+      for (const d of fw.plan) {
+        const t = (d.tasks || []).find(x => x.id === id);
+        if (t) return { day: d, task: t };
+      }
+      return null;
+    };
     host.querySelectorAll("[data-fw-task]").forEach(row => {
+      if (!row._fwInit) {
+        row._fwInit = true;
+        const ck0 = row.querySelector(".fw-check");
+        if (ck0 && ck0.getAttribute("aria-pressed") === "true") fwMarkDone(row);
+      }
       const toggle = e => {
         if (e.target.closest("[data-fw-go]")) return;
-        if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
-        if (e.type === "keydown") e.preventDefault();
-        const key = row.dataset.fwTask;
-        const map = fwDoneMap();
-        if (map[key]) delete map[key]; else map[key] = true;
-        fwSaveMap(map);
-        const on = !!map[key];
+        const id = row.dataset.fwTask;
+        const on = !fwIsDone(id);
+        fwSetDone(id, on);
         row.classList.toggle("done", on);
-        row.setAttribute("aria-checked", on ? "true" : "false");
         const check = row.querySelector(".fw-check");
-        if (check) check.textContent = on ? "✓" : "○";
-        const text = row.querySelector(".fw-task-text");
-        if (text) { text.style.textDecoration = on ? "line-through" : ""; text.style.opacity = on ? ".55" : ""; }
-        if (handlers && handlers.onToggle) handlers.onToggle(key, on);
+        if (check) {
+          check.textContent = on ? "✓" : "○";
+          check.setAttribute("aria-pressed", on ? "true" : "false");
+          check.setAttribute("aria-label", `${on ? "取消完成" : "标记完成"}：${row.querySelector(".fw-task-text").textContent}`);
+        }
+        if (handlers && handlers.onToggle) handlers.onToggle(id, on);
       };
       row.onclick = toggle;
-      row.onkeydown = toggle;
     });
     host.querySelectorAll("[data-fw-go]").forEach(b => b.onclick = e => {
       e.stopPropagation();
-      if (handlers && handlers.onGo) handlers.onGo(b.dataset.fwGo);
+      const hit = findTask(b.dataset.fwId);
+      if (!hit) return;
+      const route = fwLaunch(hit.task, hit.day.date, (handlers && handlers.returnTo) || "home");
+      if (handlers && handlers.onGo) handlers.onGo(route);
     });
     host.querySelectorAll("[data-fw-plan]").forEach(a => a.onclick = e => {
       e.preventDefault();
+      try { sessionStorage.setItem("linguade.planFocus", (LD.Store && LD.Store.dayKey) ? LD.Store.dayKey() : ""); } catch (err) { }
+      if (handlers && handlers.onGo) handlers.onGo("plan");
+    });
+    host.querySelectorAll("[data-fw-day]").forEach(a => a.onclick = e => {
+      e.preventDefault();
+      try { sessionStorage.setItem("linguade.planFocus", a.dataset.fwDay || ""); } catch (err) { }
       if (handlers && handlers.onGo) handlers.onGo("plan");
     });
   }
-  LD.FirstWeek = { render: fwRender, bind: fwBind, done: fwDoneMap, key: fwKey, route: fwRoute };
+  /* 各学习模块共用：退出当前练习 / 不标记直接回任务 / 完成本轮后确认 */
+  document.addEventListener("click", e => {
+    const exit = e.target.closest("[data-fw-exit]");
+    if (exit) {
+      const c = fwContext();
+      fwClearContext();
+      if (LD.router) LD.router.go((c && c.route) || "home");
+      return;
+    }
+    const back = e.target.closest("[data-fw-return]");
+    if (back) {
+      const c = fwContext();
+      if (c && c.returnTo === "plan" && c.date) {
+        try { sessionStorage.setItem("linguade.planFocus", c.date); } catch (err) { }
+      }
+      if (LD.router) LD.router.go((c && c.returnTo) || "home");
+      return;
+    }
+    const undo = e.target.closest("[data-fw-undo]");
+    if (undo) {
+      if (LD.Store && LD.Store.setPlanTaskDone) LD.Store.setPlanTaskDone(undo.dataset.fwUndo, false, "self");
+      undo.disabled = true;
+      undo.textContent = "已撤销";
+      const primary = undo.parentElement && undo.parentElement.querySelector("[data-fw-confirm]");
+      if (primary) primary.remove();
+      undo.insertAdjacentHTML("afterend", '<button type="button" class="btn" data-fw-return>返回任务</button>');
+      if (LD.UI && LD.UI.toast) LD.UI.toast("已改回未完成", "ok");
+      return;
+    }
+    const confirm = e.target.closest("[data-fw-confirm]");
+    if (confirm) {
+      const c = fwContext();
+      if (!c) return;
+      const attempt = confirm.dataset.fwAttempt || "";
+      if (attempt && c.attemptId && attempt !== c.attemptId) {
+        if (LD.UI && LD.UI.toast) LD.UI.toast("这条结果不属于当前任务，未标记完成", "err");
+        return;
+      }
+      fwSetDone(c.taskId, true, confirm.dataset.fwConfirm || "task-round", {
+        attemptId: c.attemptId || "",
+        evidence: Array.isArray(c.evidence) ? c.evidence : [],
+        progress: +c.progress || 0,
+        target: fwTarget(c)
+      });
+      fwClearContext();
+      if (LD.UI && LD.UI.toast) LD.UI.toast("已记入今日任务", "ok");
+      if (c.returnTo === "plan" && c.date) {
+        try { sessionStorage.setItem("linguade.planFocus", c.date); } catch (err) { }
+      }
+      if (LD.router) LD.router.go(c.returnTo || "home");
+    }
+  });
+  LD.FirstWeek = {
+    render: fwRender, day: fwDay, bind: fwBind, done: fwDoneMap, markRow: fwMarkDone,
+    isDone: fwIsDone, setDone: fwSetDone, count: fwDoneCount,
+    route: fwRoute, launch: fwLaunch, context: fwContext, clearContext: fwClearContext,
+    contextFor: fwContextFor, notice: fwNotice, result: fwResult, receipt: fwReceipt,
+    target: fwTarget, bump: fwBump, update: fwUpdate, evidence: fwEvidence,
+    evidenceLabel: fwEvidenceLabel, attempt: c => c && c.attemptId
+  };
   LD.UI = { toast, updateChips, bindSettings, bindShell, moduleTabs, netErr, bindReadingSerif };
   LD.icon = icon;
 })();

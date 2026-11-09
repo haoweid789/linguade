@@ -97,7 +97,6 @@
     // 更新能力画像
     const ab = (window.LD.Store.s).ability;
     Object.keys(byAb).forEach(k => { ab[k] = Math.max(10, Math.min(95, Math.round(byAb[k].ok / byAb[k].n * 100))); });
-    ["listening", "speaking", "writing"].forEach(k => { if (!answers.some(a => a.ability === k)) ab[k] = ab[k] || 45; });
     (window.LD.Store.s).diagnosed = true;
     window.LD.Store.save();
 
@@ -115,49 +114,64 @@
     if (!keepLevel) S().profile.level = level;
     window.LD.Store.save();
     /* 诊断完成即生成首周排期：结果页与首页共用同一份 7 天计划 */
-    const fw = E().firstWeekPlan(true);
+    let fw = E().firstWeekPlan(true);
     const fwOpts = {
       full: true,
-      id: "diagFirstWeek",
-      title: "首周学习计划",
-      subtitle: `接下来 7 天每天做什么：按诊断结果与每天约 ${min} 分钟排好（复盘日略多）`
+      id: "diagWeekInner",
+      title: "未来 7 天",
+      subtitle: `按每天约 ${min} 分钟排好；复盘日替换次薄弱项，不额外加时`
     };
+    const todayKey = window.LD.Store.dayKey();
+    const todayEntry = fw.plan.find(d => d.date === todayKey) || fw.plan[0];
+    const planFocus = (fw.focus && fw.focus.length) ? fw.focus : focus;
 
     host.innerHTML = `
-      <div class="page-head"><h1>诊断完成</h1><p>系统已根据结果重建你的能力画像与学习计划</p></div>
-        <div class="hint" style="margin-bottom:12px">这是基于 10 道词汇、语法和阅读题的初步估计，不代表完整 CEFR 认证或口语水平。</div>
-        <div class="grid g3">
-        <div class="card card-pad stat"><div class="k">正确率</div><div class="v">${acc}<small>%</small></div><div class="s">${correct} / ${answers.length} 题</div></div>
-        <div class="card card-pad stat"><div class="k">初估水平</div><div class="v">${level}</div><div class="s">目标 ${S().profile.exam}</div></div>
-        <div class="card card-pad stat"><div class="k">建议每日投入</div><div class="v">${min}<small>分钟</small></div><div class="s">系统已写入设置</div></div>
+      <div class="page-head"><h1>诊断完成</h1><p>先看清起点，再开始今天的第一项。</p></div>
+      <div class="hint" style="margin-bottom:12px">这是基于 10 道词汇、语法和阅读题的初步估计，不代表完整 CEFR 认证或口语水平。</div>
+      <div class="card card-pad" style="margin-bottom:14px;border-color:var(--brand)">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="tag tag-blue">起点 ${startLevel}</span><span class="tag">正确率 ${acc}%</span><span class="tag">每天约 ${min} 分钟</span></div>
+        <h2 style="margin:10px 0 4px">接下来重点补 ${planFocus.join("、")}</h2>
+        <p class="hint" style="margin:0">今天的计划：${todayEntry.tasks.map(t => t.text).join(" → ")}。完整七天安排收在下方，不需要现在全部看完。</p>
+        <div class="btn-row" style="margin-top:14px">
+          <button class="btn btn-primary" id="toVocab">开始今天第一项</button>
+          <button class="btn" id="toPlan">查看同一份计划</button>
+        </div>
+        <div class="hint" style="margin-top:10px">每日 ${min} 分钟是本次诊断给出的建议，可在「设置」中调整；不是能力结论。</div>
       </div>
-      <div class="grid g2" style="margin-top:14px">
-        <div class="card card-pad"><h2 style="margin:0 0 10px">能力雷达</h2><div id="rd"></div></div>
-        <div class="card card-pad">
-          <h2 style="margin:0 0 10px">接下来的动作</h2>
-          <ol style="margin:0;padding-left:18px;line-height:2;font-size:13.5px">
-            <li>优先补足薄弱项：<b>${focus.join("、")}</b></li>
-            <li>已为你在「单词练习」生成今日 ${Math.min(20, 10 + correct)} 词的个性化队列</li>
-            <li>诊断错题可一键存入错题本自行复盘（默认不入错题本）</li>
-            <li>打开「自适应计划」查看未来 28 天的日程安排</li>
-          </ol>
-          <div class="form-row" style="margin-top:14px">
-            <label for="diagLevel">实际起点（可调整）</label>
-            <select id="diagLevel">
-              ${["A1", "A2", "B1", "B2", "C1", "C2"].map(lv => `<option value="${lv}"${lv === startLevel ? " selected" : ""}>${lv}</option>`).join("")}
-            </select>
-            <div class="hint" style="margin-top:6px">10 道客观题最高只能估计到 B1；如果你已有 B2/C1 基础，可直接改这里，无需重做诊断。</div>
-            ${keepLevel ? `<div class="hint" style="color:var(--accent-text)">系统估计 ${level}；你之前手动设置的 ${startLevel} 已保留。</div>` : ""}
+      <details class="card card-pad" id="diagBasis" style="margin-top:14px">
+        <summary style="cursor:pointer;font-weight:600">测评依据与本次覆盖范围</summary>
+        <div class="grid g2" style="margin-top:14px">
+          <div>
+            <h2 style="margin:0 0 10px">本次测到的能力</h2>
+            <div id="rd"></div>
+            <p class="hint" style="margin:8px 0 0">本次只覆盖词汇、语法、阅读；听力、口语、写作<strong>未测</strong>，雷达不展示，也不代表初始水平。</p>
+            <div class="btn-row" style="margin-top:10px">
+              <button class="btn btn-sm" data-diag-go="listening">练一组听力</button>
+              <button class="btn btn-sm" data-diag-go="speech">练一组口语</button>
+              <button class="btn btn-sm" data-diag-go="writing">练一次写作</button>
+            </div>
           </div>
-          <div class="btn-row" style="margin-top:14px">
-            <button class="btn btn-primary" id="toVocab">开始今日训练</button>
-            <button class="btn" id="toPlan">查看学习计划</button>
-            ${answers.some(a => !a.ok) ? '<button class="btn" id="saveDiagWrong">存入错题本</button>' : ""}
-            <button class="btn btn-ghost" id="redoDiag">重新诊断</button>
+          <div>
+            <h2 style="margin:0 0 10px">调整起点与后续操作</h2>
+            <p class="hint" style="margin-top:0">10 道客观题最高只能估计到 B1；如果你已有 B2/C1 基础，可直接改这里，无需重做诊断。</p>
+            <div class="form-row">
+              <label for="diagLevel">实际起点（可调整）</label>
+              <select id="diagLevel">
+                ${["A1", "A2", "B1", "B2", "C1", "C2"].map(lv => `<option value="${lv}"${lv === startLevel ? " selected" : ""}>${lv}</option>`).join("")}
+              </select>
+              ${keepLevel ? `<div class="hint" style="color:var(--accent-text)">系统估计 ${level}；你之前手动设置的 ${startLevel} 已保留。</div>` : ""}
+            </div>
+            <div class="btn-row" style="margin-top:14px">
+              ${answers.some(a => !a.ok) ? '<button class="btn" id="saveDiagWrong">存入错题本</button>' : ""}
+              <button class="btn btn-ghost" id="redoDiag">重新诊断</button>
+            </div>
           </div>
         </div>
-      </div>
-      <div id="diagFirstWeek" style="margin-top:14px">${window.LD.FirstWeek.render(fw.plan, fwOpts)}</div>`;
+      </details>
+      <details class="card card-pad" id="diagFirstWeek" style="margin-top:14px">
+        <summary style="cursor:pointer;font-weight:600">查看未来 7 天安排 <span class="tag">${todayEntry.tasks.reduce((a, t) => a + t.min, 0)} 分钟 / 今天</span></summary>
+        <div id="diagWeekBox" style="margin-top:12px">${window.LD.FirstWeek.render(fw.plan, fwOpts)}</div>
+      </details>`;
     const lvSel = host.querySelector("#diagLevel");
     if (lvSel) {
       lvSel.value = startLevel;
@@ -165,7 +179,11 @@
         S().profile.level = lvSel.value;
         S().profile.levelTouched = true;
         window.LD.Store.save();
-        window.LD.UI.toast(`起点已调整为 ${lvSel.value}`, "ok");
+        fw = E().firstWeekPlan(true);
+        const box = host.querySelector("#diagWeekBox");
+        if (box) box.innerHTML = window.LD.FirstWeek.render(fw.plan, fwOpts);
+        bindFirstWeek();
+        window.LD.UI.toast(`起点已调整为 ${lvSel.value}，计划已按新起点重排`, "ok");
       };
     }
     window.LD.Store.addXp(25);   // 完成诊断一次性奖励（低于一次正常练习的量级）
@@ -174,19 +192,42 @@
     try { window.LD.Store.sync({ force: true }).catch(() => {}); } catch (e) { /* 离线模式忽略 */ }
     if (window.LD.router && window.LD.router.renderNav) window.LD.router.renderNav();
     if (window.LD.UI && window.LD.UI.updateChips) window.LD.UI.updateChips();
-    window.LD.Charts.radar(host.querySelector("#rd"), E().radarData(), { h: 240 });
-    host.querySelector("#toVocab").onclick = () => ctx.go("vocab");
-    host.querySelector("#toPlan").onclick = () => ctx.go("plan");
+    const basis = host.querySelector("#diagBasis");
+    const drawRadar = () => {
+      const rd = host.querySelector("#rd");
+      if (!rd || rd.dataset.drawn) return;
+      rd.dataset.drawn = "1";
+      const labels = { vocab: "词汇", grammar: "语法", reading: "阅读" };
+      const tested = new Set(answers.map(a => labels[a.ability]).filter(Boolean));
+      const data = E().radarData().filter(x => tested.has(x.key));
+      window.LD.Charts.radar(rd, data, { h: 240 });
+    };
+    if (basis) basis.addEventListener("toggle", () => { if (basis.open) drawRadar(); });
+    host.querySelector("#toVocab").onclick = () => {
+      const day = fw.plan.find(d => d.date === window.LD.Store.dayKey()) || fw.plan[0];
+      if (day && day.tasks[0]) window.LD.FirstWeek.launch(day.tasks[0], day.date, "home");
+      ctx.go("vocab");
+    };
+    host.querySelector("#toPlan").onclick = () => {
+      try { sessionStorage.setItem("linguade.planFocus", window.LD.Store.dayKey()); } catch (e) { }
+      ctx.go("plan");
+    };
+    host.querySelectorAll("[data-diag-go]").forEach(b => b.onclick = () => ctx.go(b.dataset.diagGo));
     /* 首周计划勾选：只重绘这一块，不打断诊断结果页的其他交互 */
     const bindFirstWeek = () => window.LD.FirstWeek.bind(host, {
-      onToggle: () => {
-        const box = host.querySelector("#diagFirstWeek");
+      onToggle: id => {
+        const box = host.querySelector("#diagWeekBox");
         if (box) {
           box.innerHTML = window.LD.FirstWeek.render(fw.plan, fwOpts);
           bindFirstWeek();
+          const row = box.querySelector('[data-fw-task="' + id + '"]');
+          const again = row ? row.querySelector(".fw-check") : null;
+          if (window.LD.FirstWeek.markRow) window.LD.FirstWeek.markRow(row);
+          if (again) again.focus({ preventScroll: true });
         }
       },
-      onGo: route => ctx.go(route)
+      onGo: route => ctx.go(route),
+      returnTo: "home"
     });
     bindFirstWeek();
     const saveDiagWrong = host.querySelector("#saveDiagWrong");
