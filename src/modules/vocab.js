@@ -365,6 +365,11 @@
       return;
     }
     const u = new SpeechSynthesisUtterance(text);
+    const reg = window.LD.UI.registerSpeech; const unreg = window.LD.UI.unregisterSpeech;
+    if (reg) reg(u);
+    const uEnd = u.onend, uErr = u.onerror;
+    u.onend = e => { if (unreg) unreg(u); if (uEnd) uEnd.call(u, e); };
+    u.onerror = e => { if (unreg) unreg(u); if (uErr) uErr.call(u, e); };
     u.lang = "de-DE";
     u.rate = rate || 0.92;
     u.pitch = opts.pitch != null ? opts.pitch : 1;

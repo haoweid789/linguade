@@ -295,6 +295,7 @@
     if (play) play.onclick = () => {
       if (!q.audioUrl || !/^https?:$/.test(location.protocol)) return window.LD.SpeechUtil.say(q.audio || q.why.replace(/^原句：/, ""), 0.95);
       const audio = new Audio(q.audioUrl);
+      if (window.LD.UI && window.LD.UI.registerAudio) window.LD.UI.registerAudio(audio);
       audio.playbackRate = 0.95;
       audio.onerror = () => window.LD.SpeechUtil.say(q.audio || q.why.replace(/^原句：/, ""), 0.95);
       audio.play().catch(() => window.LD.SpeechUtil.say(q.audio || q.why.replace(/^原句：/, ""), 0.95));

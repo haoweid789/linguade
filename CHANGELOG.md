@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [3.24.2] — 路由切换静音收口（听力录音跨页继续响的问题）
+
+### 修复
+- **全局发声注册表**（`LD.UI.registerAudio/registerSpeech/pauseAllAudio`）：`router.go()` 入口统一 pause 全部已注册 `<audio>` + `speechSynthesis.cancel()`，听力/口语/模考的录音与系统语音不再跨到下一页继续响。词卡发音、听力整段双人对话（`SpeechUtil.say` 逐句链）、听力 follow/跟读回落均为同一收口点；模块在新播放前先停旧音。
+- 测试：新增 `tests/flow_v34.py` 3 项（路由切语音 cancel、切路由 pause 音频元素、pauseAllAudio 直调停声）。全量回归 269 passed
+
 ## [3.24.1] — 体验小项收尾（A1–A5）
 
 ### 修复
@@ -12,6 +18,11 @@
 
 ### 测试
 - 新增 `tests/flow_v32.py` 5 项（A1–A5 渲染断言）。全量回归 259 passed
+
+### 上线巡检补
+- `deploy/sw.js` 缓存位 `linguade-v19` → `linguade-v20`：3.24.1 外壳与音频内容包已更新，导航缓存优先策略下不升缓存位会让回访用户继续拿旧外壳/旧音频包。
+- `docker-compose.yml` 补 `LINGUADE_VOXCPM_*` 环境变量透传（与后端 voxcpm 通道对齐）；未配置自建 VoxCPM2 服务时通道保持 off，不启用。
+- 线上实测：SW `linguade-v20` 已激活且旧缓存清除；19 路由 × 390/320 全绿（0 控制台错误、0 横向溢出、无 4xx/5xx，音频包内联资源正常）；登录 Cookie 带 Secure；证书链校验通过。全量回归 **266 passed**。
 
 ### 合成音源供给（VoxCPM2，自建 TTS）
 - **后端 voxcpm 通道**：`backend/app/tts.py` 增自建 OpenBMB VoxCPM2 通道（vLLM-Omni / Nano-vLLM OpenAI 兼容接口 `/v1/audio/speech`），零商业凭据（默认无 Bearer）；`LINGUADE_TTS_CHANNEL=voxcpm` + `LINGUADE_VOXCPM_BASE_URL`；失败走既有 501 降级，`channel_status` 与健康检查同构。`deploy/env.example` / `docker-compose.yml` 已同步键。

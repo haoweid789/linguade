@@ -89,7 +89,7 @@
     full: { nm: "整段跟读", lv: "B2", desc: "整段连续同步跟读，模仿语速、语调与节奏，跟丢就重新跟上。" }
   };
 
-  let mode = "choice", stack = [], i = 0, rate = 0.9, right = 0, wrong = 0, cur = null, finished = false, recHandle = null, recStarted = 0, activeAudio = null;
+  let mode = "choice", stack = [], i = 0, rate = 0.9, right = 0, wrong = 0, cur = null, finished = false, recHandle = null, recStarted = 0, activeAudio = null, taskApplied = "", roundSaved = false;
   let remoteAudioAssets = [];
   let shadowLevel = "pause", showText = false;
 
@@ -106,12 +106,14 @@
   }
 
   function playPrompt(item, speed) {
-    if (activeAudio) { activeAudio.pause(); activeAudio = null; }
+    if (activeAudio) { try { activeAudio.pause(); } catch (e) { /* 已停止 */ } activeAudio = null; }
+    if (window.LD.UI && window.LD.UI.pauseAllAudio) window.LD.UI.pauseAllAudio();
     if (item && /^https?:$/.test(location.protocol)) {
       /* 三级回落：Tatoeba 实人录音 → 后端 TTS 合成 → 浏览器语音合成 */
       return Promise.resolve(item.audioUrl || window.LD.Backend.tts(item.de)).then(url => {
         if (!url) return window.LD.SpeechUtil.say(item.de, speed || 1);
         const audio = new Audio(url);
+        if (window.LD.UI && window.LD.UI.registerAudio) window.LD.UI.registerAudio(audio);
         const stopToSpeech = () => { if (activeAudio === audio) activeAudio = null; window.LD.SpeechUtil.say(item.de, speed || 1); };
         audio.playbackRate = Math.max(0.5, Math.min(1.25, speed || 1));
         activeAudio = audio;
@@ -215,11 +217,38 @@
     desc: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读六题型",
     render(host, ctx) {
       window.LD.Store.visit("listening");
-      i = 0; right = 0; wrong = 0; finished = false;
+      const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("listening") : null;
+      const saved = taskCtx && taskCtx.data && taskCtx.data.listening;
+      if (taskCtx && taskApplied !== taskCtx.taskId) {
+        taskApplied = taskCtx.taskId;
+        if (taskCtx.spec && taskCtx.spec.mode) mode = taskCtx.spec.mode;
+        else if (/跟读/.test(taskCtx.text)) mode = "shadow";
+        else if (/填空/.test(taskCtx.text)) mode = "dictation";
+        else if (/听写/.test(taskCtx.text)) mode = "diktat";
+        else if (/对话/.test(taskCtx.text)) mode = "dialog";
+        else if (/复述/.test(taskCtx.text)) mode = "repeat";
+      }
+      if (saved && saved.mode && (!taskCtx || saved.mode === mode || !taskCtx.spec)) {
+        mode = saved.mode;
+        if (Array.isArray(saved.stack) && saved.stack.length) {
+          stack = saved.stack;
+          i = Math.max(0, Math.min(+saved.i || 0, stack.length));
+          right = +saved.right || 0;
+          wrong = +saved.wrong || 0;
+          finished = !!saved.finished;
+          roundSaved = !!saved.finished;
+          shadowLevel = saved.shadowLevel || shadowLevel;
+          showText = !!saved.showText;
+        }
+      } else {
+        i = 0; right = 0; wrong = 0; finished = false; roundSaved = false;
+      }
       const supported = "speechSynthesis" in window;
+      const locked = !!taskCtx;
       host.innerHTML = `
         <div class="page-head"><h1>听力训练</h1>
           <p>优先使用已授权真人录音；其他练习由浏览器德语语音合成生成，可离线使用。${supported ? "" : " · <span class='tag tag-warn'>当前浏览器不支持语音合成</span>"}</p></div>
+        ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(taskCtx) : ""}
         <div class="hint" style="margin:-6px 0 14px">想听简明新闻？<a href="https://www.nachrichtenleicht.de/" target="_blank" rel="noopener noreferrer">前往 Nachrichtenleicht 官网收听</a>。网站音频在原站播放。</div>
         <div id="voiceWarn" style="display:none;margin-bottom:14px;padding:12px 14px;border-radius:10px;background:var(--danger-soft);border:1px solid var(--danger);font-size:13px;line-height:1.8">
           <b>⚠ 当前系统没有安装德语语音包 —— 本模块音频无法发声。</b><br>
@@ -229,7 +258,7 @@
         <div class="card card-pad" style="margin-bottom:14px">
           <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
             <span style="font-size:13px;color:var(--text-3)">题型</span>
-            ${Object.keys(MODES).map(k => `<div class="scene-chip ${mode === k ? "active" : ""}" data-m="${k}">${window.LD.icon(MODES[k].ic)} ${MODES[k].nm}</div>`).join("")}
+            ${Object.keys(MODES).map(k => `<div class="scene-chip ${mode === k ? "active" : ""}${locked && k !== mode ? " locked" : ""}" data-m="${k}"${locked && k !== mode ? ' aria-disabled="true" title="任务模式已锁定，退出计划练习后可切换"' : ""}>${window.LD.icon(MODES[k].ic)} ${MODES[k].nm}</div>`).join("")}
             <span style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-3)">
               语速 <input type="range" id="rate" min="50" max="125" value="${Math.round(rate * 100)}" style="width:110px">
               <b id="rateVal">${rate.toFixed(2)}×</b>
@@ -267,7 +296,10 @@
             </div>
           </div>
         </div>`;
-      [...host.querySelectorAll("[data-m]")].forEach(c => c.onclick = () => { mode = c.dataset.m; ctx.go("listening"); });
+      [...host.querySelectorAll("[data-m]")].forEach(c => c.onclick = () => {
+        if (taskCtx && c.dataset.m !== mode) { toast("今日任务已锁定题型；先退出计划练习再切换", "info"); return; }
+        mode = c.dataset.m; ctx.go("listening");
+      });
       [...host.querySelectorAll("[data-sl]")].forEach(c => c.onclick = () => { shadowLevel = c.dataset.sl; ctx.go("listening"); });
       const st = host.querySelector("#showText");
       if (st) st.onchange = () => { showText = st.checked; };
@@ -278,12 +310,20 @@
         const w = host.querySelector("#voiceWarn");
         if (w && n === 0 && "speechSynthesis" in window) w.style.display = "block";
       });
-      const all = corpus();
-      if (mode === "dialog") stack = shuffle(DIALOGUES.slice()).slice(0, 3);
-      else if (mode === "choice") stack = shuffle(all.filter(x => !x.audioUrl && hasZh(x))).slice(0, 12);
-      else {
-        const real = shuffle(all.filter(x => x.audioUrl));
-        stack = real.concat(shuffle(all.filter(x => !x.audioUrl)).slice(0, Math.max(0, 12 - real.length))).slice(0, 12);
+      const restored = !!(saved && Array.isArray(saved.stack) && saved.stack.length);
+      if (!restored) {
+        const all = corpus();
+        if (mode === "dialog") stack = shuffle(DIALOGUES.slice()).slice(0, 3);
+        else if (mode === "choice") stack = shuffle(all.filter(x => !x.audioUrl && hasZh(x))).slice(0, 12);
+        else {
+          const real = shuffle(all.filter(x => x.audioUrl));
+          stack = real.concat(shuffle(all.filter(x => !x.audioUrl)).slice(0, Math.max(0, 12 - real.length))).slice(0, 12);
+        }
+        if (taskCtx && window.LD.FirstWeek) {
+          const cap = window.LD.FirstWeek.target(taskCtx);
+          if (cap > 0) stack = stack.slice(0, cap);
+        }
+        saveRun();
       }
       paint(host, ctx);
       paintBoard(host);
@@ -297,9 +337,12 @@
             sourceUrl: x.source_url, textLicense: x.text_license, assetId: x.asset_id
           }));
           const already = new Set(stack.map(x => x.assetId).filter(Boolean));
-          const additions = shuffle(remoteAudioAssets.filter(x => !already.has(x.assetId))).slice(0, 6);
+          const cap = taskCtx && window.LD.FirstWeek ? window.LD.FirstWeek.target(taskCtx) : 0;
+          const room = cap > 0 ? Math.max(0, cap - stack.length) : 6;
+          const additions = room > 0 ? shuffle(remoteAudioAssets.filter(x => !already.has(x.assetId))).slice(0, room) : [];
           if (additions.length) {
             stack = stack.concat(additions);
+            saveRun();
             paintBoard(host);
           }
         }).catch(() => { /* 本地题库与系统语音合成继续可用 */ });
@@ -308,6 +351,17 @@
   };
 
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  function saveRun() {
+    const c = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("listening") : null;
+    if (!c) return;
+    window.LD.FirstWeek.update(c, {
+      progress: right + wrong,
+      data: Object.assign({}, c.data || {}, {
+        listening: { mode, stack, i, right, wrong, finished, shadowLevel, showText }
+      })
+    });
+  }
 
   function paint(host, ctx) {
     const st = host.querySelector("#stage");
@@ -509,6 +563,7 @@
       };
       st.querySelector("#rec").onclick = () => recordAndScore(st, host, ctx, "repeat");
     }
+    saveRun();
   }
 
   function gradeRepeat(st, host, ctx, hyp, ms) {
@@ -680,16 +735,54 @@
 
   function finish(st, ctx) {
     finished = true;
-    window.LD.Store.addSession({ module: "listening", ms: stack.length * 20000, count: stack.length });
+    const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("listening") : null;
+    if (!stack.length) {
+      st.innerHTML = `<div style="text-align:center;padding:26px 0">
+        <div style="font-size:40px">🎧</div>
+        <h2 style="margin:10px 0 4px">本轮没有可用题目</h2>
+        <div class="hint">未生成听力材料，不计入练习记录，也不会标记任务完成。</div>
+        <div class="btn-row" style="justify-content:center;margin-top:16px"><button class="btn btn-primary" id="again2">重新开始</button></div>
+      </div>`;
+      const again = st.querySelector("#again2");
+      if (again) again.onclick = () => ctx.go("listening");
+      return;
+    }
+    const attempted = right + wrong;
+    if (!roundSaved) {
+      window.LD.Store.addSession({ module: "listening", ms: stack.length * 20000, count: stack.length });
+      roundSaved = true;
+    }
+    saveRun();
+    const target = taskCtx ? window.LD.FirstWeek.target(taskCtx) : 0;
+    const enough = !!(taskCtx && attempted > 0 && attempted >= Math.min(stack.length, target));
+    if (taskCtx && enough && window.LD.FirstWeek) {
+      window.LD.FirstWeek.update(taskCtx, { progress: attempted });
+      window.LD.FirstWeek.evidence(taskCtx, "听力作答");
+    }
     st.innerHTML = `<div style="text-align:center;padding:26px 0">
       <div style="font-size:40px">🎧</div>
       <h2 style="margin:10px 0 4px">听力训练完成</h2>
       <div style="color:var(--text-3)">共 ${stack.length} 题 · 正确 ${right} · 错误 ${wrong}</div>
-      <div class="btn-row" style="justify-content:center;margin-top:16px">
-        <button class="btn btn-primary" id="again2">再来一组</button>
-        <button class="btn" id="toSpeech">去口语测评</button></div></div>`;
-    st.querySelector("#again2").onclick = () => ctx.go("listening");
-    st.querySelector("#toSpeech").onclick = () => ctx.go("speech");
+      ${enough
+        ? window.LD.FirstWeek.receipt(taskCtx, {
+          summary: `听力本轮 ${attempted} 题 · 正确 ${right}`,
+          detail: `错误 ${wrong} 题 · ${MODES[mode].nm}`,
+          evidence: "听力作答",
+          source: "listening-round",
+          label: "完成听力任务",
+          embedded: true
+        })
+        : taskCtx
+          ? `<div class="fw-receipt fw-receipt-embedded"><div class="fw-receipt-meta">本任务还没有完成足够题目，暂不能确认完成。</div><div class="btn-row fw-receipt-actions"><button type="button" class="btn" data-fw-return>暂时离开，稍后继续</button></div></div>`
+          : `<div class="btn-row" style="justify-content:center;margin-top:16px">
+            <button class="btn btn-primary" id="again2">再来一组</button>
+            <button class="btn" id="toSpeech">去口语测评</button></div>`}</div>`;
+    const receipt = st.querySelector(".fw-receipt");
+    if (receipt) receipt.scrollIntoView({ behavior: "smooth", block: "start" });
+    const again = st.querySelector("#again2");
+    if (again) again.onclick = () => ctx.go("listening");
+    const toSpeech = st.querySelector("#toSpeech");
+    if (toSpeech) toSpeech.onclick = () => ctx.go("speech");
   }
 
   const escapeRe = s => (s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

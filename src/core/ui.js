@@ -25,6 +25,20 @@
     return m || "未知原因";
   }
 
+  /* 全局发声注册表：路由切换/离开页面时统一收口（听力主修 bug 的收口点）。
+     注册表只做"收口"，各项发声不合议时由各自的  onend 清理。 */
+  const _activeAudios = new Set();
+  const _activeSpeech = new Set();
+  function registerAudio(a) { if (a) { _activeAudios.add(a); const done = () => _activeAudios.delete(a); try { a.addEventListener("ended", done); a.addEventListener("error", done); } catch (e) { /* 不支持 addEventListener 的音频桩忽略 */ } } }
+  function unregisterAudio(a) { if (a) _activeAudios.delete(a); }
+  function registerSpeech(u) { if (u) _activeSpeech.add(u); }
+  function unregisterSpeech(u) { if (u) _activeSpeech.delete(u); }
+  function pauseAllAudio() {
+    _activeAudios.forEach(a => { try { a.pause(); } catch (e) { /* */ } });
+    _activeAudios.clear();
+    try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) { /* */ }
+  }
+
   function toast(msg, type) {
     const wrap = document.getElementById("toastWrap");
     if (!wrap) return;
@@ -827,6 +841,7 @@
     target: fwTarget, bump: fwBump, update: fwUpdate, evidence: fwEvidence,
     evidenceLabel: fwEvidenceLabel, attempt: c => c && c.attemptId
   };
-  LD.UI = { toast, updateChips, bindSettings, bindShell, moduleTabs, netErr, bindReadingSerif };
+  LD.UI = { toast, updateChips, bindSettings, bindShell, moduleTabs, netErr, bindReadingSerif,
+             registerAudio, unregisterAudio, registerSpeech, unregisterSpeech, pauseAllAudio };
   LD.icon = icon;
 })();

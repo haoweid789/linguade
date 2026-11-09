@@ -570,6 +570,9 @@
   }
 
   function go(route, payload) {
+    /* 路由切换先收口一切发声（音频元素暂停 + speechSynthesis 取消），
+       避免听力/跟读的录音或系统语音跨到下一页继续响 */
+    if (LD.UI && LD.UI.pauseAllAudio) LD.UI.pauseAllAudio();
     closeLearnSheet();
     /* 入学诊断两端都锁：未完成 → 任何路由拉回测试；已完成 → 任何入口落回首页 */
     if (!S().diagnosed) route = "diagnose";

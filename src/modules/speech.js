@@ -56,10 +56,12 @@
   }
 
   function playUrl(url) {
-    return new Promise(res => {
+  return new Promise(res => {
       const a = new Audio(url);
-      a.onerror = () => res(false);
-      a.play().then(() => res(true)).catch(() => res(false));
+      if (window.LD.UI && window.LD.UI.registerAudio) window.LD.UI.registerAudio(a);
+      const end = v => { if (window.LD.UI && window.LD.UI.unregisterAudio) window.LD.UI.unregisterAudio(a); res(v); };
+      a.onerror = () => end(false);
+      a.play().then(() => end(true)).catch(() => end(false));
     });
   }
 
@@ -68,6 +70,12 @@
     desc: "跟读录音 → 语音转写 → 重音/语调/流利度三维评分报告（辅助参考分）",
     render(host, ctx) {
       window.LD.Store.visit("speech");
+      const speechRun = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("speech") : null;
+      const lastDe = speechRun && speechRun.data && speechRun.data.speech && speechRun.data.speech.last;
+      if (lastDe) {
+        const at = pool().findIndex(x => x.de === lastDe);
+        if (at >= 0) cur = pool()[at];
+      }
       const browserAsr = !!(window.SpeechRecognition || window.webkitSpeechRecognition) && /^https?:$/.test(location.protocol);
       const asrReady = !!(window.LD.ASR && LD.ASR.canRecord());
       const localCapture = !!(window.LD.ASR && LD.ASR.canCapture && LD.ASR.canCapture());
@@ -86,6 +94,7 @@
       host.innerHTML = `
         <div class="page-head"><h1>口语测评</h1>
           <p>跟读录音 → 转写 → 内容分与发音分分开报告；所有分数均为辅助参考，不代表官方水平认定。</p></div>
+        ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("speech")) : ""}
         <div class="card card-pad" style="margin-bottom:14px;border-color:${mode === "auto" || mode === "browser" ? "var(--brand)" : mode === "checking" ? "var(--line)" : "var(--accent)"};background:${mode === "auto" || mode === "browser" ? "var(--brand-soft)" : mode === "checking" ? "var(--panel-2)" : "var(--warn-soft)"}">
           <div style="font-size:13px;line-height:1.75">${mode === "auto" || mode === "browser" ? window.LD.icon("mic") : mode === "checking" ? "…" : "⚠"} ${modeText}</div>
         </div>
@@ -308,6 +317,21 @@
       return;
     }
     if (channel !== "manual") S().ability.speaking = Math.round((S().ability.speaking * 3 + res.total) / 4);
+    const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("speech") : null;
+    const taskTarget = taskCtx ? window.LD.FirstWeek.target(taskCtx) : 0;
+    const speechData = (taskCtx && taskCtx.data && taskCtx.data.speech) || {};
+    const scored = new Set(Array.isArray(speechData.scored) ? speechData.scored : []);
+    const isNewSentence = !!(taskCtx && !scored.has(cur.de));
+    if (isNewSentence) scored.add(cur.de);
+    let taskProgress = taskCtx ? (+taskCtx.progress || 0) : 0;
+    if (taskCtx && window.LD.FirstWeek) {
+      if (isNewSentence) taskProgress = scored.size;
+      window.LD.FirstWeek.update(taskCtx, {
+        progress: taskProgress,
+        data: Object.assign({}, taskCtx.data || {}, { speech: { scored: Array.from(scored), last: cur.de } })
+      });
+      window.LD.FirstWeek.evidence(taskCtx, channel === "manual" ? "内容评分（无声学证据）" : "跟读评分");
+    }
     window.LD.Store.logAnswer({ type: "speech", ability: "speaking", ok: res.total >= 70, ms, item: cur.de, skill: "speak:" + cur.de, manual: channel === "manual" });
     S().speeches.unshift({ t: Date.now(), ref: cur.de, hyp, ...res });
     window.LD.Store.addSession({ module: "speech", ms, count: 1 });
@@ -318,12 +342,29 @@
       });
     }
     window.LD.Store.save();
+    const reached = !!(taskCtx && taskProgress >= taskTarget);
+    const taskTop = taskCtx
+      ? (reached
+        ? window.LD.FirstWeek.receipt(taskCtx, {
+          summary: `口语本轮完成 ${taskTarget} 句`,
+          detail: `已评 ${taskProgress} 句 · ${channel === "manual" ? "手动词本，仅内容参考" : "含发音近似评分"}`,
+          evidence: channel === "manual" ? "内容评分（无声学证据）" : "跟读评分",
+          source: "speech-round",
+          label: "完成口语任务"
+        })
+        : `<div class="fw-receipt fw-receipt-embedded">
+            <div class="fw-receipt-head"><span class="tag tag-blue">今日计划进度</span><b>${taskProgress} / ${taskTarget} 句</b></div>
+            <div class="fw-receipt-meta">${isNewSentence ? "本句已计入进度。" : "本句之前已计过，换一句才增加进度。"}${channel === "manual" ? " 手动输入只作内容参考，不含声学证据。" : ""}</div>
+            <div class="btn-row fw-receipt-actions"><button type="button" class="btn btn-primary" id="spNext">再练一句（${taskProgress}/${taskTarget}）</button><button type="button" class="btn" data-fw-return>暂时离开，稍后继续</button></div>
+          </div>`)
+      : "";
     host.querySelector("#detail").innerHTML = `
       <div class="card" style="margin-top:14px;background:var(--panel-2)">
         <div class="card-pad">
+          ${taskTop}
           <div class="score-ring">
             <div id="spRing"></div>
-            <div><div style="font-weight:600;font-size:16px">${res.total} 分 · ${res.grade}</div>
+            <div><div style="font-weight:600;font-size:16px">${res.total} 分 · ${res.channel === "manual" ? "内容参考分" : res.grade}</div>
               <div style="font-size:12.5px;color:var(--text-3)">语速约 ${res.wpm} 词/分钟 · 用时 ${(ms / 1000).toFixed(1)} 秒</div>
               <div style="margin-top:6px"><span class="tag ${res.confidence.startsWith("高") ? "tag-ok" : res.confidence.startsWith("低") ? "tag-warn" : ""}">置信度：${res.confidence}</span></div></div>
           </div>
@@ -351,6 +392,17 @@
         </div>
       </div>`;
     window.LD.Charts.ring(host.querySelector("#spRing"), res.total, { size: 72, color: res.total >= 70 ? "var(--ok)" : "var(--accent)" });
+    const receiptBox = host.querySelector(".fw-receipt");
+    if (receiptBox) receiptBox.scrollIntoView({ behavior: "smooth", block: "start" });
+    const spNext = host.querySelector("#spNext");
+    if (spNext) spNext.onclick = () => {
+      const list = pool();
+      if (list.length < 2) return;
+      let n = Math.floor(Math.random() * list.length);
+      let guard = 0;
+      while (list[n].de === cur.de && guard++ < 8) n = Math.floor(Math.random() * list.length);
+      select(n, host);
+    };
     /* 后端可选通道（3.7.0）：已配后端且音素通道为 acoustic 时，用服务端声学评估替换诊断块；
        未配后端 / 服务端回落规则 / 请求失败 —— 一律静默，保持本地规则结果（离线能力不受影响） */
     if (res.phonemes && window.LD.Backend && LD.Backend.ready() && LD.Backend.contentAutoLoad && LD.Backend.contentAutoLoad() && LD.Backend.phonemeAssess) {
