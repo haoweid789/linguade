@@ -83,7 +83,7 @@ console.log(
   (chk.noRender || []).length, (chk.noGroup || []).length, (chk.noOrder || []).length
 );
 
-const need = ["define", "bus", "UI", "router", "moduleList", "modulesByGroup", "primaryGroups", "moreModules", "validateModules", "Store", "Engine", "LLM", "Charts", "EVENTS", "Lex", "WordLink", "Timeline", "ContentPacks", "Path", "AIGen"];
+const need = ["define", "bus", "UI", "router", "moduleList", "modulesByGroup", "primaryGroups", "validateModules", "Store", "Engine", "LLM", "Charts", "EVENTS", "Lex", "WordLink", "Timeline", "ContentPacks", "Path", "AIGen"];
 const missing = need.filter(k => !LD[k]);
 if (missing.length) problems.push("缺少核心 API：" + missing.join(", "));
 if (mods.length !== 19) problems.push(`模块数应为 19，实际 ${mods.length}`);

@@ -1,6 +1,7 @@
 /* 模块 6 · 学情分析：正确率趋势 / 能力雷达 / 分类表现 / 学习热力日历 */
 (function () {
   const S = () => window.LD.Store.s, E = () => window.LD.Engine;
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
   const Mod = {
     title: "学情分析",
@@ -44,26 +45,18 @@
         </div>
         <div class="grid g2" style="margin-bottom:14px">
           <div class="card card-pad">
-            <h2 style="margin:0 0 10px;font-size:13.5px">分类正确率</h2>
-            ${weak.byType.length ? `<table class="tbl"><thead><tr><th>类型</th><th>题量</th><th>正确率</th><th>状态</th></tr></thead><tbody>
-              ${weak.byType.map(t => `<tr><td>${typeLabel(t.key)}</td><td>${t.total}</td><td>${t.acc}%</td>
-                <td><span class="tag ${t.acc >= 80 ? "tag-ok" : t.acc >= 60 ? "tag-warn" : "tag-danger"}">${t.acc >= 80 ? "稳固" : t.acc >= 60 ? "波动" : "薄弱"}</span></td></tr>`).join("")}
-            </tbody></table>` : `<div class="empty"><div class="big">▥</div><strong>暂无分类数据</strong><p>先去做一轮练习，正确率分类会自动生成。</p></div>`}
-          </div>
-          <div class="card card-pad">
-            <h2 style="margin:0 0 10px;font-size:13.5px">近 8 周学习时长（分钟）</h2><div id="weekBars"></div>
-          </div>
-        </div>
-        <div class="grid g2" style="margin-bottom:14px">
-          <div class="card card-pad">
             <h2 style="margin:0 0 10px;font-size:13.5px">BKT 知识点掌握度分布</h2>
             <div id="mastery"></div>
             <div class="hint" style="text-align:center">${m.n ? `共 ${m.n} 个知识点 · 已达掌握阈值（≥95%）${m.mastered} 个` : "还没有知识点记录；先做一轮练习再回来。"}</div>
           </div>
           <div class="card card-pad">
-            <h2 style="margin:0 0 10px;font-size:13.5px">最需要优先复习的知识点</h2>
-            <div id="weakSkills"></div>
+            <h2 style="margin:0 0 10px;font-size:13.5px">近 8 周学习时长（分钟）</h2><div id="weekBars"></div>
           </div>
+        </div>
+        <div class="card card-pad" style="margin-bottom:14px">
+          <h2 style="margin:0 0 10px;font-size:13.5px">分类正确率 · 优先复习知识点</h2>
+          <div id="weakMerged"></div>
+          <div class="hint" style="margin-top:8px">分类行 = 实际作答正确率；知识点行 = BKT 掌握概率与模型预测正确率。「看错题」直达错题本对应筛选，「专项训练」直达明确题型。</div>
         </div>
         <div class="card card-pad" style="margin-bottom:14px">
           <h2 style="margin:0 0 10px;font-size:13.5px">成就徽章 <span class="tag">${badges.filter(b => b.got).length} / ${badges.length}</span></h2>
@@ -120,15 +113,52 @@
       const toSyntax = host.querySelector("#toSyntax");
       if (toSyntax) toSyntax.onclick = () => window.LD.router.go("syntax");
 
-      // 最弱知识点
-      const bkt = s.bkt || {};
+      /* 合并薄弱表（3.25.0）：分类正确率（实际作答，剔除能力诊断）+ 优先复习知识点（BKT）。
+         每行带明确行动：看错题 → 错题本对应筛选；art/verb/aux/prep → 专项训练明确题型。 */
+      const EXCLUDE_TYPE = { diagnose: true };   // 能力诊断是一次性测试，不进分类正确率
+      const SKILL_CAT = { v: "vocab", g: "grammar", g2: "grammar", art: "drill", verb: "drill", aux: "drill", prep: "drill", chat: "chat", speak: "speech", pron: "phonetics", hear: "listening", read: "reading", write: "writing", mx: "mockexam" };
+      const NB_MODULE = { vocab: "单词", grammar: "句法纠错", listening: "听力训练", drill: "专项训练", reading: "阅读理解", writing: "写作批改", speech: "口语测评", phonetics: "发音专项", chat: "德语对话室" };
+      const DRILL_OF = { art: ["art", "冠词性别"], verb: ["verb", "动词变位"], aux: ["verb", "动词变位"], prep: ["prep", "介词支配格"] };
+      const bkt = s.bkt || {}, bktN = s.bktN || {};
+      const catBkt = {};
+      Object.keys(bkt).forEach(k => {
+        const c = SKILL_CAT[k.split(":")[0]];
+        if (!c) return;
+        (catBkt[c] = catBkt[c] || { sum: 0, n: 0 }).sum += bkt[k];
+        catBkt[c].n++;
+      });
+      const cats = weak.byType.filter(t => !EXCLUDE_TYPE[t.key]).sort((a, b) => a.acc - b.acc);
       const worst = Object.keys(bkt).map(k => ({ k, v: bkt[k] })).sort((a, b) => a.v - b.v).slice(0, 6);
-      host.querySelector("#weakSkills").innerHTML = worst.length
-        ? `<table class="tbl"><thead><tr><th>知识点</th><th>掌握概率</th><th>预测正确率</th><th>训练次数</th></tr></thead><tbody>
-            ${worst.map(w => `<tr><td>${skillName(w.k)}</td><td>${Math.round(w.v * 100)}%</td>
-              <td>${E().bktPredict(w.k)}%</td><td>${(s.bktN && s.bktN[w.k]) || 0}</td></tr>`).join("")}
-          </tbody></table>`
-        : `<div class="empty"><div class="big">▥</div><strong>还没有知识点记录</strong><p>先去做一轮单词或专项训练，这里会按知识点汇总掌握度。</p></div>`;
+      const accTag = a => `<span class="tag ${a >= 80 ? "tag-ok" : a >= 60 ? "tag-warn" : "tag-danger"}">${a >= 80 ? "稳固" : a >= 60 ? "波动" : "薄弱"}</span>`;
+      const nbBtn = attr => `<button type="button" class="btn btn-sm" ${attr}>看错题</button>`;
+      const catRows = cats.map(t => {
+        const b = catBkt[t.key], mod = NB_MODULE[t.key];
+        return `<tr><td>${typeLabel(t.key)}</td><td>${t.total} 题</td><td>${t.acc}% ${accTag(t.acc)}</td>
+          <td>${b ? Math.round(b.sum / b.n * 100) + "%" : "—"}</td>
+          <td>${mod ? nbBtn(`data-nb="${esc(mod)}"`) : '<span class="hint" style="margin:0">—</span>'}</td></tr>`;
+      }).join("");
+      const skillRows = worst.map(w => {
+        const pre = w.k.split(":")[0], val = w.k.slice(pre.length + 1);
+        const dt = DRILL_OF[pre];
+        const action = dt
+          ? `<button type="button" class="btn btn-sm btn-primary" data-drill="${dt[0]}">专项训练 · ${dt[1]}</button>`
+          : pre === "v" || pre === "hear" ? nbBtn(`data-nb="${pre === "v" ? "单词" : "听力训练"}"`)
+          : pre === "g" || pre === "g2" ? nbBtn(`data-nbtype="${esc(val)}"`)
+          : nbBtn(`data-nbq="${esc(val)}"`);
+        return `<tr><td>${skillName(w.k)}</td><td>${bktN[w.k] || 0} 次</td><td>${E().bktPredict(w.k)}% <span class="tag">预测</span></td><td>${Math.round(w.v * 100)}%</td><td>${action}</td></tr>`;
+      }).join("");
+      const mergedHead = `<thead><tr><th>分类 / 知识点</th><th>作答</th><th>正确率</th><th>掌握概率</th><th>行动</th></tr></thead>`;
+      const groupRow = t => `<tr><th colspan="5" style="text-align:left;background:var(--panel-2);color:var(--text-2);font-size:12px">${t}</th></tr>`;
+      host.querySelector("#weakMerged").innerHTML = (cats.length || worst.length) ? `
+        <table class="tbl">${mergedHead}<tbody>
+          ${cats.length ? groupRow("分类正确率 · 实际作答") + catRows : ""}
+          ${worst.length ? groupRow("最需要优先复习的知识点 · BKT 掌握概率") + skillRows : ""}
+        </tbody></table>`
+        : `<div class="empty"><div class="big">▥</div><strong>还没有作答与知识点记录</strong><p>先去做一轮练习，分类正确率与知识点掌握度会自动汇总到这里。</p></div>`;
+      [...host.querySelectorAll("[data-nb]")].forEach(b => b.onclick = () => window.LD.router.go("notebook", { module: b.dataset.nb }));
+      [...host.querySelectorAll("[data-nbtype]")].forEach(b => b.onclick = () => window.LD.router.go("notebook", { type: b.dataset.nbtype }));
+      [...host.querySelectorAll("[data-nbq]")].forEach(b => b.onclick = () => window.LD.router.go("notebook", { q: b.dataset.nbq }));
+      [...host.querySelectorAll("[data-drill]")].forEach(b => b.onclick = () => window.LD.router.go("drill", { type: b.dataset.drill }));
 
       // 热力图
       const heat = host.querySelector("#heat");

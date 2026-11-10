@@ -76,6 +76,8 @@
     render(host, ctx) {
       window.LD.Store.visit("drill");
       combo = 0; right = 0; wrong = 0; msSum = 0; finished = false; i = 0;
+      /* 3.25.0：payload.type 预选题型（学情分析薄弱表 → 专项训练直达），chips/规则要点/题库随之切换 */
+      if (ctx && ctx.payload && TYPES[ctx.payload.type]) type = ctx.payload.type;
       host.innerHTML = `
         <div class="page-head"><h1>德语专项训练</h1>
           <p>把德语三大高频痛点拆成可量化训练：冠词性别、强动词变位、介词支配格。连续答对形成 Combo。</p></div>

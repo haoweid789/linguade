@@ -181,7 +181,6 @@ def test_phone_touch_targets(page, browser, site_url):
     pg = ctx.new_page()
     pg.goto(site_url + "/index.html")
     pg.wait_for_selector(".nav-item", timeout=10000)
-    pg.evaluate("() => { document.getElementById('navMore').open = true; }")
     bad = {}
     for route in ["vocab", "reading", "notebook"]:
         pg.evaluate("r => LD.router.go(r)", route)

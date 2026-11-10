@@ -14,16 +14,17 @@ def test_home_cover(page):
 
 
 def test_nav_module_count(page):
-    """诊断完成后侧栏仍保留 18 个模块入口（12 主入口 + 6 更多工具）"""
-    assert page.locator(".nav-item").count() == 18
-    assert page.locator(".nav-more .nav-item").count() == 6
+    """诊断完成后侧栏保留 12 个主入口；「更多工具」组已按 3.25.0 移除"""
+    assert page.locator(".nav-item").count() == 12
+    assert page.locator(".nav-more .nav-item").count() == 0
+    assert page.locator("#navMore").count() == 0
 
 
 def test_nav_groups(page):
-    """主入口分 3 组；重叠工具收进「更多工具」"""
+    """主入口分 3 组；「更多工具」折叠组不再出现"""
     titles = page.locator(".nav-group-title").all_inner_texts()
     assert titles == ["学习闭环", "沉淀与复盘", "场景实战"]
-    assert page.locator("#navMore summary").inner_text().startswith("更多工具")
+    assert page.locator("#navMore").count() == 0
 
 
 def test_diagnose_is_one_time(page):

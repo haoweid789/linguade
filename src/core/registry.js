@@ -45,7 +45,7 @@
       .filter(g => g.items.length > 0);
   }
 
-  /* 主入口：只保留日常闭环，重叠工具收进「更多工具」（nav:"more"） */
+  /* 主入口：只保留日常闭环。nav:"more" 的重叠工具自 3.25.0 起不进导航与首页（「更多工具」组已移除），仅路由可达 */
   function primaryGroups() {
     const done = !!(LD.Store && LD.Store.s && LD.Store.s.diagnosed);
     const all = ordered().filter(m => !(m.route === "diagnose" && done));
@@ -53,12 +53,6 @@
     return GROUPS
       .map(group => ({ group, items: visible.filter(m => m.group === group && m.nav !== "more") }))
       .filter(g => g.items.length > 0);
-  }
-
-  function moreModules() {
-    const done = !!(LD.Store && LD.Store.s && LD.Store.s.diagnosed);
-    if (!done) return [];
-    return ordered().filter(m => m.nav === "more");
   }
 
   /* 一致性自检（供启动时告警与 tools/check.py 使用） */
@@ -77,6 +71,5 @@
   LD.moduleList = list;
   LD.modulesByGroup = byGroup;
   LD.primaryGroups = primaryGroups;
-  LD.moreModules = moreModules;
   LD.validateModules = validate;
 })();

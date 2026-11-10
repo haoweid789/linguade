@@ -16,12 +16,24 @@
   const ABILITY_OF = { "单词": "vocab", "语法": "grammar", "句法": "grammar", "口语": "speaking", "听力": "listening", "阅读": "reading", "写作": "writing", "对话": "speaking" };
   const abilityOf = w => ABILITY_OF[w.module] || (w.type && /词|词汇/.test(w.type) ? "vocab" : "grammar");
   const typeOf = w => w.type || "综合";
+  /* 内部 type 字段（vocab / grammar …）只在数据层用，界面一律显示中文 */
+  const TYPE_LABEL = { vocab: "词汇", grammar: "语法", listening: "听力", reading: "阅读", speech: "口语", speaking: "口语", writing: "写作", diagnose: "诊断", chat: "对话", dictation: "听写", drill: "专项", mockexam: "模考" };
+  const typeLabel = t => TYPE_LABEL[String(t || "").toLowerCase()] || t || "综合";
+  /* 模块名与类型说的是同一件事时（单词 / 词汇）只留一个标签 */
+  const sameKind = (mod, t) => { const l = typeLabel(t); return l === mod || (mod === "单词" && l === "词汇") || ((mod === "句法纠错" || mod === "句法") && l === "语法"); };
 
   const Mod = {
     title: "错题本",
     desc: "单词、语法、口语、对话中的错题自动沉淀，可按错误类型组卷重练",
     render(host, ctx) {
       window.LD.Store.visit("notebook");
+      /* 3.25.0：跨模块直达预设（学情分析薄弱表 → 看错题）：module=场景筛选 / type=错误类型组卷 / q=搜索词 */
+      const p = ctx && ctx.payload;
+      if (p) {
+        if (p.module) { filter = String(p.module); typeFilter = "all"; }
+        if (p.type) typeFilter = String(p.type);
+        if (p.q != null) query = String(p.q);
+      }
       const all = S().wrong;
       const bank = S().wordbank;
       const pending = all.filter(w => !w.mastered);

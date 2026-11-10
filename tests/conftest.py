@@ -130,11 +130,12 @@ def page(browser, site_url, errors):
 
 
 def goto(page, route, wait=200):
-    """切到指定路由并等待渲染完成（重叠工具先展开「更多工具」）"""
+    """切到指定路由并等待渲染完成（不在导航中的路由直接走 router.go）"""
     item = page.locator('.nav-item[data-route="%s"]' % route).first
     if not item.is_visible():
-        page.evaluate("() => { const d = document.getElementById('navMore'); if (d) d.open = true; }")
-        page.wait_for_timeout(80)
+        page.evaluate("r => window.LD.router.go(r)", route)
+        page.wait_for_timeout(wait)
+        return
     item.click()
     page.wait_for_timeout(wait)
 

@@ -279,8 +279,7 @@
         }
       }
       const primary = LD.primaryGroups();
-      const more = LD.moreModules();
-      const totalModules = primary.reduce((a, g) => a + g.items.length, 0) + more.length;
+      const totalModules = LD.moduleList().length;
       const aboutStats = [
         [String((window.LD_LEX || []).length), "词库词条"],
         [String(totalModules), "功能模块"],
@@ -424,8 +423,6 @@
               <div class="grid g3 mod-grid mod-group">
                 ${g.items.map(m => homeModuleCard(m, s)).join("")}
               </div>`).join("")}
-            ${more.length ? `<div class="mod-group-title">更多工具（${more.length}）</div>
-              <div class="grid g3 mod-grid mod-group">${more.map(m => homeModuleCard(m, s)).join("")}</div>` : ""}
           </div>
         </details>
 
@@ -527,7 +524,7 @@
     }
   };
 
-  /* 侧栏导航：12 个主入口 + 「更多工具」折叠（保留 nav-foot 于底部） */
+  /* 侧栏导航：主入口分组（3.25.0 起「更多工具」折叠组移除，nav:"more" 模块仅路由可达） */
   function navItem(m, cur) {
     return `<a class="nav-item${m.route === cur ? " active" : ""}" href="#${m.route}" data-route="${m.route}"${m.route === cur ? ' aria-current="page"' : ""}>
       <i>${iconOf(m)}</i><span>${m.label || m.route}</span>
@@ -545,16 +542,11 @@
     /* 诊断页正文已说明「完成后解锁」，侧栏不再重复一遍 */
     const lockNote = "";
     const primary = LD.primaryGroups();
-    const more = LD.moreModules();
     const html = (S().diagnosed ? homeLink : "") + lockNote + primary.map(g => `
       <div class="nav-group">
         <div class="nav-group-title">${g.group}</div>
         ${g.items.map(m => navItem(m, curRoute)).join("")}
-      </div>`).join("") + (more.length ? `
-      <details class="nav-more" id="navMore"${more.some(m => m.route === curRoute) ? " open" : ""}>
-        <summary>更多工具 <em>${more.length}</em></summary>
-        <div class="nav-more-list">${more.map(m => navItem(m, curRoute)).join("")}</div>
-      </details>` : "");
+      </div>`).join("");
     if (foot) foot.insertAdjacentHTML("beforebegin", html);
     else sidebar.insertAdjacentHTML("beforeend", html);
     document.querySelectorAll("[data-mobile-route]").forEach(a => a.onclick = e => {
@@ -590,8 +582,6 @@
     if (nm) nm.classList.remove("show");
     const menu = document.getElementById("menuBtn");
     if (menu) menu.setAttribute("aria-expanded", "false");
-    const navMore = document.getElementById("navMore");
-    if (navMore && [...navMore.querySelectorAll(".nav-item")].some(n => n.dataset.route === route)) navMore.open = true;
     LD.Store.visit(route === "home" ? "diagnose" : route);
     host.classList.remove("view-enter");
     void host.offsetWidth;
