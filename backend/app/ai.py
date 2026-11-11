@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from . import cache, llm, asr
 from .auth import get_db
 from .config import settings
-from .schemas import ChatTurn, CorrectReq, InterviewEvalReq, TranslateReq
+from .schemas import (ChatTurn, CorrectReq, InterviewEvalReq, TranslateReq,
+                      InitialAssessmentIn, RecommendIn, SaveIn, ReportIn)
 from .security import account_from_request, accounts_exist, consume_ai_quota
 
 
@@ -181,3 +182,68 @@ def _compose_prompt(scene_id: str, persona: str = "") -> str:
     base = SCENE_PROMPTS.get(scene_id, SCENE_PROMPTS["aps"])
     extra = PERSONA_PROMPTS.get((persona or "").strip(), "")
     return base + ("\n" + extra if extra else "")
+
+
+# ---------- B5 AI 练习契约（aiPractice 5 端点） ----------
+# 契约对齐小站 aiPractice：initial-assessment → recommend → session(前端组装) → save → report。
+# 服务端只组「考点清单」（skill 键 + 题型 id）；题目内容由前端按 skill 从词库取。
+# 题型注册表镜像（与 src/core/exercise.js 交叉引用；改一处需同步另一处）：
+#   select_genus/conjugate/select_case/translate_de_zh/translate_zh_de/listen_choice/
+#   listen_gap/listen_full/listen_dialog/speak_repeat/speak_shadow/word_recall/
+#   match_pairs/spell_word/read_cloze/read_comprehension/write_sentence/char_trace/
+#   article_table/quick_quiz
+
+SKILL_POOL = {
+    "assessment": ["v:Haus", "v:Zeit", "art:der", "verb:sein", "prep:in", "gender:Kind", "v:Arbeit", "v:Jahr"],
+    "vocab": ["v:{w}"], "grammar": ["art:{w}", "verb:{w}", "prep:{w}", "gender:{w}"],
+    "listening": ["hear:{w}"], "mixed": ["v:{w}", "art:{w}", "hear:{w}"],
+}
+
+
+def _draw_skills(kind: str, count: int, seed: int, weak: list[dict]) -> list[dict]:
+    """确定性抽考点：assessment 按 seed 轮转；recommend 按弱点 acc 升序。"""
+    items = []
+    if kind == "recommend" and weak:
+        ranked = sorted(weak, key=lambda x: float(x.get("acc", 100)))[:count]
+        for w in ranked:
+            items.append({"skill": w.get("key", ""), "type": "word_recall", "acc": w.get("acc", 0)})
+        return items
+    pool = SKILL_POOL.get(kind, SKILL_POOL["assessment"])
+    for i in range(count):
+        items.append({"skill": pool[(seed + i) % len(pool)], "type": "word_recall", "acc": None})
+    return items
+
+
+@router.post("/practice/initial-assessment")
+async def initial_assessment(req: InitialAssessmentIn):
+    """诊断出题：返回考点清单（确定性 mock；配置 LLM 不改变此端点形状）。"""
+    return {"source": "mock", "seed": req.seed,
+            "items": _draw_skills("assessment", req.count, req.seed, [])}
+
+
+@router.post("/practice/recommend")
+async def recommend(req: RecommendIn):
+    """弱点推荐：按 acc 升序取考点。"""
+    return {"source": "mock",
+            "items": _draw_skills("recommend", req.count, 0, req.weakPoints)}
+
+
+@router.post("/practice/save")
+async def save(req: SaveIn):
+    """作答保存 + 客观题判分（前端传 items 含正确答案由前端判；此处只汇总统计与降级标记）。"""
+    total = len(req.items)
+    graded = sum(1 for it in req.items if it.answer)
+    subjective = [it.id for it in req.items if it.type == "write_sentence"]
+    out = {"sessionId": req.sessionId, "total": total, "answered": graded,
+           "subjective": subjective, "graded": graded > 0}
+    if subjective and not settings.llm_base_url:
+        out["llmGrade"] = {"graded": False, "reason": "no-llm"}
+    return out
+
+
+@router.post("/practice/report")
+async def report(req: ReportIn):
+    """报告：模板化汇总（无 LLM 也返回基础统计结构；LLM 增强留下一批次）。"""
+    return {"sessionId": req.sessionId, "template": True,
+            "sections": ["accuracy", "speed", "weakness-update"],
+            "advice": "基于本次作答的模板化建议（LLM 增强通道未配置）" if not settings.llm_base_url else "LLM 报告通道就绪"}

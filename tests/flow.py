@@ -14,16 +14,16 @@ def test_home_cover(page):
 
 
 def test_nav_module_count(page):
-    """诊断完成后侧栏保留 13 个主入口（3.26 起含「德语特色」）；「更多工具」组已按 3.25.0 移除"""
-    assert page.locator(".nav-item").count() == 13
+    """诊断完成后侧栏保留 14 个主入口（3.27 起含「德语特色」「AI 练习」）；「更多工具」组已按 3.25.0 移除"""
+    assert page.locator(".nav-item").count() == 14
     assert page.locator(".nav-more .nav-item").count() == 0
     assert page.locator("#navMore").count() == 0
 
 
 def test_nav_groups(page):
-    """主入口分 3 组；「更多工具」折叠组不再出现"""
+    """主入口按注册表 4 组（AI 练习进「智能内核」组，该组首次有成员）；「更多工具」折叠组不再出现"""
     titles = page.locator(".nav-group-title").all_inner_texts()
-    assert titles == ["学习闭环", "沉淀与复盘", "场景实战"]
+    assert titles == ["学习闭环", "沉淀与复盘", "智能内核", "场景实战"]
     assert page.locator("#navMore").count() == 0
 
 
