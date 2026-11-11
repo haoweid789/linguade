@@ -14,8 +14,8 @@ def test_home_cover(page):
 
 
 def test_nav_module_count(page):
-    """诊断完成后侧栏保留 12 个主入口；「更多工具」组已按 3.25.0 移除"""
-    assert page.locator(".nav-item").count() == 12
+    """诊断完成后侧栏保留 13 个主入口（3.26 起含「德语特色」）；「更多工具」组已按 3.25.0 移除"""
+    assert page.locator(".nav-item").count() == 13
     assert page.locator(".nav-more .nav-item").count() == 0
     assert page.locator("#navMore").count() == 0
 
