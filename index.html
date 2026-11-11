@@ -41,7 +41,6 @@
       <div data-page-node-id="D0mdx1pKgWkBsxRbvWYL1c" class="brand-logo"><!--pnid:2Lwf7ymsJLIAP5vVMUORqP-->DE</div>
       <div data-page-node-id="VG9MQdqxCemiWc4zboYMwt" class="brand-text">
         <strong data-page-node-id="bskdavabVCe2VPmFtx8WdW"><!--pnid:a2vsuWtLOp5zLNM9b0cEtJ-->LinguaDE</strong>
-        <span data-page-node-id="tYRpy7F02t8Zf71CLsQgwl"><!--pnid:kxUSAEYOvdcjMBgWoggWV4-->AI 多模态双语 · 留德自适应学习陪伴系统</span>
       </div>
     </div>
     <div data-page-node-id="7bGqsi9iFJg88DvOU7Jbry" class="topbar-right">
@@ -60,10 +59,6 @@
     <nav data-page-node-id="YSbsWWrKAnGp6kmSFjsNI4" class="sidebar" id="sidebar">
     <!--pnid:navplaceholder--><!-- 导航由 src/core/router.js 依 core/manifest.js 动态渲染 -->
       <div data-page-node-id="AvqLNoa26IHLcUaVa00OqF" class="nav-foot">
-        <div data-page-node-id="mP86tgwRJD9d6SZyGcptT2" class="pbar-wrap">
-          <div data-page-node-id="jvtsunijAmu66pvBjiKEhd" class="pbar-label"><!--pnid:CaX0q4vaFL9KKWnnkq696G-->模块就绪度 <span><span id="readyCount">0/0</span> · <span data-page-node-id="nLA3vRvEQKKDo9DN8hVhoo" id="readyPct"><!--pnid:eNJEutfGlLU4T5kpDH43br-->0%</span></span></div>
-          <div data-page-node-id="wLmN5gVHSFX9bWFAqH2hRy" class="pbar"><div data-page-node-id="5x79K6neMW2VoGdlTzrt7f" class="pbar-in" id="readyBar" style="width:0%"></div></div>
-        </div>
         <button data-page-node-id="5LpmHJlJr86MWqq8fQ7mUs" class="btn btn-ghost btn-block" id="syncBtn"><!--pnid:6OObxTB6VRVc4paJEsvdoq--><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg> 同步到学习云</button>
       </div>
     </nav>
@@ -76,6 +71,22 @@
 
   <!-- 移动端导航遮罩（配合侧栏抽屉化，桌面端隐藏） -->
   <div class="nav-mask" id="navMask"></div>
+
+  <!-- 移动端快捷导航：只放最高频四步；学练用底部抽屉承载全部学习模块 -->
+  <nav class="mobile-tabs" id="mobileTabs" aria-label="移动端快捷导航">
+    <a class="mobile-tab" href="#home" data-mobile-route="home"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg><span>今天</span></a>
+    <a class="mobile-tab" href="#learn" data-mobile-route="learn" aria-haspopup="dialog" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>学练</span></a>
+    <a class="mobile-tab" href="#notebook" data-mobile-route="notebook"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M16 2v20M2 6h4M2 10h4M2 14h4M2 18h4"/></svg><span>复盘</span></a>
+    <a class="mobile-tab" href="#plan" data-mobile-route="plan"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/></svg><span>计划</span></a>
+  </nav>
+  <div class="learn-mask" id="learnMask" hidden></div>
+  <section class="learn-sheet" id="learnSheet" hidden role="dialog" aria-modal="true" aria-labelledby="learnSheetTitle">
+    <div class="learn-sheet-head">
+      <div><h2 id="learnSheetTitle">学练</h2><p>选一个模块开始；今日任务会保留进度。</p></div>
+      <button type="button" class="icon-btn" id="learnClose" aria-label="关闭学练面板"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div id="learnSheetBody"></div>
+  </section>
 
   <!--pnid:77AyBZwNfqqjt7azGzv5M9--><!-- 设置抽屉 -->
   <div data-page-node-id="aTlV5ErYSvGPGB7DeIgQYk" class="drawer-mask" id="drawerMask"></div>
@@ -273,6 +284,7 @@
 <!--pnid:core01--><!-- 核心层：事件总线 / 模块注册表 -->
 <script src="src/core/bus.js"></script>
 <script src="src/core/registry.js"></script>
+<script src="src/core/srs.js"></script><!-- B2 FSRS 调度器：store 迁移与 engine 调度依赖 -->
 <script data-page-node-id="ukzlsQFNt1NS84E0CMydvB" src="src/store.js"></script>
 <script data-page-node-id="C3xejQGGQfmdRe1PDs2Tkm" src="src/engine.js"></script>
 <script src="src/phonetics.js"></script><!-- 德语音素引擎：G2P + 音素级对齐（3.6.0） -->

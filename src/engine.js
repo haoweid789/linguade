@@ -37,6 +37,15 @@
     c.iv = Math.min(c.iv, 180); // 上限 180 天
     c.due = Date.now() + c.iv * 86400000;
     s.cards[word] = c;
+    /* B2：同一作答同步写 FSRS 档案（主调度）；SM-2 cards 保留只读给沙盘/兼容 */
+    const Srs = window.LD && window.LD.Srs;
+    if (Srs) {
+      s.fsrs = s.fsrs || {};
+      const cur = s.fsrs[word] || Srs.initCard("word");
+      s.fsrs[word] = Srs.next(cur, q, Date.now());
+      s.notes = s.notes || {};
+      if (!s.notes[word]) s.notes[word] = { kind: "word", ref: word, createdAt: Date.now() };
+    }
     window.LD.Store.save();
     return c;
   }
@@ -93,9 +102,17 @@
 
   function mergedDue() {
     const s = S();
+    /* B2：FSRS 到期（主调度口径）——word 粒度按 due 升序；HLR 仅作补充（迁移期重叠兜底） */
+    const Srs = window.LD && window.LD.Srs;
+    const inLex = lexSet();
+    const fsrsDue = Srs
+      ? Object.keys(s.fsrs || {})
+          .filter(w => s.fsrs[w] && (s.fsrs[w].due || 0) <= Date.now() && inLex.has(w))
+          .sort((a, b) => (s.fsrs[a].due || 0) - (s.fsrs[b].due || 0))
+      : [];
     const hlrDue = hlrDueList().map(x => x.w);
     const due = dueList().sort((a, b) => (s.cards[a].due || 0) - (s.cards[b].due || 0));
-    return [...new Set([...hlrDue, ...due])];
+    return [...new Set([...fsrsDue, ...hlrDue, ...due])];
   }
 
   /* 今日队列的真实负担：预算、到期总数、今天排不下的（顺延）数量 */
@@ -132,15 +149,17 @@
     return "machine";
   }
 
-  /* 今日学习队列：HLR 濒临遗忘词（优先）+ 到期复习 + 自适应新词 */
-  function buildQueue(size) {
+  /* 今日学习队列：HLR 濒临遗忘词（优先）+ 到期复习 + 自适应新词
+     opts.reviewOnly：考前突击等场景只取到期复习，不再混入新词 */
+  function buildQueue(size, opts) {
     const budget = dailyBudget();
     size = Math.max(1, Math.min(size || budget, budget));
+    const reviewOnly = !!(opts && opts.reviewOnly);
     const s = S();
     // 合并去重：HLR 濒危词在前，SM-2 到期词随后；只取预算内的复习名额
     const { dueAll, reviewSlots } = splitBudget(size);
-    const dueMerged = dueAll.slice(0, reviewSlots);
-    const need = Math.max(0, size - dueMerged.length);
+    const dueMerged = dueAll.slice(0, reviewOnly ? size : reviewSlots);
+    const need = reviewOnly ? 0 : Math.max(0, size - dueMerged.length);
     const seen = new Set(dueAll);
     const names = window.LD_LEX_NAME_WORDS || new Set();
     /* 新词队列排除：已标注的复数变体（原形单独学）、纯专名（Ali / Rom）、粗口辱骂词（register=vulgar） */
@@ -211,11 +230,14 @@
      借鉴 Duolingo 公开论文（Settles & Meeder, ACL 2016）的间隔重复调度：
      回忆概率随「距上次练习的天数 Δ」指数衰减：p = 2^(-Δ/h)
      h 为该词在记忆中的半衰期（天）。核心规则：
-       - 答对：半衰期增长（记忆增强），增长系数随已练次数递减
+       - 答对：半衰期增长（记忆增强），前两次 ×1.9、之后 ×2.0
        - 答错：半衰期减半（记忆衰退），下限 0.5 天
        - 最佳练习时机：p 降到阈值以下（≈ 遗忘临界点），优先复习最濒临遗忘的词
      Duolingo 在 1300 万用户词条上验证：较 Leitner 固定规则预测误差降低 45%+。 */
-  const HLR = { initH: 1.0, growOk: 1.9, growLate: 1.35, dropWrong: 0.5, minH: 0.5, maxH: 365, dueAt: 0.9 };
+  /* 3.24 调参：90% 阈值下「再次到期 ≈ 0.152h」。旧常数（initH 1 / growLate 1.35）
+     让答对 5 次的词 1.4 天就又到期，词量一大复习就永远做不完（docs/ux-report-3.23-longterm.md §3.1）。
+     现在首次答对后约 1 天、之后约 2 / 4 / 8 / 15 / 30 天再见，接近常见间隔重复节奏。 */
+  const HLR = { initH: 3.5, growOk: 1.9, growLate: 2.0, dropWrong: 0.5, minH: 0.5, maxH: 365, dueAt: 0.9 };
 
   function hlrState(word) {
     const s = S();
@@ -230,7 +252,6 @@
     const st = hlrState(word);
     if (ok) {
       st.correct += 1;
-      // 越熟练增长越缓（边际递减），前期快速增强
       const g = st.correct <= 2 ? HLR.growOk : HLR.growLate;
       st.h = Math.min(HLR.maxH, st.h * g);
     } else {
@@ -439,62 +460,184 @@
     return { key: "final", nm: "考前突击", desc: "距考 7 天以内：只过高频词与错题本，停学新内容", daysLeft };
   }
 
+  /* 任务 ID 由「日期 + 模块 + 文案 + 分钟」派生：计划重排后旧勾选不会错绑到别的任务；
+     文案和时长不变时，多次渲染与刷新仍指向同一任务。 */
+  function planHash(str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(36);
+  }
+  function planTaskId(date, task) {
+    return "p_" + planHash(date + "|" + task.mod + "|" + task.text + "|" + task.min);
+  }
+  /* 按权重切分每日预算，确保各项分钟之和严格等于目标（不留“30 分钟排成 46 分钟”） */
+  function splitMinutes(total, weights) {
+    const sum = weights.reduce((a, b) => a + b, 0) || 1;
+    const out = weights.map(w => Math.max(1, Math.floor(total * w / sum)));
+    let rest = total - out.reduce((a, b) => a + b, 0);
+    let i = out.length - 1;
+    while (rest > 0) { out[i] += 1; rest--; i = (i - 1 + out.length) % out.length; }
+    return out;
+  }
+
   function makePlan(days) {
     days = days || 28;
     const s = S();
     const weak = weakPoints().weakest.map(w => w.key);
-    const daily = s.profile.dailyMin || 30;
-    const due = window.LD.Engine.dueCount();
+    const daily = Math.max(10, s.profile.dailyMin || 30);
     const nameMap = { vocab: "词汇", grammar: "语法", reading: "阅读", listening: "听力", speaking: "口语", writing: "写作" };
     const phase = examPhase(s.profile.examDate);
-    const focus = weak.length ? weak.slice(0, 2) : ["vocab", "grammar"];
+    /* 每天已固定排一条词汇任务；薄弱项里的 vocab 再排一次就成了「一天背两次词」。
+       去掉 vocab 后不足两项时，用语法 / 阅读 / 听力补齐。 */
+    const focus = [...new Set([...weak.filter(k => k !== "vocab"), "grammar", "reading", "listening"])].slice(0, 2);
+    const beginner = ["A1", "A2"].includes(s.profile.level);
 
     const slots = {
       vocab: ["新词 15 个＋复习", "例句听写 5 句"],
       grammar: ["句法纠错 8 句", "从句语序专项 5 题"],
-      reading: ["阅读理解 1 篇（限时）", "精读划长难句 1 篇"],
+      reading: [beginner ? "阅读理解 1 篇" : "阅读理解 1 篇（限时）", "精读划长难句 1 篇"],
       listening: ["影子跟读 1 组（10 句）", "听写填空 6 题"],
-      speaking: ["跟读评分 5 句", "德语对话室 1 轮"],
+      speaking: ["跟读评分 5 句", "德语对话室 1 次（至少 3 轮对话）"],
       writing: ["主题写作 150 词", "用词典回暖错题 5 条"]
     };
-    // 每日：单词(基础) + 主薄弱项 + 次薄弱项
+    /* 每日 100% 预算：
+       常规日 = 词汇 40% + 主薄弱 35% + 次薄弱 25%
+       复盘日 = 词汇 40% + 主薄弱 35% + 周复盘 25%（复盘替换次薄弱）
+       考前 7 天 = 词汇 25% + 主薄弱 30% + 次薄弱 20% + 考前简报 25% */
+    const final = phase.key === "final";
+    const weights = final ? [0.25, 0.3, 0.2, 0.25] : [0.4, 0.35, 0.25];
     const plan = [];
-    const base = Math.max(10, Math.round(daily * 0.4));
-    const newWordQuota = phase.key === "final" ? 0 : phase.key === "sprint" ? 5 : 10;
     for (let i = 0; i < days; i++) {
       const d = new Date();
       d.setDate(d.getDate() + i);
       const date = (window.LD.Store && window.LD.Store.dayKey) ? window.LD.Store.dayKey(d) : d.toISOString().slice(0, 10);
+      const reviewDay = !final && i % 7 === 6;
+      const mins = splitMinutes(daily, weights);
+      const vocabMin = mins[0];
+      const vocabWords = Math.max(4, Math.round(vocabMin / 1.2));
       const tasks = [];
-      tasks.push({ mod: "vocab", text: `词汇配额：到期复习 ${Math.min(due + i * 3, 25)} 个${newWordQuota ? ` + 新学 ${newWordQuota} 个` : "（考前突击，停学新词）"}`, min: base });
-      focus.forEach((f, k) => {
+      const specFor = (mod, text) => {
+        if (mod === "vocab") return { mode: "vocab", target: vocabWords, minAnswered: vocabWords, evidence: "词汇自评" };
+        if (mod === "reading") return { mode: "reading", target: 1, minAnswered: 1, timed: /限时/.test(text), evidence: "阅读作答" };
+        if (mod === "listening") {
+          if (/影子跟读/.test(text)) return { mode: "shadow", target: 10, minAnswered: 10, evidence: "跟读评分" };
+          if (/听写填空/.test(text)) return { mode: "dictation", target: 6, minAnswered: 6, evidence: "听写作答" };
+          if (/整句听写/.test(text)) return { mode: "diktat", target: 6, minAnswered: 6, evidence: "听写作答" };
+          if (/对话/.test(text)) return { mode: "dialog", target: 1, minAnswered: 1, evidence: "对话作答" };
+          return { mode: "repeat", target: 5, minAnswered: 5, evidence: "复述评分" };
+        }
+        if (mod === "speaking") {
+          if (/对话室/.test(text)) return { mode: "chat", target: 3, minAnswered: 3, evidence: "对话报告" };
+          return { mode: "speech", target: 5, minAnswered: 5, evidence: "口语评分" };
+        }
+        if (mod === "grammar") {
+          const n = /8\s*句/.test(text) ? 8 : /5\s*题/.test(text) ? 5 : 1;
+          return { mode: "grammar", target: n, minAnswered: n, evidence: "语法诊断" };
+        }
+        if (mod === "writing") return { mode: "writing", target: 1, minAnswered: 1, evidence: "写作提交" };
+        if (mod === "review") return { mode: "review", target: 1, minAnswered: 1, evidence: "复盘确认" };
+        if (mod === "mockexam") return { mode: "mockexam", target: 1, minAnswered: 1, evidence: "模考记录" };
+        return { mode: mod, target: 1, minAnswered: 1, evidence: "练习完成" };
+      };
+      const vocabTask = {
+        mod: "vocab",
+        text: final ? `考前复习 ${vocabWords} 个到期词（停学新词）` : `词汇练习 ${vocabWords} 张（到期优先）`,
+        min: vocabMin,
+        words: vocabWords,
+        reviewOnly: final
+      };
+      vocabTask.spec = specFor("vocab", vocabTask.text);
+      tasks.push(vocabTask);
+      const focusCount = final ? 2 : (reviewDay ? 1 : 2);
+      /* 冲刺期（距考 7–30 天）每周一次模考，替换当天的次薄弱项 */
+      const mockDay = phase.key === "sprint" && !reviewDay && i % 7 === 3;
+      for (let k = 0; k < focusCount; k++) {
+        if (mockDay && k === 1) {
+          const t = { mod: "mockexam", route: "mockexam", text: "全真模考 1 套（限时，可分节做）", min: mins[k + 1] };
+          t.spec = specFor("mockexam", t.text);
+          tasks.push(t);
+          continue;
+        }
+        const f = focus[k] || focus[0];
         const pool = slots[f] || slots.vocab;
-        const pick = pool[i % pool.length];
-        tasks.push({ mod: f, text: pick, min: Math.round(daily * (k === 0 ? 0.35 : 0.25)) });
-      });
-      if (phase.key === "final") {
-        tasks.push({ mod: "review", text: "考前 briefing：过一遍错题本与高频词，早睡不熬夜", min: Math.round(daily * 0.25) });
-      } else if (i % 7 === 6) {
-        tasks.push({ mod: "review", text: "本周复盘：重做错题本中未掌握的条目", min: Math.round(daily * 0.3) });
+        const text = pool[i % pool.length];
+        /* 口语槽里的“对话室”要落到 chat，不能一律映射到跟读评分 */
+        const t = { mod: f, route: f === "speaking" && text.includes("对话室") ? "chat" : "", text, min: mins[k + 1] };
+        t.spec = specFor(f, text);
+        tasks.push(t);
       }
+      if (final) {
+        const t = { mod: "review", text: "考前 briefing：过一遍错题本与高频词，早睡不熬夜", min: mins[3] };
+        t.spec = specFor("review", t.text);
+        tasks.push(t);
+      } else if (reviewDay) {
+        const t = { mod: "review", text: "本周复盘：重做错题本中未掌握的条目", min: mins[2] };
+        t.spec = specFor("review", t.text);
+        tasks.push(t);
+      }
+      tasks.forEach(t => { t.id = planTaskId(date, t); });
       plan.push({ date, week: Math.floor(i / 7) + 1, tasks, focus: focus.map(f => nameMap[f] || f) });
     }
-    return { generatedAt: Date.now(), days, daily, phase, focus: focus.map(f => nameMap[f] || f), plan };
+    return { version: 5, generatedAt: Date.now(), days, daily, phase, focus: focus.map(f => nameMap[f] || f), plan };
   }
 
-  /* 首周计划：诊断后生成 7 天排期，缓存进本地档案；
-     画像 / 每日时长 / 考试日期变化，或今天已不在计划窗口内时自动重排 */
-  function firstWeekPlan(force) {
+  /* 计划单一数据源：先生成 28 天基础排期，7 / 14 / 28 天都从同一份数组切片。
+     这样首页首周、计划页周期切换和跨端合并看到的是同一批任务，不会每次渲染重抽。 */
+  function planBase(force) {
     const s = S();
     const sig = [s.profile.level, s.profile.dailyMin, s.profile.examDate, s.profile.exam].join("|");
     const today = (window.LD.Store && window.LD.Store.dayKey) ? window.LD.Store.dayKey() : new Date().toISOString().slice(0, 10);
-    const fw = s.firstWeek;
-    const valid = fw && fw.sig === sig && Array.isArray(fw.plan) && fw.plan.some(d => d.date === today);
-    if (!force && valid) return fw;
-    const p = makePlan(7);
-    s.firstWeek = { generatedAt: Date.now(), sig, daily: p.daily, focus: p.focus, plan: p.plan };
+    const base = s.planBase;
+    const valid = base && base.version === 5 && base.sig === sig && Array.isArray(base.plan)
+      && base.plan.length >= 28
+      && base.plan.every(d => Array.isArray(d.tasks) && d.tasks.every(t => t && t.id && t.spec))
+      && base.plan.some(d => d.date === today);
+    if (!force && valid) return base;
+    const p = makePlan(28);
+    s.planBase = { version: 5, generatedAt: Date.now(), sig, daily: p.daily, phase: p.phase, focus: p.focus, plan: p.plan };
     if (window.LD.Store && window.LD.Store.save) window.LD.Store.save();
-    return s.firstWeek;
+    return s.planBase;
+  }
+  function planForDays(days, force) {
+    const base = planBase(force);
+    const n = Math.max(1, Math.min(28, +days || 7));
+    return {
+      version: 5,
+      generatedAt: base.generatedAt,
+      days: n,
+      daily: base.daily,
+      phase: base.phase,
+      focus: base.focus,
+      plan: base.plan.slice(0, n)
+    };
+  }
+  /* 首周缓存保留给旧页面；内容来自同一份 planBase，不再单独 makePlan(7) */
+  function firstWeekPlan(force) {
+    const s = S();
+    const base = planBase(force);
+    const fw = {
+      version: 5,
+      generatedAt: base.generatedAt,
+      sig: base.sig,
+      daily: base.daily,
+      focus: base.focus,
+      plan: base.plan.slice(0, 7)
+    };
+    const old = s.firstWeek;
+    if (force || !old || old.generatedAt !== fw.generatedAt || old.sig !== fw.sig) {
+      s.firstWeek = fw;
+      if (window.LD.Store && window.LD.Store.save) window.LD.Store.save();
+      return fw;
+    }
+    return old;
+  }
+  function todayPlan() {
+    const fw = firstWeekPlan();
+    const today = (window.LD.Store && window.LD.Store.dayKey) ? window.LD.Store.dayKey() : new Date().toISOString().slice(0, 10);
+    return { firstWeek: fw, entry: fw.plan.find(d => d.date === today) || fw.plan[0] || null };
   }
 
   /* ============ 8. BKT 贝叶斯知识追踪 ============
@@ -785,10 +928,37 @@
   window.LD.Engine = {
     rate, getCard, dueList, buildQueue, entryOf, nextDifficulty,
     dailyBudget, backlogStats, deferDue, mergedDue,
-    weakPoints, radarData, scoreSpeech, hitRatio, makePlan, firstWeekPlan, LEVELS,
+    weakPoints, radarData, scoreSpeech, hitRatio, makePlan, planBase, planForDays, firstWeekPlan, todayPlan, planTaskId, LEVELS,
     bktUpdate, bktState, bktPredict, masterySummary, fitToExam, examQueue, BKT,
     examPhase, hlrUpdate, hlrState, hlrRecall, hlrDueList, hlrBand, HLR, orphanDue, lexSet,
     sandboxSim, sandboxVerdict, mulberry32, fsrsInterval, FSRS_DECAY, FSRS_FACTOR,
-    dueCount: () => dueList().length
+    /* B2 FSRS 调度查询（7 粒度统一入口；word 已由 rate 自动维护） */
+    fsrsCard: (id, kind) => (S().fsrs || {})[id] || (window.LD.Srs ? window.LD.Srs.initCard(kind || "word") : null),
+    fsrsDue: kind => {
+      const Srs = window.LD && window.LD.Srs;
+      if (!Srs) return [];
+      const s = S();
+      return Object.keys(s.fsrs || {})
+        .filter(id => s.fsrs[id] && (!kind || s.fsrs[id].kind === kind) && (s.fsrs[id].due || 0) <= Date.now())
+        .sort((a, b) => (s.fsrs[a].due || 0) - (s.fsrs[b].due || 0));
+    },
+    fsrsRecall: id => {
+      const Srs = window.LD && window.LD.Srs;
+      return Srs ? Srs.cardRecall((S().fsrs || {})[id], Date.now()) : 0;
+    },
+    registerNote: (id, kind, ref) => {
+      const s = S();
+      s.notes = s.notes || {};
+      if (!s.notes[id]) s.notes[id] = { kind: kind || "word", ref: ref || id, createdAt: Date.now() };
+      s.fsrs = s.fsrs || {};
+      if (!s.fsrs[id]) {
+        const Srs = window.LD && window.LD.Srs;
+        s.fsrs[id] = Srs ? Srs.initCard(kind || "word") : { kind: kind || "word", stability: 0, difficulty: 0, reps: 0, lapses: 0, last: 0, due: 0 };
+      }
+      window.LD.Store.save();
+      return s.fsrs[id];
+    },
+    /* 全站唯一的「待复习」口径：FSRS 到期（主）∪ HLR 濒危（迁移兜底）∪ SM-2 到期（只读兼容） */
+    dueCount: () => mergedDue().length
   };
 })();

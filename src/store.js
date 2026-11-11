@@ -6,7 +6,7 @@
   const DB_STORE = "snapshots";
 
   const DEF = {
-    version: 3,
+    version: 4,
     updatedAt: 0,
     lastExportAt: 0,
     profile: {
@@ -16,7 +16,9 @@
     },
     open_id: "",          // 设备标识：后端契约必填字段（chat / interview / sync）
     cfg: { apiBase: "", apiKey: "", model: "", backend: "", theme: "light", llmOn: false, notify: false, retention: 0.9, gamify: true, serifReading: false },
-    cards: {},          // word -> {ef, iv, due, reps, lapses, ok, bad, history:[]}
+    cards: {},          // 旧 SM-2 档案（v4 起只读，保留给沙盘/兼容；调度走 fsrs）
+    fsrs: {},           // B2 FSRS 调度档案：word/句/字符/… 粒度 -> {kind, stability, difficulty, reps, lapses, last, due}
+    notes: {},          // B2 note 注册表：id -> {kind, ref, createdAt}
     log: [],            // 逐题作答流水
     wrong: [],          // 错题本
     wordbank: [],       // 对话生词本：{id, de, ctx, scene, zh, t, known}
@@ -97,9 +99,34 @@
       const value = parsed && parsed[k];
       data[k] = Object.assign({}, DEF[k], value && typeof value === "object" && !Array.isArray(value) ? value : {});
     });
-    ["cards", "daily", "chats", "chatActive", "timelineDone", "path", "visited", "contentPacksImported", "writingDrafts", "readingDone", "planDone"].forEach(k => {
+    ["cards", "daily", "chats", "chatActive", "timelineDone", "path", "visited", "contentPacksImported", "writingDrafts", "readingDone", "planDone", "fsrs", "notes"].forEach(k => {
       if (!data[k] || typeof data[k] !== "object" || Array.isArray(data[k])) data[k] = {};
     });
+    /* B2 迁移：v3（HLR 调度）→ v4（FSRS）。HLR 档案换算为 FSRS 初始档案：
+       stability ≈ h / ln2（半衰期→时间常数），difficulty 固定 5（无历史难度信息），
+       reps/lapses 沿用 correct/wrong，last 沿用，due 由 last + 现有节奏推（不晚于 last+1 天）。
+       旧 SM-2 cards 原样保留（只读）。迁移幂等：已有 fsrs 档案不覆盖。 */
+    if (!(parsed && parsed.version >= 4)) {
+      const Srs = window.LD && window.LD.Srs;
+      const src = (parsed && parsed.hlr) || {};
+      const now = Date.now();
+      Object.keys(src).forEach(w => {
+        if (data.fsrs[w]) return;                       // 幂等：已迁过不覆盖
+        const h = src[w];
+        if (!h || !Number.isFinite(+h.h) || !Number.isFinite(+h.last)) return;
+        const S = Math.min(365, Math.max(0.5, +h.h / Math.LN2));
+        data.fsrs[w] = {
+          kind: "word",
+          stability: S,
+          difficulty: 5,
+          reps: +h.correct || 0,
+          lapses: +h.wrong || 0,
+          last: +h.last,
+          due: Math.min(now, +h.last + 86400000)
+        };
+      });
+      data.version = 4;
+    }
     /* 不把 DEF.planDone 的引用带进解析结果，避免一次迁移污染后续默认档案 */
     data.planDone = Object.assign({}, data.planDone);
     Object.keys(data.planDone).forEach(k => {
@@ -130,6 +157,18 @@
       const c = data.cards[w];
       if (!c || typeof c !== "object" || Array.isArray(c) || !Number.isFinite(+c.due)) delete data.cards[w];
       else { c.reps = +c.reps || 0; c.ok = +c.ok || 0; c.bad = +c.bad || 0; c.lapses = +c.lapses || 0; c.ef = Number.isFinite(+c.ef) ? +c.ef : 2.5; c.iv = +c.iv || 0; if (!Array.isArray(c.history)) c.history = []; }
+    });
+    /* B2 档案清洗：fsrs 元素级校验（坏元素只丢该条，不动好数据） */
+    Object.keys(data.fsrs).forEach(w => {
+      const c = data.fsrs[w];
+      if (!c || typeof c !== "object" || Array.isArray(c) ||
+          !Number.isFinite(+c.stability) || !Number.isFinite(+c.last) || !Number.isFinite(+c.due)) {
+        delete data.fsrs[w];
+      } else {
+        c.kind = typeof c.kind === "string" && c.kind ? c.kind : "word";
+        c.difficulty = Number.isFinite(+c.difficulty) ? +c.difficulty : 5;
+        c.reps = +c.reps || 0; c.lapses = +c.lapses || 0;
+      }
     });
     if (data.hlr != null) {
       if (typeof data.hlr !== "object" || Array.isArray(data.hlr)) data.hlr = {};
@@ -171,7 +210,7 @@
       });
       data.bestStreak = best;
     }
-    data.version = 3;
+    data.version = 4;
     return data;
   }
 
@@ -208,7 +247,7 @@
   }
 
   function save() {
-    state.version = 3;
+    state.version = 4;
     state.updatedAt = Date.now();
     const serialized = JSON.stringify(state);
     let previous = null;
@@ -943,6 +982,16 @@
         const cur = out.hlr[w], nxt = b.hlr[w];
         if (!cur) { out.hlr[w] = nxt; added++; return; }
         if ((+nxt.last || 0) > (+cur.last || 0) || ((+nxt.last || 0) === (+cur.last || 0) && +nxt.correct > +cur.correct)) { out.hlr[w] = nxt; updated++; }
+      });
+      /* B2 FSRS 档案：按词取「更晚练习过」的那份（口径同 cards） */
+      Object.keys(b.fsrs || {}).forEach(w => {
+        const cur = out.fsrs[w], nxt = b.fsrs[w];
+        if (!cur) { out.fsrs[w] = nxt; added++; return; }
+        if ((+nxt.last || 0) > (+cur.last || 0)) { out.fsrs[w] = nxt; updated++; }
+      });
+      /* B2 note 注册表：按 id 取并集（先到先得，不覆盖已有） */
+      Object.keys(b.notes || {}).forEach(id => {
+        if (!out.notes[id]) { out.notes[id] = b.notes[id]; }
       });
 
       /* 学习流水：按 (时间, 类型, 题目) 去重后合并 */
