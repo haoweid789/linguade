@@ -32,7 +32,7 @@
         <div class="page-head"><h1>学情分析</h1>
           <p>数据驱动的学习闭环看板 · 全部数据来自本地学习记录${s.cfg.backend ? "，并可同步至后端" : ""}</p></div>
         <div class="grid g4" style="margin-bottom:14px">
-          <div class="card card-pad stat"><div class="k">累计学习</div><div class="v">${totalMin}<small>分钟</small></div><div class="s">连续 ${window.LD.Store.streak()} 天 · 最长 ${s.bestStreak || 0} 天${(s.freezes || 0) > 0 ? ` · ❄ ${s.freezes}` : ""}</div></div>
+          <div class="card card-pad stat"><div class="k">累计学习</div><div class="v">${totalMin}<small>分钟</small></div><div class="s">连续 ${window.LD.Store.streak()} 天 · 最长 ${s.bestStreak || 0} 天${(s.freezes || 0) > 0 ? ` · ❄ 冻结×${s.freezes}` : ""}${s.revive && Date.now() < s.revive.until ? ` · 复活窗口剩 ${Math.max(1, Math.ceil((s.revive.until - Date.now()) / 3600000))}h` : ""}</div></div>
           <div class="card card-pad stat"><div class="k">今日进度</div><div class="v">${Math.min(today, target)}<small>/${target}分</small></div><div class="s"><div class="pbar" style="margin-top:5px"><div class="pbar-in" style="width:${Math.min(100, today / target * 100)}%"></div></div></div></div>
           <div class="card card-pad stat"><div class="k">累计作答</div><div class="v">${totalLog}<small>题</small></div><div class="s">总正确率 ${acc}%</div></div>
           <div class="card card-pad stat"><div class="k">待复习词条</div><div class="v">${due}</div><div class="s">间隔重复队列</div></div>
@@ -60,14 +60,16 @@
         </div>
         <div class="card card-pad" style="margin-bottom:14px">
           <h2 style="margin:0 0 10px;font-size:13.5px">成就徽章 <span class="tag">${badges.filter(b => b.got).length} / ${badges.length}</span></h2>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
-            ${badges.map(b => `
-              <div style="padding:10px;border-radius:10px;border:1px solid ${b.got ? "var(--brand)" : "var(--line)"};background:${b.got ? "var(--brand-soft)" : "var(--panel-2)"};opacity:${b.got ? 1 : .55}">
-                <div class="badge-ic" style="line-height:1">${b.got ? window.LD.icon(b.ic) : window.LD.icon("lock")}</div>
-                <div style="font-size:12.5px;font-weight:600;margin-top:5px">${b.nm}</div>
-                <div style="font-size:12px;color:var(--text-3);margin-top:2px;line-height:1.5">${b.desc}</div>
-              </div>`).join("")}
-          </div>
+          ${[["已解锁", badges.filter(b => b.got)], ["未解锁", badges.filter(b => !b.got)]].map(([grp, list]) => list.length ? `
+            <div style="font-size:12px;color:var(--text-3);margin:8px 0 5px">${grp}（${list.length}）</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
+              ${list.map(b => `
+                <div style="padding:10px;border-radius:10px;border:1px solid ${b.got ? "var(--brand)" : "var(--line)"};background:${b.got ? "var(--brand-soft)" : "var(--panel-2)"};opacity:${b.got ? 1 : .55}">
+                  <div class="badge-ic" style="line-height:1">${b.got ? window.LD.icon(b.ic) : window.LD.icon("lock")}</div>
+                  <div style="font-size:12.5px;font-weight:600;margin-top:5px">${b.nm}</div>
+                  <div style="font-size:12px;color:var(--text-3);margin-top:2px;line-height:1.5">${b.desc}</div>
+                </div>`).join("")}
+            </div>` : "").join("")}
           <div class="hint" style="margin-top:8px">徽章记录里程碑（连胜 / 词汇量 / 模块覆盖 / 特殊时段学习），全部本地保存；连胜冻结与复活记录计入「不屈连胜」。</div>
         </div>
         <div class="card card-pad">

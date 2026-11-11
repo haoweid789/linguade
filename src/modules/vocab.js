@@ -285,6 +285,7 @@
         <div class="fin-ico">${window.LD.icon("check")}</div>
         <h2 style="margin:10px 0 4px">本轮完成</h2>
         <div style="color:var(--text-3)">${done.length} 词 · 自评想起 ${okN} · 用时 ${Math.floor(ms / 60)} 分 ${ms % 60} 秒</div>
+        <div style="color:var(--text-3);font-size:12.5px;margin-top:4px">今日已学 ${window.LD.Store.todayMinutes()} 分钟（会话制）</div>
 
         ${planned
           ? window.LD.FirstWeek.receipt(run, {

@@ -1,66 +1,96 @@
 /* 模块 7 · 自适应学习计划：按薄弱项 × 每日时长 × 到期复习量动态生成四周日程 */
 (function () {
   const S = () => window.LD.Store.s, E = () => window.LD.Engine;
-  let days = 28;
-  let planTab = "path";
+  let days = 7;
+  let planTab = "schedule";
   let pathQuiz = null;
 
   const Mod = {
     title: "自适应计划",
-    desc: "引擎依据能力画像与每日可用时长，生成并滚动更新未来四周的训练日程",
+    desc: "引擎依据能力画像与每日可用时长，生成并滚动更新训练日程",
     render(host, ctx) {
       window.LD.Store.visit("plan");
-      const plan = E().makePlan(days);
+      /* 从首页「查看本周计划」或日期格进入时，直接落到对应日期的日程。
+         直接点侧栏仍先看学习路径，避免打断原有使用习惯。 */
+      let focusDate = "";
+      try {
+        focusDate = sessionStorage.getItem("linguade.planFocus") || "";
+        sessionStorage.removeItem("linguade.planFocus");
+      } catch (e) { }
+      if (focusDate) { planTab = "schedule"; days = 7; }
+      const plan = E().planForDays(days);
       S().plan = plan; window.LD.Store.save();
       const phase = plan.phase || E().examPhase(S().profile.examDate);
       const today = window.LD.Store.dayKey();
       const totalMin = plan.plan.reduce((a, d) => a + d.tasks.reduce((x, t) => x + t.min, 0), 0);
-      const doneMap = JSON.parse(localStorage.getItem("linguade.planDone") || "{}");
+      const tl = window.LD.Timeline ? window.LD.Timeline.status() : null;
+      const daysLeft = S().profile.examDate ? Math.max(0, Math.ceil((new Date(S().profile.examDate + "T23:59:59") - new Date()) / 86400000)) : null;
 
       host.innerHTML = `
         <div class="page-head"><h1>自适应学习计划</h1>
-          <p>生成时间 ${new Date(plan.generatedAt).toLocaleString("zh-CN")} · 每日 ${plan.daily} 分钟 · 四周合计约 ${Math.round(totalMin / 60)} 小时</p></div>
-        ${timelineCard()}
+          <p>每日 ${plan.daily} 分钟 · ${days} 天合计约 ${Math.round(totalMin / 60 * 10) / 10} 小时 <button class="btn" id="focus5" style="margin-left:8px;padding:2px 10px;font-size:12px">5 分钟专注</button><span id="focusBar" style="display:none;margin-left:8px;font-size:12px;color:var(--text-3)"></span></p></div>
+        <div class="card card-pad plan-summary">
+          <span class="tag ${phase.key === "final" ? "tag-danger" : phase.key === "regular" ? "" : "tag-blue"}">${phase.nm}</span>
+          <span>重点 <b>${plan.focus.join(" + ")}</b></span>
+          <span>到期 <b>${E().dueCount()}</b> 词</span>
+          <span>目标 <b>${S().profile.exam}</b></span>
+          ${daysLeft != null ? `<span class="tag tag-warn">距考试 ${daysLeft} 天</span>` : `<span class="hint">未设置考试日期</span>`}
+        </div>
         <div class="btn-row" style="margin-bottom:14px">
+          <button class="btn ${planTab === "schedule" ? "btn-primary" : ""}" id="tabSchedule">本周安排</button>
           <button class="btn ${planTab === "path" ? "btn-primary" : ""}" id="tabPath">学习路径</button>
-          <button class="btn ${planTab === "schedule" ? "btn-primary" : ""}" id="tabSchedule">四周日程</button>
         </div>
         <div id="pathPane" style="display:${planTab === "path" ? "block" : "none"}"></div>
         <div id="schedulePane" style="display:${planTab === "schedule" ? "block" : "none"}">
-        <div class="card card-pad" style="margin-bottom:14px;border-color:${phase.key === "final" ? "var(--danger)" : phase.key === "regular" ? "var(--line)" : "var(--brand)"}">
-          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-            <span class="tag ${phase.key === "final" ? "tag-danger" : phase.key === "regular" ? "" : "tag-blue"}" style="font-size:13px;padding:4px 12px">当前阶段：${phase.nm}</span>
-            <span style="font-size:13px;color:var(--text-2)">${phase.desc}</span>
-            ${phase.daysLeft != null ? `<span class="tag tag-warn">距考试 ${phase.daysLeft} 天</span>` : ""}
-          </div>
-          <div class="hint">阶段模式参考 Prepilingo 六模式设计：距考 60 天以上按基础期推进，30–60 天转入强化，7–30 天进入冲刺（压缩新词），7 天内只复习并安排考前 briefing。</div>
-        </div>
-        <div class="grid g3" style="margin-bottom:14px">
-          <div class="card card-pad stat"><div class="k">重点突破</div><div class="v" style="font-size:19px">${plan.focus.join(" + ")}</div><div class="s">由薄弱点自动识别</div></div>
-          <div class="card card-pad stat"><div class="k">到期复习</div><div class="v">${E().dueCount()}<small>词</small></div><div class="s">SM-2 调度结果</div></div>
-          <div class="card card-pad stat"><div class="k">目标</div><div class="v" style="font-size:19px">${S().profile.exam}</div><div class="s">当前推定 ${S().profile.level}</div></div>
-        </div>
-        ${S().profile.examDate ? `<div class="card card-pad" style="margin-bottom:14px;border-color:var(--brand)">
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-            <span class="tag tag-blue">考试倒排已启用</span>
-            <span style="font-size:13px">考试日 <b>${S().profile.examDate}</b>（还有 ${Math.max(0, Math.ceil((new Date(S().profile.examDate + "T23:59:59") - new Date()) / 86400000))} 天）</span>
-            <span class="hint" style="margin:0">系统会把晚于考试日的复习任务自动提前，并在考前一天安排最后一遍。</span>
-          </div></div>` : `<div class="card card-pad" style="margin-bottom:14px">
-          <div class="hint" style="margin:0">未设置考试日期 —— 在「设置」中填写 ${S().profile.exam} 考期后，计划将按 fitToExam 算法倒排压缩复习间隔。</div></div>`}
-        <div class="card card-pad" style="margin-bottom:14px">
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-            <span style="font-size:13px;color:var(--text-3)">计划周期</span>
-            ${[7, 14, 28].map(d => `<div class="scene-chip ${days === d ? "active" : ""}" data-d="${d}">${d} 天</div>`).join("")}
-            <button class="btn btn-sm" id="regen" style="margin-left:auto">重新生成</button>
-          </div>
+        <div class="card card-pad plan-toolbar">
+          <span class="hint" style="margin:0">计划周期</span>
+          ${[7, 14, 28].map(d => `<button type="button" class="scene-chip ${days === d ? "active" : ""}" data-d="${d}">${d} 天</button>`).join("")}
+          <button class="btn btn-sm" id="regen" style="margin-left:auto">重新生成</button>
         </div>
         <div class="grid g2" id="planGrid"></div>
-        </div>`;
+        </div>
+        <details class="plan-timeline card card-pad" style="margin-top:14px">
+          <summary>
+            <span><b>留德时间轴</b> <span class="hint">${tl && tl.current ? "当前：" + tl.current.nm : "长期路径参考"}</span></span>
+            <span class="tag tag-blue">${tl ? `${tl.doneStages}/${tl.totalStages} 阶段` : "查看"}</span>
+          </summary>
+          <div class="plan-timeline-body">${timelineCard()}</div>
+        </details>`;
 
       host.querySelector("#tabPath").onclick = () => { planTab = "path"; ctx.go("plan"); };
       host.querySelector("#tabSchedule").onclick = () => { planTab = "schedule"; ctx.go("plan"); };
-      [...host.querySelectorAll("[data-d]")].forEach(c => c.onclick = () => { days = +c.dataset.d; ctx.go("plan"); });
-      host.querySelector("#regen").onclick = () => ctx.go("plan");
+      /* B6 会话制：5 分钟专注（纯前端计时，到时柔性提示，不强制中断、不改会话数据） */
+      const f5 = host.querySelector("#focus5"), fBar = host.querySelector("#focusBar");
+      if (f5) f5.onclick = () => {
+        if (f5.dataset.running) return;
+        f5.dataset.running = "1"; f5.textContent = "专注中…";
+        const until = Date.now() + 300000;
+        fBar.style.display = ""; fBar.textContent = "5:00";
+        const tick = () => {
+          const left = Math.max(0, until - Date.now());
+          fBar.textContent = `${Math.floor(left / 60000)}:${String(Math.ceil((left % 60000) / 1000)).padStart(2, "0")}`;
+          if (left <= 0) {
+            clearInterval(timer);
+            fBar.textContent = "时间到，休息一下";
+            f5.dataset.running = ""; f5.textContent = "5 分钟专注";
+            window.LD.UI.toast("5 分钟专注完成，休息一下再继续", "ok");
+            return;
+          }
+          if (!document.body.contains(fBar)) { clearInterval(timer); }
+        };
+        const timer = setInterval(tick, 1000);
+        tick();
+      };
+      [...host.querySelectorAll("[data-d]")].forEach(c => c.onclick = () => {
+        days = +c.dataset.d;
+        planTab = "schedule";
+        ctx.go("plan");
+      });
+      host.querySelector("#regen").onclick = () => {
+        E().planForDays(days, true);
+        planTab = "schedule";
+        ctx.go("plan");
+      };
       host.querySelectorAll("[data-tl-st]").forEach(el => el.onclick = () => {
         if (window.LD.Timeline) LD.Timeline.toggle(el.dataset.tlSt, +el.dataset.tlTi);
         ctx.go("plan");
@@ -71,21 +101,24 @@
       });
 
       const grid = host.querySelector("#planGrid");
-      grid.innerHTML = plan.plan.map((d, i) => {
+      const activeRun = window.LD.FirstWeek.context();
+      grid.innerHTML = plan.plan.map(d => {
         const isToday = d.date === today;
-        const items = d.tasks.map((t, j) => {
-          const key = d.date + ":" + j;
-          const done = !!doneMap[key];
-          return `<div class="list-item" data-k="${key}" style="padding:8px 0;cursor:pointer">
+        const isFocus = focusDate && d.date === focusDate;
+        const doneN = window.LD.FirstWeek.count(d);
+        const items = d.tasks.map(t => {
+          const done = window.LD.FirstWeek.isDone(t.id);
+          const active = !!(activeRun && activeRun.taskId === t.id && activeRun.status !== "done");
+          return `<div class="list-item" data-k="${t.id}" style="padding:8px 0;cursor:pointer">
             <span style="width:18px;text-align:center;color:${done ? "var(--ok)" : "var(--text-3)"}">${done ? "✓" : "○"}</span>
-            <div class="main"><div class="t1" style="font-size:13px;${done ? "text-decoration:line-through;opacity:.55" : ""}">${t.text}</div>
+            <div class="main"><div class="t1" style="font-size:13px;${done ? "text-decoration:line-through;opacity:.55" : ""}">${t.text}${active ? ' <span class="tag tag-blue">进行中</span>' : ""}</div>
             <div class="t2"><span class="tag">${modName(t.mod)}</span> ${t.min} 分钟</div></div>
-            <button class="btn btn-sm" data-go="${t.mod}" onclick="event.stopPropagation()">前往</button>
+            <button class="btn btn-sm" data-go="${window.LD.FirstWeek.route(t.mod, t)}" data-id="${t.id}" onclick="event.stopPropagation()">${active ? "继续" : "前往"}</button>
           </div>`;
         }).join("");
-        return `<div class="card card-pad ${isToday ? "" : ""}" style="${isToday ? "border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)" : ""}">
+        return `<div class="card card-pad" id="planDay-${d.date}" style="${isToday || isFocus ? "border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)" : ""}">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <div style="font-weight:600;font-size:14px">${fmt(d.date)} ${isToday ? '<span class="tag tag-blue">今天</span>' : `<span class="tag">第 ${d.week} 周</span>`}</div>
+            <div style="font-weight:600;font-size:14px">${fmt(d.date)} ${isToday ? '<span class="tag tag-blue">今天</span>' : `<span class="tag">第 ${d.week} 周</span>`} <span class="tag" data-plan-count>${doneN}/${d.tasks.length}</span></div>
             <div style="font-size:12px;color:var(--text-3)">${d.tasks.reduce((a, t) => a + t.min, 0)} 分钟</div>
           </div>
           ${items}
@@ -94,15 +127,40 @@
 
       grid.querySelectorAll(".list-item").forEach(li => li.onclick = () => {
         const k = li.dataset.k;
-        doneMap[k] = !doneMap[k];
-        localStorage.setItem("linguade.planDone", JSON.stringify(doneMap));
-        ctx.go("plan");
+        const on = !window.LD.FirstWeek.isDone(k);
+        window.LD.FirstWeek.setDone(k, on);
+        const icon = li.querySelector("span");
+        if (icon) { icon.textContent = on ? "✓" : "○"; icon.style.color = on ? "var(--ok)" : "var(--text-3)"; }
+        const title = li.querySelector(".t1");
+        if (title) { title.style.textDecoration = on ? "line-through" : ""; title.style.opacity = on ? ".55" : ""; }
+        const card = li.closest(".card");
+        if (card) {
+          const ids = [...card.querySelectorAll(".list-item")].map(x => x.dataset.k);
+          const n = ids.filter(id => window.LD.FirstWeek.isDone(id)).length;
+          const tag = card.querySelector("[data-plan-count]");
+          if (tag) tag.textContent = n + "/" + ids.length;
+        }
       });
       grid.querySelectorAll("[data-go]").forEach(b => b.onclick = e => {
         e.stopPropagation();
-        const m = b.dataset.go;
-        ctx.go(["vocab", "grammar", "speech", "notebook", "reading", "listening", "drill", "syntax", "writing", "chat"].includes(m) ? m : "vocab");
+        const task = plan.plan.flatMap(d => d.tasks).find(t => t.id === b.dataset.id);
+        const day = plan.plan.find(d => (d.tasks || []).some(t => t.id === b.dataset.id));
+        if (!task || !day) return;
+        try { sessionStorage.setItem("linguade.planScroll", String(window.scrollY)); } catch (err) { }
+        try { sessionStorage.setItem("linguade.planFocus", day.date); } catch (err) { }
+        const route = window.LD.FirstWeek.launch(task, day.date, "plan");
+        ctx.go(["vocab", "grammar", "speech", "notebook", "reading", "listening", "drill", "syntax", "writing", "chat", "plan"].includes(route) ? route : "vocab");
       });
+      let savedPlanScroll = 0;
+      try {
+        savedPlanScroll = +sessionStorage.getItem("linguade.planScroll") || 0;
+        sessionStorage.removeItem("linguade.planScroll");
+      } catch (e) { }
+      if (focusDate) {
+        const target = host.querySelector("#planDay-" + CSS.escape(focusDate));
+        if (target) setTimeout(() => target.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+        if (savedPlanScroll) setTimeout(() => window.scrollTo({ top: savedPlanScroll, behavior: "auto" }), 120);
+      }
       if (planTab === "path") renderPath(host, ctx);
     }
   };
