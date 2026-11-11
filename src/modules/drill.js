@@ -63,8 +63,11 @@
   ];
 
   const TYPES = {
+    /* B3 注册表 id：select_genus（LD.Exercise） */
     art: { nm: "冠词性别", ic: "◉" },
+    /* B3 注册表 id：conjugate */
     verb: { nm: "动词变位", ic: "⟲" },
+    /* B3 注册表 id：select_case */
     prep: { nm: "介词支配格", ic: "⊕" }
   };
 

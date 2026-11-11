@@ -21,6 +21,8 @@
   ];
 
   const MODES = {
+    /* B3 注册表 id：choice→listen_choice / dictation→listen_gap / diktat→listen_full
+       dialog→listen_dialog / repeat→speak_repeat / shadow→speak_shadow（LD.Exercise） */
     choice: { nm: "听音选义", ic: "headphones", desc: "听德语句子，选出中文含义" },
     dictation: { nm: "听写填空", ic: "✎", desc: "听句子，补写被挖去的关键词" },
     diktat: { nm: "整句听写", ic: "▭", desc: "听完整句子并键入全文，逐词标色对比 —— TestDaF 听力第三题同款" },
