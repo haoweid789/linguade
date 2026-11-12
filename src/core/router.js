@@ -176,6 +176,66 @@
       '<button class="btn btn-primary" id="importPacks">一键导入</button>');
   }
 
+  /* B7 每日内容位：每日一句 + 每日听力（确定性轮换，纯展示不进复习队列） */
+  function dailyCardsHtml() {
+    if (!LD.Daily) return "";
+    const ds = LD.Daily.today();
+    const sent = LD.Daily.sentence(ds);
+    if (!sent) return "";
+    const lst = LD.Daily.listening(ds);
+    const listenBlock = lst.length ? `
+      <div class="card card-pad" style="margin-top:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0;font-size:14px">每日听力 <span class="tag">今日</span></h3>
+          <button class="btn btn-sm" id="dailyListenPlay">播放</button>
+        </div>
+        <div id="dailyListenText" style="font-size:13px;color:var(--text-2);line-height:1.8;margin-top:6px">${lst.map(l => `<div>${l.de}</div>`).join("")}</div>
+      </div>` : "";
+    return `
+      <div class="card card-pad" style="margin-top:10px" id="dailySentCard">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0;font-size:14px">每日一句 <span class="tag">今日</span></h3>
+          <span style="display:flex;gap:6px">
+            <button class="btn btn-sm" id="dailySay">发音</button>
+            <button class="btn btn-sm" id="dailyFav">收藏</button>
+          </span>
+        </div>
+        <div style="font-size:20px;font-weight:700;margin-top:8px">${sent.de}</div>
+        <div style="font-size:13px;color:var(--text-3);margin-top:2px">${sent.zh}</div>
+        <div style="font-size:13px;color:var(--text-2);margin-top:8px;line-height:1.7">${sent.ex}</div>
+        <div style="font-size:12.5px;color:var(--text-3)">${sent.exzh}</div>
+      </div>
+      ${listenBlock}`;
+  }
+
+  /* 每日内容按钮事件绑定（home 渲染后调用） */
+  function bindDailyCards() {
+    if (!LD.Daily) return;
+    const ds = LD.Daily.today();
+    const say = document.getElementById("dailySay");
+    if (say) say.onclick = () => {
+      const sent = LD.Daily.sentence(ds);
+      if (sent && window.LD.SpeechUtil) LD.SpeechUtil.say(sent.ex || sent.de);
+    };
+    const fav = document.getElementById("dailyFav");
+    if (fav) fav.onclick = () => {
+      const sent = LD.Daily.sentence(ds);
+      if (!sent) return;
+      const s = S();
+      if ((s.wordbank || []).some(w => w.de === sent.de)) { LD.UI.toast("已在生词本", ""); return; }
+      s.wordbank = s.wordbank || [];
+      s.wordbank.unshift({ id: "d" + Date.now(), de: sent.de, zh: sent.zh, ctx: sent.ex, scene: "每日一句", t: Date.now(), known: false });
+      LD.Store.save();
+      LD.UI.toast("已加入生词本（每日一句）", "ok");
+      if (fav) fav.textContent = "已收藏";
+    };
+    const lp = document.getElementById("dailyListenPlay");
+    if (lp) lp.onclick = () => {
+      const lst = LD.Daily.listening(ds);
+      if (lst && window.LD.SpeechUtil) LD.SpeechUtil.say(lst.map(l => l.de).join(" ... "));
+    };
+  }
+
   function backupReminder() {
     const s = S();
     if (!s.updatedAt) return "";
@@ -335,6 +395,7 @@
           title: "今日任务",
           subtitle: `按每日约 ${fw.daily} 分钟安排`
         }) : ""}
+        ${dailyCardsHtml()}
 
         ${examDate ? `<div class="home-exam card">
           <div class="home-exam-days">${daysLeft}<small>天</small></div>
@@ -468,6 +529,7 @@
       };
       const tlGo = host.querySelector("#toTimeline");
       if (tlGo) tlGo.onclick = () => ctx.go("plan");
+      bindDailyCards();
       if (fw) LD.FirstWeek.bind(host, {
         onToggle: id => {
           HOME.render(host, ctx);
