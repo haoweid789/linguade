@@ -252,8 +252,12 @@
         <button class="btn btn-ghost" id="importBtn">导入（JSON / Anki TSV / 内容包）</button>
         <button class="btn btn-ghost" id="pullBtn" title="从已配置的后端拉取最近一次同步快照">从云端恢复</button>
         <button data-page-node-id="5VWICfn3At7VMGwvZfaOKt" class="btn btn-ghost danger" id="resetBtn"><!--pnid:bldPhygVi6pu19qeW7TXTA-->清空重置</button>
+        <button class="btn btn-ghost" id="exportTsvBtn" title="全词库（5,900+ 词）导出为 Anki 兼容 TSV">导出词库（Anki TSV）</button>
+        <button class="btn btn-ghost" id="importLxYamlBtn" title="LibreLingo 课程包（words: YAML 子集）→ 生词本">导入 LibreLingo 课程包</button>
       </div>
       <input type="file" id="importFile" accept=".json,.tsv,.txt" style="display:none">
+      <input type="file" id="lxYamlFile" accept=".yaml,.yml,.txt" style="display:none">
+      <div class="hint" style="margin-top:6px">Anki TSV 可直接导入 Anki；批量 .apkg 用 tools/anki_apkg.py --build 离线生成。LibreLingo 课程包仅吃 words: 列表子集。</div>
       </div>
     </div>
   </aside>

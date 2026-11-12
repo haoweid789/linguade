@@ -362,6 +362,37 @@
       toast("学习数据已导出", "ok");
       if (backupStatus) backupStatus.textContent = `已在 ${new Date().toLocaleString("zh-CN")} 导出一份 JSON；请将文件保存在浏览器数据目录之外。`;
     };
+    /* B9：全词库导出 Anki TSV */
+    const exportTsvBtn = document.getElementById("exportTsvBtn");
+    if (exportTsvBtn) exportTsvBtn.onclick = () => {
+      const tsv = LD.Store.exportLexiconTSV();
+      const blob = new Blob([tsv], { type: "text/tab-separated-values;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "linguade-lexicon-" + new Date().toISOString().slice(0, 10) + ".tsv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast(`词库已导出（${tsv.split("\n").length - 1} 词，可导入 Anki）`, "ok");
+    };
+    /* B9：LibreLingo 课程包导入 */
+    const importLxYamlBtn = document.getElementById("importLxYamlBtn");
+    const lxYamlFile = document.getElementById("lxYamlFile");
+    if (importLxYamlBtn && lxYamlFile) {
+      importLxYamlBtn.onclick = () => lxYamlFile.click();
+      lxYamlFile.onchange = () => {
+        const f = lxYamlFile.files && lxYamlFile.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const r = LD.Store.importLibreLingoYaml(String(reader.result || ""));
+          if (r.errors.length) toast(`导入完成：+${r.added} 新增 / ${r.skipped} 跳过 / ${r.errors.length} 行错误（缺 de/zh 或非法 genus）`, r.added ? "ok" : "err");
+          else toast(`已导入 ${r.added} 词（跳过 ${r.skipped} 重复）`, "ok");
+          lxYamlFile.value = "";
+        };
+        reader.onerror = () => toast("文件读取失败", "err");
+        reader.readAsText(f, "utf-8");
+      };
+    }
     const backupBtn = document.getElementById("restoreLocalBackupBtn");
     if (backupBtn) backupBtn.onclick = async () => {
       if (!confirm("用最近一次本地自动快照覆盖当前学习数据？")) return;

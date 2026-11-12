@@ -318,6 +318,13 @@
   }
 
   /* 导出校验和：FNV-1a 32 位，够用来发现截断/手改，不是加密签名 */
+  /* B9：YAML 标量去引号（"..." / '...' → 原文） */
+  function unq(v) {
+    const s = String(v == null ? "" : v).trim();
+    if (s.length >= 2 && ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'")))) return s.slice(1, -1);
+    return s;
+  }
+
   function fnv1a(str) {
     let h = 0x811c9dc5;
     for (let i = 0; i < str.length; i++) {
@@ -794,6 +801,56 @@
       const rows = Store.s.wordbank.map(w =>
         [w.de, w.zh || "", (w.ctx || "").replace(/[\t\n]/g, " ")].join("\t"));
       return head + "\n" + rows.join("\n");
+    },
+    /* B9：全词库 → Anki 兼容 TSV（front=词头+冠词，back=中文（词性），tags=CEFR，第 4 列例句）。
+       导入 Anki 后即为完整牌组；.apkg 批量生成用 tools/anki_apkg.py 离线打包。 */
+    exportLexiconTSV() {
+      const LEX = window.LD_LEX || [];
+      const clean = v => String(v == null ? "" : v).replace(/[\t\n\r]/g, " ").trim();
+      const head = "front\tback\ttags\tsource";
+      const rows = LEX.map(x => {
+        const [de, art, zh, pos, cefr, ex] = x;
+        const front = (art && art !== "-" ? art + " " : "") + clean(de);
+        const back = clean(zh) + (pos ? "（" + pos + "）" : "");
+        const tags = [cefr || "", "lingopack"].filter(Boolean).join(" ");
+        return [front, back, tags, clean(ex)].join("\t");
+      });
+      return head + "\n" + rows.join("\n");
+    },
+    /* B9：LibreLingo 课程包（words: YAML 子集）→ 并入生词本。
+       返回 {added, skipped, errors}；幂等按 de 去重（addWord 语义）；坏行计入 errors 不中断。 */
+    importLibreLingoYaml(text) {
+      const out = { added: 0, skipped: 0, errors: [] };
+      const lines = String(text || "").split(/\r?\n/);
+      let inWords = false, cur = null;
+      const flush = () => {
+        if (!cur) return;
+        const de = (cur.de || "").trim();
+        const zh = (cur.zh || "").trim();
+        if (!de) { out.errors.push("缺 de：" + JSON.stringify(cur).slice(0, 60)); cur = null; return; }
+        if (!zh) { out.errors.push("缺 zh：" + de); cur = null; return; }
+        /* 幂等：先查已有（大小写不敏感），重复直接 skipped，不调 addWord（避免覆盖 ctx） */
+        const dup = (Store.s.wordbank || []).some(w => w.de.toLowerCase() === de.toLowerCase());
+        if (dup) { out.skipped++; cur = null; return; }
+        const r = Store.addWord({ de, zh, ctx: (cur.ex || "").trim(), scene: "LibreLingo", t: Date.now(), known: false });
+        if (r) out.added++; else out.skipped++;
+        cur = null;
+      };
+      for (const raw of lines) {
+        const line = raw.replace(/\r$/, "");
+        if (/^words:\s*$/.test(line)) { inWords = true; continue; }
+        if (!inWords) continue;
+        if (/^\S/.test(line) && !/^ /.test(line)) { flush(); inWords = false; continue; }   // 顶层新键 → 结束 words 块
+        const m = line.match(/^  - de:\s*(.*)$/);
+        if (m) { flush(); cur = { de: unq(m[1]) }; continue; }
+        const k = line.match(/^    (zh|genus|cefr|ex|ex_de|ex_zh):\s*(.*)$/);
+        if (k && cur) {
+          if (k[1] === "zh" || k[1] === "ex") cur[k[1]] = unq(k[2]);
+          if (k[1] === "genus" && !["der", "die", "das", "-"].includes(unq(k[2]))) out.errors.push("非法 genus：" + unq(k[2]));
+        }
+      }
+      flush();
+      return out;
     },
     /* 学习记录 → CSV（Excel 可直接打开，带 BOM） */
     exportLogCSV() {
