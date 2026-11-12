@@ -357,12 +357,18 @@
     const setB = new Set(B);
     const coverage = Math.round(A.filter(w => setB.has(w)).length / Math.max(1, A.length) * 100);
 
-    // 流利度：语速（词/分钟）+ 停顿次数
+    // 流利度：语速（词/分钟）+ 停顿次数 + 填充词 + 最长停顿（B8 扩展，纯信号计算）
     const sec = Math.max(1, (meta.ms || 6000) / 1000);
     const wpm = Math.round(B.length / (sec / 60));
+    const FILLERS = ["äh", "ähm", "öhm", "also", "und"];
+    const fillers = B.filter(w => FILLERS.includes(w)).length;
+    const longestPauseMs = Math.max(0, +meta.longestPauseMs || 0);
+    const wpmTag = wpm < 60 ? "过慢" : wpm < 90 ? "偏慢" : wpm <= 130 ? "适中" : "偏快";
     let fluency = 100 - Math.abs(110 - wpm) * 0.55;
     if (wpm < 60) fluency -= 12;
     if (meta.pauses > B.length * 0.5) fluency -= 10;
+    if (fillers >= 2) fluency -= Math.min(9, Math.floor(fillers / 2) * 3);
+    if (longestPauseMs > 2000) fluency -= 5;
     fluency = clamp(Math.round(fluency), 20, 100);
 
     // 重音：德语词重音多在首音节，以识别出的长词/多音节词比例 + 准确度合成
@@ -399,16 +405,19 @@
     return {
       accuracy, fluency, stress, intonation, total: scoredTotal, wpm,
       coverage, phonemes, contentScore, pronScore, confidence, channel,
+      fillers, wpmTag, longestPauseMs,
       pronSource: pronScore == null ? "" : "text-g2p",
       grade: scoredTotal >= 85 ? "优秀" : scoredTotal >= 70 ? "良好" : scoredTotal >= 55 ? "合格" : "需加强",
-      advice: speechAdvice({ accuracy, fluency, stress, intonation, coverage, wpm, pronScore, channel })
+      advice: speechAdvice({ accuracy, fluency, stress, intonation, coverage, wpm, pronScore, channel, fillers, wpmTag, longestPauseMs })
     };
   }
 
   function speechAdvice(d) {
     const tips = [];
     if (d.accuracy < 70) tips.push("单词识别率偏低，先把句中的实词逐个读准，再连读整句。");
-    if (d.fluency < 70) tips.push(`语速约 ${d.wpm} 词/分钟，德语自然语速约 110–140 词/分钟，建议跟读原文音频训练节奏。`);
+    if (d.fluency < 70) tips.push(`语速约 ${d.wpm} 词/分钟（${d.wpmTag || "未知"}），德语自然语速约 110–140 词/分钟，建议跟读原文音频训练节奏。`);
+    if (d.fillers >= 3) tips.push(`检测到 ${d.fillers} 个填充词（äh/ähm/also 等）：先想好再说，用 0.5 秒的静音代替口头禅。`);
+    if (d.longestPauseMs > 2000) tips.push(`最长停顿 ${(d.longestPauseMs / 1000).toFixed(1)} 秒：按意群换气，逗号处短停即可，避免长时间空白。`);
     if (d.stress < 70) tips.push("注意德语词重音多落在第一个音节，长词尤其明显（如 Univer-si-tät）。");
     if (d.intonation < 70) tips.push("疑问句句末上扬、陈述句句末下降，AUDIOLINGUAL 影子跟读可快速改善语调。");
     if (d.pronScore != null && d.pronScore < 70) tips.push("音素序列与参考发音差距较大：先用 0.75× 速度逐词跟读，再回到原速。");

@@ -361,11 +361,12 @@
     host.querySelector("#detail").innerHTML = `
       <div class="card" style="margin-top:14px;background:var(--panel-2)">
         <div class="card-pad">
+          <div class="hint" style="margin:0 0 8px">辅助参考分：识别文本比对 + 流利度/填充词语义启发式，非官方判分；发音分为规则式音素近似，非声学模型。</div>
           ${taskTop}
           <div class="score-ring">
             <div id="spRing"></div>
             <div><div style="font-weight:600;font-size:16px">${res.total} 分 · ${res.channel === "manual" ? "内容参考分" : res.grade}</div>
-              <div style="font-size:12.5px;color:var(--text-3)">语速约 ${res.wpm} 词/分钟 · 用时 ${(ms / 1000).toFixed(1)} 秒</div>
+              <div style="font-size:12.5px;color:var(--text-3)">语速约 ${res.wpm} 词/分钟（${res.wpmTag || "—"}） · 填充词 ${res.fillers != null ? res.fillers : 0} 个 · 用时 ${(ms / 1000).toFixed(1)} 秒</div>
               <div style="margin-top:6px"><span class="tag ${res.confidence.startsWith("高") ? "tag-ok" : res.confidence.startsWith("低") ? "tag-warn" : ""}">置信度：${res.confidence}</span></div></div>
           </div>
           <div class="grid g2" style="margin-top:14px">
