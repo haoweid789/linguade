@@ -38,7 +38,7 @@ def test_exam_lexicon_merged_and_cleaned(page):
     assert r["a1"] >= 500, "A1 应补足 500+ 缺口"
     assert r["withEx"] == r["add"], "考试词库应逐条带例句（构建期已保证 100%）"
     assert r["exNoZh"] == 0, "例句必须带中文对照"
-    assert r["noExAnywhere"] == 0, "全库 5908 条都应有例句（lexicon-9 已补齐）"
+    assert r["noExAnywhere"] == 0, "全库 6423 条都应有例句（lexicon-9 已补齐）"
     assert r["noExZhAnywhere"] == 0, "全库例句都应带中文对照"
     assert r["exTooShort"] == 0, "例句长度不得短于 14 字符"
     assert r["dup"] == 0, "词库不允许小写重复词形"

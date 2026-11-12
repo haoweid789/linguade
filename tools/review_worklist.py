@@ -71,7 +71,7 @@ def exam_secs(p):
 def build():
     rows = lexicon_rows()
     lex = [f for _, f in rows]
-    machine = [f for n, f in rows if n in ("lexicon-9.js", "lexicon-10.js")]
+    machine = [f for n, f in rows if n in ("lexicon-9.js", "lexicon-10.js", "lexicon-11.js")]
     no_ex = [f for f in lex if not (f[5] or "").strip()]
     no_exzh = [f for f in lex if (f[5] or "").strip() and not (f[6] or "").strip()]
     forms = (read_json(MISSING) or {}).get("items") or []

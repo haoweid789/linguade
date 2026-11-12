@@ -338,4 +338,4 @@ def test_review_worklist_tool_runs():
     assert r.returncode == 0, r.stdout + r.stderr
     assert "词形原形待补" in r.stdout and "真人录音" in r.stdout
     m = re.search(r"词库 (\d+) 词（人工 (\d+) / 机器 (\d+)）", r.stdout)
-    assert m and int(m.group(1)) == 5906 and int(m.group(2)) == 572
+    assert m and int(m.group(1)) == 6423 and int(m.group(2)) == 572

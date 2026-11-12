@@ -123,7 +123,7 @@ def reasons_for(f):
 
 def review(limit=500, levels=("A1", "A2")):
     rows = read_rows()
-    machine = [(n, f) for n, f in rows if n in ("lexicon-9.js", "lexicon-10.js")]
+    machine = [(n, f) for n, f in rows if n in ("lexicon-9.js", "lexicon-10.js", "lexicon-11.js")]
     candidate = [(n, f) for n, f in machine if str(f[4]) in levels]
     candidate.sort(key=lambda x: (LEVEL_ORDER.get(str(x[1][4]), 9), str(x[1][0]).lower()))
     batch = candidate[:limit]

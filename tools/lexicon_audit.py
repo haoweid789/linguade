@@ -17,7 +17,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "src", "data")
-FILES = ["lexicon-%d.js" % i for i in range(1, 11)]
+FILES = ["lexicon-%d.js" % i for i in range(1, 12)]
 MACHINE_START = 572          # lexicon-1..8 共 572 条人工词条
 LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"]
 

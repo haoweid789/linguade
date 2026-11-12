@@ -14,7 +14,7 @@ const DATA = path.join(ROOT, "src", "data");
 const OUT = path.join(ROOT, "content", "lexicon");
 const CHECK = process.argv.includes("--check");
 
-const LEX_FILES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `lexicon-${n}.js`);
+const LEX_FILES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => `lexicon-${n}.js`);
 const AUX_FILES = ["lexicon-human.js", "lexicon-review.js"];
 
 function loadLexicon(file) {
