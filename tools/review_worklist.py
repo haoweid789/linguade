@@ -25,12 +25,12 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "src", "data")
-MISSING = os.path.join(ROOT, "dist", "review-missing-forms.json")
+MISSING = os.path.join(ROOT, "docs", "review-missing-forms.json")
 AUDIO = os.path.join(ROOT, "dist", "content-pack-audio.json")
 SPEECH = os.path.join(ROOT, "dist", "content-pack-speech.json")
 READING = os.path.join(ROOT, "dist", "content-pack-reading.json")
 OUT_MD = os.path.join(ROOT, "docs", "review-worklist.md")
-OUT_JSON = os.path.join(ROOT, "dist", "review-worklist.json")
+OUT_JSON = os.path.join(ROOT, "docs", "review-worklist.json")
 LINE_RE = re.compile(r"^\s*(\[.*\]),?$")
 
 

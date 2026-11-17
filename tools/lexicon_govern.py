@@ -736,7 +736,7 @@ def main():
     log("  词典标了词形但原形不在词库：待补 %d %s · 已复核判定不补 %d" % (
         len(open_items), [w for w, _, _ in open_items[:12]], len(reviewed)))
     # 把「本轮拒绝标注」的词形清单落盘，供 tools/review_worklist.py 生成人工补录工作清单
-    with io.open(os.path.join(ROOT, "dist", "review-missing-forms.json"), "w", encoding="utf-8", newline="\n") as f:
+    with io.open(os.path.join(ROOT, "docs", "review-missing-forms.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump({"generatedAt": __import__("datetime").datetime.now().strftime("%Y-%m-%d %H:%M"),
                    "note": "kaikki/Wiktionary 标了 form-of 但原形不在当前词库；"
                            "reviewed 是已逐条复核、判定不补原形的条目（附理由）",

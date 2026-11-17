@@ -25,7 +25,7 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "src", "data")
 OUT_JS = os.path.join(DATA_DIR, "lexicon-review.js")
-OUT_JSON = os.path.join(ROOT, "dist", "lexicon-review-3.20.json")
+OUT_JSON = os.path.join(ROOT, "docs", "lexicon-review-3.20.json")
 OUT_MD = os.path.join(ROOT, "docs", "content-review-3.20.md")
 LINE_RE = re.compile(r"^\s*(\[.*\]),?$")
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")

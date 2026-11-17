@@ -12677,7 +12677,8 @@ window.LD_PATH = [
   function line(elHost, data, opt) {
     opt = opt || {};
     const W = opt.w || 520, H = opt.h || 180, pad = { l: 34, r: 12, t: 14, b: 24 };
-    const vals = data.map(d => d.v);
+    /* v 为 null 表示当天无数据：不画点、断开折线，而不是当成 0 画出一个假暴跌 */
+    const vals = data.map(d => d.v).filter(v => v != null && Number.isFinite(+v));
     const max = Math.max(100, ...vals), min = 0;
     const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
     const x = i => pad.l + (data.length === 1 ? iw / 2 : i * iw / (data.length - 1));
@@ -12691,11 +12692,23 @@ window.LD_PATH = [
       svg.appendChild(txt(pad.l - 6, yy + 3, Math.round(v), { "text-anchor": "end", opacity: .55 }));
     }
     if (vals.length) {
-      const pts = data.map((d, i) => `${x(i)},${y(d.v)}`).join(" ");
-      svg.appendChild(el("polyline", { points: pts, fill: "none", stroke: "var(--brand)", "stroke-width": 2, "stroke-linejoin": "round" }));
-      const area = `${pad.l},${pad.t + ih} ${pts} ${x(data.length - 1)},${pad.t + ih}`;
-      svg.appendChild(el("polygon", { points: area, fill: "var(--brand)", opacity: .1, stroke: "none" }));
-      data.forEach((d, i) => svg.appendChild(el("circle", { cx: x(i), cy: y(d.v), r: 3, fill: "var(--brand)" })));
+      const has = d => d.v != null && Number.isFinite(+d.v);
+      const runs = [];
+      let cur = [];
+      data.forEach((d, i) => {
+        if (has(d)) cur.push(i);
+        else if (cur.length) { runs.push(cur); cur = []; }
+      });
+      if (cur.length) runs.push(cur);
+      runs.forEach(run => {
+        const pts = run.map(i => `${x(i)},${y(data[i].v)}`).join(" ");
+        if (run.length > 1) {
+          svg.appendChild(el("polyline", { points: pts, fill: "none", stroke: "var(--brand)", "stroke-width": 2, "stroke-linejoin": "round" }));
+          const area = `${x(run[0])},${pad.t + ih} ${pts} ${x(run[run.length - 1])},${pad.t + ih}`;
+          svg.appendChild(el("polygon", { points: area, fill: "var(--brand)", opacity: .1, stroke: "none" }));
+        }
+      });
+      data.forEach((d, i) => { if (has(d)) svg.appendChild(el("circle", { cx: x(i), cy: y(d.v), r: 3, fill: "var(--brand)" })); });
     } else {
       svg.appendChild(txt(W / 2, H / 2, "暂无数据", { "text-anchor": "middle", opacity: .5 }));
     }
@@ -13885,7 +13898,7 @@ window.LD_PATH = [
   }
 
   function sourceTag(rec) {
-    if (rec.source === "ai") return '<span class="tag tag-warn">AI 释义 · 待校对</span>';
+    if (rec.source === "ai") return '<span class="tag tag-warn">AI 释义 · 未人工审校</span>';
     return '<span class="tag tag-ok">词库</span>';
   }
 
@@ -14346,7 +14359,7 @@ window.LD_PATH = [
     const id = uid("ai-r", j.title + "|" + paras.map(p => p.de).join("|"));
     return {
       id, lv: level, theme, title: clean(j.title), titleZh: clean(j.titleZh),
-      src: "AI 生成 · 待校对", source: "ai", license: "AI-generated", t: Date.now(),
+      src: "AI 生成 · 未人工审校", source: "ai", license: "AI-generated", t: Date.now(),
       paras: paras.map(x => ({ de: clean(x.de), zh: clean(x.zh) })),
       headings, headingZh: (Array.isArray(j.headingZh) ? j.headingZh : []).slice(0, headings.length).map(clean),
       headingAns, tfng: tfng.map(x => ({ q: clean(x.q), qzh: clean(x.qzh), a: x.a, why: clean(x.why) })),
@@ -14391,7 +14404,7 @@ window.LD_PATH = [
     return {
       id, point: clean(j.point) || point, level: LEVELS.includes(j.level) ? j.level : level,
       explain: clean(j.explain), examples, exercises,
-      source: "ai", src: "AI 生成 · 待校对", license: "AI-generated", t: Date.now()
+      source: "ai", src: "AI 生成 · 未人工审校", license: "AI-generated", t: Date.now()
     };
   }
 
@@ -14428,7 +14441,7 @@ window.LD_PATH = [
       lvl: LEVELS.includes(x.lvl) ? x.lvl : level,
       ex: clean(x.ex), exzh: clean(x.exzh),
       domain: clean(x.domain) || domain || "专业词汇",
-      source: "ai", src: "AI 生成 · 待校对", license: "AI-generated", t: Date.now()
+      source: "ai", src: "AI 生成 · 未人工审校", license: "AI-generated", t: Date.now()
     }));
   }
 
@@ -14499,11 +14512,16 @@ window.LD_PATH = [
     ocrgrade: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
     sandbox: '<path d="M10 2v7.53a2 2 0 0 1-.21.9L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.07-10.13A2 2 0 0 1 14 9.53V2"/><path d="M8.5 2h7M7 16h10"/>',
     interview: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
-    mockexam: '<path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/>'
+    mockexam: '<path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/>',
+    aipractice: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
+    german: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>'
   };
   function iconOf(m) {
     const p = ICON_PATHS[m.route];
-    return p ? `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>` : (m.icon || "");
+    if (p) return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+    /* 模块元数据给的是图标名（如 sparkle）时走统一图标库，避免把名字当文字渲染进导航 */
+    const byName = window.LD.icon ? window.LD.icon(m.icon) : "";
+    return byName || (m.icon || "");
   }
 
   /* 移动端「学练」入口：不再把整个学习分组硬绑到词汇页 */
@@ -16295,6 +16313,7 @@ window.LD_PATH = [
       host.innerHTML = `
         <div class="page-head"><h1>德语句法纠错</h1>
           <p>输入德语句子即时诊断${window.LD.LLM.ready() ? ' · <span class="tag tag-ok">大模型已接入</span>' : ' · <span class="tag">本地规则引擎</span>'}。所有诊断均可一键存入错题本。</p></div>
+        ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("grammar")) : ""}
         <div class="grid" style="grid-template-columns:1fr 300px">
           <div class="card card-pad">
             <textarea id="gIn" placeholder="请输入一句德语，例如：Ich habe gestern ins Kino gegangen."></textarea>
@@ -16322,7 +16341,7 @@ window.LD_PATH = [
             </div>
             <div class="card card-pad" style="margin-top:12px;border-color:var(--accent)">
               <h2 style="margin:0 0 6px;font-size:13.5px">AI 知识点讲解</h2>
-              <div class="hint" style="margin:0 0 8px">按知识点生成中文讲解 + 3 道练习；AI 内容标注待校对。</div>
+              <div class="hint" style="margin:0 0 8px">按知识点生成中文讲解 + 3 道练习；AI 内容标注「未人工审校」。</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <select id="gAiPoint" style="flex:1;min-width:150px">
                   ${(window.LD.AIGen ? LD.AIGen.GRAMMAR_POINTS : []).map(p => `<option value="${p.nm}" data-lv="${p.level}">${p.nm}</option>`).join("")}
@@ -16449,7 +16468,7 @@ window.LD_PATH = [
       <div style="padding:10px 11px;border-radius:9px;background:var(--brand-soft);border:1px solid var(--line-soft)">
         <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
           <b style="font-size:13px">${esc(item.point)}</b>
-          <span class="tag tag-warn">AI 生成 · 待校对</span>
+          <span class="tag tag-warn">AI 生成 · 未人工审校</span>
         </div>
         <div style="font-size:12.5px;line-height:1.8;margin-top:6px">${esc(item.explain)}</div>
         ${(item.examples || []).length ? `<div style="margin-top:7px">${item.examples.map(x => `<div style="font-size:12px;line-height:1.65"><span class="de">${esc(x.de)}</span>${x.zh ? `<span style="color:var(--text-3)"> — ${esc(x.zh)}</span>` : ""}</div>`).join("")}</div>` : ""}
@@ -16481,8 +16500,28 @@ window.LD_PATH = [
       if (clean) window.LD.Engine.bktUpdate("g:综合", true);
       window.LD.Store.addSession({ module: "grammar", ms, count: 1 });
 
+      const gRun = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("grammar") : null;
+      let gBlock = "";
+      if (gRun) {
+        const gd = (gRun.data && gRun.data.grammar) || {};
+        const attempts = Array.isArray(gd.attempts) ? gd.attempts.slice() : [];
+        if (!attempts.includes(text.trim())) attempts.push(text.trim());
+        const target = window.LD.FirstWeek.target(gRun);
+        window.LD.FirstWeek.update(gRun, { progress: attempts.length, data: Object.assign({}, gRun.data || {}, { grammar: { attempts } }) });
+        window.LD.FirstWeek.evidence(gRun, "语法诊断");
+        gBlock = attempts.length >= target
+          ? window.LD.FirstWeek.receipt(gRun, {
+            summary: `语法本轮诊断 ${attempts.length} 句`,
+            detail: `最近一句：${clean ? "未发现明显错误" : issues.length + " 处待改进"}`,
+            evidence: "语法诊断",
+            source: "grammar-round",
+            label: "完成语法任务"
+          })
+          : `<div class="fw-receipt fw-receipt-embedded"><div class="fw-receipt-head"><span class="tag tag-blue">今日计划进度</span><b>${attempts.length} / ${target} 句</b></div><div class="fw-receipt-meta">换一句新的德语再诊断，重复提交同一句不增加进度。</div></div>`;
+      }
       const libHit = (window.LD_GRAMMAR_LIBRARY || []).find(x => x.wrong.trim() === text.trim());
       out.innerHTML = `
+        ${gBlock}
         <div class="card" style="background:var(--panel-2)">
           <div class="card-pad" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
             <div class="score-ring"><div id="ringBox"></div>
@@ -16512,6 +16551,8 @@ window.LD_PATH = [
           <button class="btn" id="toChat">到对话里练这句</button>
         </div>`;
       window.LD.Charts.ring(out.querySelector("#ringBox"), score, { size: 68, color: score >= 85 ? "var(--ok)" : score >= 60 ? "var(--accent)" : "var(--danger)" });
+      const gReceipt = out.querySelector(".fw-receipt");
+      if (gReceipt) gReceipt.scrollIntoView({ behavior: "smooth", block: "start" });
       out.querySelector("#saveWrong").onclick = () => {
         window.LD.Store.addWrong({
           module: "句法纠错", type: issues.length ? (issues[0].type || "综合") : "综合",
@@ -16587,6 +16628,7 @@ window.LD_PATH = [
         <div class="page-head"><h1>德语对话室</h1>
           <p>选一个人设再开口。中文输入需要 AI 翻译通道，离线会明确提示。<b>点击消息中的任意德语单词</b>可连同原句收入生词本。</p>
         </div>
+        ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("chat")) : ""}
         <div class="chat-room">
           <aside class="card card-pad chat-set">
             <h2 class="chat-panel-title">对话设置</h2>
@@ -16955,6 +16997,12 @@ window.LD_PATH = [
       s.chatActive[sceneId] = a;
       window.LD.Store.save();
     }
+    const run = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("chat") : null;
+    if (run && (!run.data || !run.data.chat || run.data.chat.sessionId !== a.sid)) {
+      window.LD.FirstWeek.update(run, { data: Object.assign({}, run.data || {}, {
+        chat: Object.assign({}, (run.data && run.data.chat) || {}, { sessionId: a.sid })
+      }) });
+    }
     return a;
   }
 
@@ -17094,6 +17142,16 @@ window.LD_PATH = [
     window.LD.Store.addSession({ module: "chat", ms: Date.now() - sess.startedAt, count: turns });
     window.LD.Store.save();
 
+    const run = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("chat") : null;
+    if (run && window.LD.FirstWeek) {
+      window.LD.FirstWeek.update(run, {
+        progress: turns,
+        data: Object.assign({}, run.data || {}, {
+          chat: { sessionId: sess.sid, reportId: rep.id, turns }
+        })
+      });
+      window.LD.FirstWeek.evidence(run, "对话报告");
+    }
     paintSession(host);
     paintHistory(host, ctx);
     showReport(host, ctx, rep, { scroll: true });
@@ -17134,8 +17192,23 @@ window.LD_PATH = [
       ["词汇", rep.dims.vocab], ["流利", rep.dims.fluency]
     ];
     const topType = rep.errorTypes[0] ? rep.errorTypes[0].type : "";
+    const run = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("chat") : null;
+    const chatData = run && run.data && run.data.chat;
+    const currentReport = !!(run && chatData && chatData.reportId === rep.id && chatData.sessionId === rep.sid);
+    const receipt = currentReport
+      ? window.LD.FirstWeek.receipt(run, {
+        embedded: true,
+        title: "本次对话回执",
+        summary: `${rep.turns} 轮对话 · ${rep.total} 分`,
+        detail: `问题 ${rep.issues} 处 · ${rep.source === "llm" ? "大模型增强" : "本地模板"}报告`,
+        evidence: "对话报告",
+        source: "chat-round",
+        label: "完成对话任务"
+      })
+      : "";
     box.innerHTML = `
       <div class="card card-pad" data-rep="${esc(rep.id)}" style="margin-top:14px;border-color:var(--brand)">
+        ${receipt}
         <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
           <div id="crRing"></div>
           <div style="flex:1;min-width:220px">
@@ -19166,7 +19239,7 @@ window.LD_PATH = [
         ${typeList.length ? `<div class="nb-types">
           <span class="nb-types-label">按错误类型组卷</span>
           <button type="button" class="btn btn-sm nb-type ${typeFilter === "all" ? "active" : ""}" data-t="all">全部 · ${scopedPending.length}</button>
-          ${typeList.map(t => `<button type="button" class="btn btn-sm nb-type ${typeFilter === t ? "active" : ""}" data-t="${esc(t)}">${esc(t)} · ${typeCounts[t]}</button>`).join("")}
+          ${typeList.map(t => `<button type="button" class="btn btn-sm nb-type ${typeFilter === t ? "active" : ""}" data-t="${esc(t)}">${esc(typeLabel(t))} · ${typeCounts[t]}</button>`).join("")}
         </div>` : ""}
         <div class="card">
           <div class="card-pad" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-bottom:12px">
@@ -19284,7 +19357,7 @@ window.LD_PATH = [
       btn.textContent = old;
       if (!r.ok) { out.textContent = r.message || "生成失败"; return; }
       out.innerHTML = `
-        <div style="margin-top:4px">已加入词库，可在「单词练习」队列中复习；标 <span class="tag tag-warn">AI</span> 的词条待校对。</div>
+        <div style="margin-top:4px">已加入词库，可在「单词练习」队列中复习；标 <span class="tag tag-warn">AI · 未人工审校</span> 的词条尚未经过人工语义复核。</div>
         ${r.items.map(x => `<div class="list-item" style="padding:6px 0">
           <div class="main"><div class="t1"><b class="de">${esc(x.art && x.art !== "-" ? x.art + " " : "")}${esc(x.de)}</b> <span class="tag tag-warn">${esc(x.lvl)} · ${esc(x.domain)}</span></div>
           <div class="t2">${esc(x.zh)}${x.ex ? ` · ${esc(x.ex)}` : ""}</div></div>
@@ -19315,10 +19388,9 @@ window.LD_PATH = [
           <div class="t1">${esc(w.wrong || "—")} ${w.right ? `<span style="color:var(--text-3)">→</span> <span style="color:var(--ok)">${esc(w.right)}</span>` : ""}</div>
           <div class="t2">${esc(w.why || "")}</div>
           <div style="margin-top:6px">
-            <span class="tag">${esc(w.module)}</span> <span class="tag">${esc(w.type || "综合")}</span>
-            <span class="tag">重练 ${w.times || 0} 次</span>
-            <span class="tag ${w.mastered ? "tag-ok" : "tag-warn"}">${w.mastered ? "已掌握" : "待掌握"}</span>
-            <span style="font-size:12px;color:var(--text-3);margin-left:4px">${new Date(w.t).toLocaleString("zh-CN")}</span>
+            <span class="tag">${esc(w.module)}</span>${sameKind(w.module, w.type) ? "" : ` <span class="tag">${esc(typeLabel(w.type))}</span>`}
+            ${w.mastered ? '<span class="tag tag-ok">已掌握</span>' : ""}
+            <span style="font-size:12px;color:var(--text-3);margin-left:4px">${w.times ? `重练 ${w.times} 次 · ` : ""}${new Date(w.t).toLocaleDateString("zh-CN")}</span>
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0">
@@ -19395,7 +19467,7 @@ window.LD_PATH = [
   function paint(w, i, host, ctx, stack) {
     const st = host.querySelector("#tStage");
     st.innerHTML = `
-      <div style="color:var(--text-3);font-size:12.5px;margin-bottom:8px"><span class="tag">${esc(w.module)}</span> <span class="tag">${esc(w.type || "")}</span></div>
+      <div style="color:var(--text-3);font-size:12.5px;margin-bottom:8px"><span class="tag">${esc(w.module)}</span>${sameKind(w.module, w.type) ? "" : ` <span class="tag">${esc(typeLabel(w.type))}</span>`}</div>
       <div class="vocab-word" style="font-size:26px;text-align:center;line-height:1.5;max-width:600px">${esc(w.source || w.wrong)}</div>
       ${w.source ? `<div class="vocab-phon">原句语境</div>` : ""}
       <div id="tRev" style="display:none;width:100%;max-width:620px;text-align:center">
@@ -20265,6 +20337,7 @@ window.LD_PATH = [
       host.innerHTML = `
         <div class="page-head"><h1>写作批改</h1>
           <p>参照 Telc / TestDaF 写作维度提供练习反馈；本地规则或大模型评价均为参考分，不代表官方考试成绩。${window.LD.LLM.ready() ? ' <span class="tag tag-ok">大模型辅助评价已启用</span>' : ' <span class="tag">本地规则反馈</span>'}</p></div>
+        ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("writing")) : ""}
         <div class="grid" style="grid-template-columns:1fr 300px">
           <div class="card card-pad">
             <div class="iv-q">
@@ -20610,6 +20683,18 @@ window.LD_PATH = [
   }
 
   function bindReport(out, host, text) {
+    const wRun = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("writing") : null;
+    if (wRun) {
+      window.LD.FirstWeek.update(wRun, { progress: 1 });
+      window.LD.FirstWeek.evidence(wRun, "写作提交");
+      out.insertAdjacentHTML("afterbegin", window.LD.FirstWeek.receipt(wRun, {
+        summary: `写作已批改 · ${lastReport.total} 分`,
+        detail: `${curTask.title} · 四维参考分`,
+        evidence: "写作提交",
+        source: "writing-round",
+        label: "完成写作任务"
+      }));
+    }
     window.LD.Charts.ring(out.querySelector("#wRing"), lastReport.total,
       { size: 72, color: lastReport.total >= 75 ? "var(--ok)" : lastReport.total >= 60 ? "var(--accent)" : "var(--danger)" });
     if (window.LD.WordLink) window.LD.WordLink.bind(out, { mode: "popover", module: "写作批改", ctx: curTask.title });
@@ -21191,6 +21276,7 @@ window.LD_PATH = [
   let submitted = false;
   let zhOpen = true;       // 中文译文显隐
   let examMode = false;    // 考试模式：限时 + 提交前不给中文
+  let taskApplied = "";
   let deadline = 0;        // 考试模式的截止时间戳
   let rdFilter = { lv: "all", len: "all" };
   let rdTick = null;
@@ -21204,6 +21290,31 @@ window.LD_PATH = [
     desc: "TestDaF / 歌德题型：小标题匹配 / 判断正误 / 细节理解，配中文译文与逐题解析",
     render(host, ctx) {
       window.LD.Store.visit("reading");
+      const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
+      if (taskCtx && taskApplied !== taskCtx.taskId) {
+        taskApplied = taskCtx.taskId;
+        examMode = !!(taskCtx.spec && taskCtx.spec.timed) || taskCtx.text.includes("限时");
+      }
+      const saved = taskCtx && taskCtx.data && taskCtx.data.reading;
+      if (taskCtx && !saved) { cur = null; submitted = false; }
+      if (saved && saved.paperId) {
+        const hit = pool().find(p => p.id === saved.paperId);
+        if (hit) {
+          cur = hit;
+          ans = {
+            heading: Array.isArray(saved.ans && saved.ans.heading) ? saved.ans.heading.slice(0, hit.headings.length) : Array(hit.headings.length).fill(-1),
+            tfng: Array.isArray(saved.ans && saved.ans.tfng) ? saved.ans.tfng.slice(0, hit.tfng.length) : Array(hit.tfng.length).fill(""),
+            mcq: Array.isArray(saved.ans && saved.ans.mcq) ? saved.ans.mcq.slice(0, hit.mcq.length) : Array(hit.mcq.length).fill(-1)
+          };
+          while (ans.heading.length < hit.headings.length) ans.heading.push(-1);
+          while (ans.tfng.length < hit.tfng.length) ans.tfng.push("");
+          while (ans.mcq.length < hit.mcq.length) ans.mcq.push(-1);
+          submitted = !!saved.submitted;
+          examMode = !!saved.examMode;
+          zhOpen = saved.zhOpen !== false;
+          deadline = +saved.deadline || 0;
+        }
+      }
       if (!cur) return list(host, ctx);
       renderPaper(host, ctx);
     }
@@ -21212,6 +21323,8 @@ window.LD_PATH = [
   /* ---------- 列表页 ---------- */
   function list(host, ctx) {
     const done = S().readingDone || {};
+    const activeRun = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
+    const timedTask = !!(activeRun && activeRun.spec && activeRun.spec.timed);
     const orderedPool = pool().slice().sort((a, b) => ((done[a.id] && done[a.id].times) || 0) - ((done[b.id] && done[b.id].times) || 0));
     const filtered = orderedPool.filter(p => {
       if (rdFilter.lv !== "all" && p.lv !== rdFilter.lv) return false;
@@ -21224,6 +21337,7 @@ window.LD_PATH = [
     host.innerHTML = `
       <div class="page-head"><h1>阅读理解</h1>
         <p>共 ${pool().length} 篇可用短文${filtered.length !== pool().length ? ` · 当前筛选 ${filtered.length} 篇` : ""}；优先展示练习次数较少的内容。题型接近 TestDaF / 歌德阅读训练，不代表官方真题。</p></div>
+      ${LD.FirstWeek ? LD.FirstWeek.notice(LD.FirstWeek.contextFor("reading")) : ""}
       <div class="rd-filters">
         <span class="rd-filter-label">长度</span>
         ${[["all", "全部"], ["s", "短文 ≤150 词"], ["m", "中 151–320 词"], ["l", "长 >320 词"]].map(([k, n]) =>
@@ -21231,14 +21345,14 @@ window.LD_PATH = [
         <span class="rd-filter-label">等级</span>
         ${[["all", "全部"]].concat([...new Set(pool().map(p => p.lv))].sort().map(l => [l, l])).map(([k, n]) =>
           `<button type="button" class="btn btn-sm rd-chip ${rdFilter.lv === k ? "active" : ""}" data-lv="${k}">${n}</button>`).join("")}
-        <button type="button" class="btn btn-sm ${examMode ? "btn-primary" : ""}" id="rdExamMode">${examMode ? "考试模式：已开" : "考试模式：关"}</button>
+        <button type="button" class="btn btn-sm ${examMode ? "btn-primary" : ""}" id="rdExamMode" ${timedTask ? "disabled title='今日任务已锁定限时模式'" : ""}>${timedTask ? "任务限时：已开启" : examMode ? "考试模式：已开" : "考试模式：关"}</button>
         <span class="hint" style="margin:0">考试模式：按篇幅与题量给出限时，提交前不给中文译文。</span>
       </div>
-      <div class="card card-pad" style="margin-bottom:14px;border-color:var(--accent)">
+      <div class="card card-pad" style="margin-bottom:14px;border-color:var(--accent)" ${activeRun ? "hidden" : ""}>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <div style="flex:1;min-width:220px">
             <b style="font-size:14px">AI 生成阅读题</b>
-            <div class="hint" style="margin:2px 0 0">题库做完时按等级与主题生成原创短文 + 题目；生成内容标注「AI · 待校对」。</div>
+            <div class="hint" style="margin:2px 0 0">题库做完时按等级与主题生成原创短文 + 题目；生成内容标注「AI 生成 · 未人工审校」。</div>
           </div>
           <select id="aiReadLevel" style="width:auto">${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B2" ? "selected" : ""}>${l}</option>`).join("")}</select>
           <input id="aiReadTopic" type="text" placeholder="主题（可选）" style="width:180px">
@@ -21251,14 +21365,15 @@ window.LD_PATH = [
           const rec = done[p.id];
           const total = p.headings.length + p.tfng.length + p.mcq.length;
           const w = words(p);
-          const source = p.src || (p.source === "ai" ? "AI 生成 · 待校对" : "内置内容");
+          const source = p.src || (p.source === "ai" ? "AI 生成 · 未人工审校" : "内置内容");
+          const trust = p.source === "ai" || /AI 生成|待校对/.test(source) ? "AI 生成 · 未人工审校" : "内置内容 · 人工编写";
           return `<button class="card card-pad reading-card" type="button" data-p="${esc(p.id)}" aria-label="开始阅读：${esc(p.title)}">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
               <h3 style="margin:0;font-size:15px;line-height:1.5" class="de">${esc(p.title)}</h3>
               <span class="tag ${p.lv === "A2" ? "tag-ok" : "tag-blue"}">${p.lv}</span>
             </div>
             <div style="font-size:12.5px;color:var(--text-3);margin-top:4px">${p.titleZh ? esc(p.titleZh) + " · " : ""}${esc(p.theme || "综合")} · ${p.paras.length} 段 / ${w} 词 · 建议 ${examSecs(p)} 分钟</div>
-            <div class="content-source" title="${esc(source)}">来源：${esc(source)}${p.fetchedAt ? ` · ${esc(p.fetchedAt)}` : ""}</div>
+            <div class="content-source" title="${esc(source)}">来源：${esc(source)}${p.fetchedAt ? ` · ${esc(p.fetchedAt)}` : ""} · <b>${esc(trust)}</b></div>
             <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
               ${QTYPES.map(q => `<span class="tag">${q.ic} ${q.nm}</span>`).join("")}
             </div>
@@ -21329,14 +21444,45 @@ window.LD_PATH = [
     const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
     return (left > 0 ? "剩余 " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : "时间到，仍可继续作答并提交");
   };
+  function saveRun() {
+    const c = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
+    if (!c || !cur) return;
+    window.LD.FirstWeek.update(c, { data: Object.assign({}, c.data || {}, {
+      reading: { paperId: cur.id, ans, submitted, examMode, deadline, zhOpen }
+    }) });
+  }
+  function scoreOf(p) {
+    let ok = 0, answered = 0;
+    p.headings.forEach((_, i) => { if (ans.heading[i] >= 0) answered++; if (ans.heading[i] === p.headingAns[i]) ok++; });
+    p.tfng.forEach((x, i) => { if (ans.tfng[i]) answered++; if (ans.tfng[i] === x.a) ok++; });
+    p.mcq.forEach((x, i) => { if (ans.mcq[i] >= 0) answered++; if (ans.mcq[i] === x.a) ok++; });
+    const total = p.headings.length + p.tfng.length + p.mcq.length;
+    return { ok, total, answered, pct: total ? Math.round(ok / total * 100) : 0 };
+  }
 
   /* ---------- 试卷页 ---------- */
   function renderPaper(host, ctx) {
     const p = cur;
     const total = p.headings.length + p.tfng.length + p.mcq.length;
-    const answered = ans.heading.filter(x => x >= 0).length + ans.tfng.filter(Boolean).length + ans.mcq.filter(x => x >= 0).length;
+    const sc = scoreOf(p);
+    const answered = sc.answered;
+    const run = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
+    const saved = run && run.data && run.data.reading;
+    const taskPaper = !!(run && saved && saved.paperId === p.id);
+    const receipt = (submitted && taskPaper && window.LD.FirstWeek)
+      ? window.LD.FirstWeek.receipt(run, {
+        embedded: true,
+        title: "本次阅读回执",
+        summary: `答对 ${sc.ok}/${sc.total}`,
+        detail: `正确率 ${sc.pct}% · 已答 ${sc.answered}/${sc.total} 题`,
+        evidence: "阅读作答",
+        source: "reading-round",
+        label: "完成阅读任务"
+      })
+      : "";
 
     host.innerHTML = `
+      ${receipt}
       <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
         <div>
           <button class="btn btn-sm btn-ghost" id="back">← 返回列表</button>
@@ -21348,6 +21494,8 @@ window.LD_PATH = [
           <button class="btn btn-sm" id="toggleZh">${zhOpen ? "隐藏" : "显示"}中文译文</button>
         </div>
       </div>
+
+      ${LD.FirstWeek ? LD.FirstWeek.notice(LD.FirstWeek.contextFor("reading")) : ""}
 
       <div class="grid" style="grid-template-columns:1fr 300px">
         <div>
@@ -21425,6 +21573,7 @@ window.LD_PATH = [
     });
     if (window.LD.WordLink) window.LD.WordLink.bind(host, { mode: "popover", module: "阅读理解", ctx: p.title });
     host.querySelectorAll("[data-parse]").forEach(b => b.onclick = () => toggleParse(host, b, +b.dataset.parse, p));
+    saveRun();
   }
 
   function questionBlock(qt, p) {
@@ -21492,53 +21641,47 @@ window.LD_PATH = [
   /* ---------- 批改 ---------- */
   function submit(host, ctx) {
     const p = cur;
+    const sc = scoreOf(p);
+    if (!sc.total) { toast("这篇短文没有可提交的题目", "err"); return; }
+    if (!sc.answered) { toast("至少回答一题再提交；空卷不会记入任务完成", "err"); return; }
     submitted = true;
     if (rdTick) { clearInterval(rdTick); rdTick = null; }
     if (examMode) zhOpen = true;          // 交卷后才放开中文译文
-    let ok = 0;
     const detail = [];
-    p.headings.forEach((_, i) => { const r = ans.heading[i] === p.headingAns[i]; if (r) ok++; detail.push({ q: `标题匹配 第${i + 1}段`, ok: r }); });
-    p.tfng.forEach((_, i) => { const r = ans.tfng[i] === p.tfng[i].a; if (r) ok++; detail.push({ q: `判断正误 第${i + 1}题`, ok: r }); });
-    p.mcq.forEach((_, i) => { const r = ans.mcq[i] === p.mcq[i].a; if (r) ok++; detail.push({ q: `细节理解 第${i + 1}题`, ok: r }); });
-    const total = p.headings.length + p.tfng.length + p.mcq.length;
-    const pct = Math.round(ok / total * 100);
+    p.headings.forEach((_, i) => detail.push({ q: `标题匹配 第${i + 1}段`, ok: ans.heading[i] === p.headingAns[i] }));
+    p.tfng.forEach((x, i) => detail.push({ q: `判断正误 第${i + 1}题`, ok: ans.tfng[i] === x.a }));
+    p.mcq.forEach((x, i) => detail.push({ q: `细节理解 第${i + 1}题`, ok: ans.mcq[i] === x.a }));
 
     // 记录成绩
     const s = S();
     s.readingDone = s.readingDone || {};
     const rec = s.readingDone[p.id] || { best: 0, times: 0 };
-    rec.best = Math.max(rec.best, ok); rec.times += 1;
+    rec.best = Math.max(rec.best, sc.ok); rec.times += 1;
     s.readingDone[p.id] = rec;
     window.LD.Store.save();
 
     // 学习流水 + BKT
-    window.LD.Store.logAnswer({ type: "reading", ability: "reading", ok: pct >= 60, ms: total * 20000, item: p.title, skill: "read:" + p.id });
-    if (pct < 60) {
+    window.LD.Store.logAnswer({ type: "reading", ability: "reading", ok: sc.pct >= 60, ms: sc.total * 20000, item: p.title, skill: "read:" + p.id });
+    if (sc.pct < 60) {
       detail.filter(d => !d.ok).forEach(d => window.LD.Store.addWrong({
         module: "阅读理解", type: d.q, wrong: "（未答对）", right: "见试卷解析", source: p.titleZh || p.title, why: `${p.titleZh || p.title} · ${d.q} 需复盘`
       }));
     }
-    window.LD.Store.addSession({ module: "reading", ms: total * 20000, count: total });
+    window.LD.Store.addSession({ module: "reading", ms: sc.total * 20000, count: sc.total });
 
+    const c = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
+    const rd = c && c.data && c.data.reading;
+    if (c && rd && rd.paperId === p.id && window.LD.FirstWeek) {
+      window.LD.FirstWeek.evidence(c, "阅读作答");
+      window.LD.FirstWeek.update(c, { progress: Math.max(+c.progress || 0, sc.answered), data: Object.assign({}, c.data || {}, {
+        reading: { paperId: p.id, ans, submitted: true, examMode, deadline, zhOpen }
+      }) });
+    }
     renderPaper(host, ctx);
-    const box = host.querySelector("#view") || host;
-    box.insertAdjacentHTML("afterbegin", `
-      <div class="card card-pad" style="margin-bottom:14px;border-color:${pct >= 60 ? "var(--ok)" : "var(--warn)"};background:${pct >= 60 ? "var(--ok-soft)" : "#fdf3e2"}">
-        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
-          <div style="font-size:30px;font-weight:700">${ok}<small style="font-size:14px"> / ${total}</small></div>
-          <div style="flex:1;min-width:200px">
-            <div style="font-weight:600">${pct >= 80 ? "优秀，阅读理解很扎实" : pct >= 60 ? "及格，建议复盘错题对应的段落" : "未达标，建议对照译文逐段精读后再做一遍"}</div>
-            <div style="font-size:12.5px;color:var(--text-2);margin-top:2px">正确率 ${pct}% ｜ 历史最好 ${rec.best}/${total} ｜ 已加入学习记录与 BKT 追踪</div>
-          </div>
-          <button class="btn" id="scrollErr">查看错题解析</button>
-        </div>
-      </div>`);
-    const se = host.querySelector("#scrollErr");
-    if (se) se.onclick = () => {
-      const first = host.querySelector(".corr-item, [style*='var(--danger)']");
-      host.scrollIntoView({ behavior: "smooth" });
-    };
-    host.scrollIntoView({ behavior: "smooth" });
+    const receipt = host.querySelector(".fw-receipt");
+    if (receipt) receipt.scrollIntoView({ behavior: "smooth", block: "start" });
+    else host.scrollIntoView({ behavior: "smooth" });
+    toast(`已批改：答对 ${sc.ok}/${sc.total}`, sc.pct >= 60 ? "ok" : "info");
   }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
@@ -21626,7 +21769,7 @@ window.LD_PATH = [
     const weak = E().weakPoints().weakest || [];
     const hist = sessions();
     host.innerHTML = `
-      <div class="grid" style="grid-template-columns:1fr 1fr;gap:14px">
+      <div class="grid g2" style="gap:14px">
         <div class="card card-pad">
           <h2 style="margin:0 0 8px;font-size:13.5px">诊断 / 快速练习</h2>
           <p style="font-size:12.5px;color:var(--text-3)">诊断 5 题定位起点；推荐按你的薄弱点组卷。</p>
@@ -21761,7 +21904,7 @@ window.LD_PATH = [
     { k: "slow", nm: "记忆型选手", desc: "半衰期长，间隔可以拉得很开" }
   ];   // 四套调度器（本项目 HLR + 三套对照）
   const ALGOS = [
-    { k: "hlr", nm: "HLR 半衰期模型", color: "var(--chart-1)", ours: true, rule: "回忆概率 p = 2^(-Δ/h)；p 降到 90% 触发复习。答对半衰期增长（前两次 ×1.9，之后 ×1.35，边际递减），答错减半。复现 Duolingo（Settles & Meeder, ACL 2016）。" },
+    { k: "hlr", nm: "HLR 半衰期模型", color: "var(--chart-1)", ours: true, rule: "回忆概率 p = 2^(-Δ/h)；p 降到 90% 触发复习。答对半衰期增长（前两次 ×1.9，之后 ×2.0），答错减半。复现 Duolingo（Settles & Meeder, ACL 2016）。" },
     { k: "sm2", nm: "SM-2 间隔重复", color: "var(--chart-2)", rule: "SuperMemo 1987 原始规则：I(1)=1 天、I(2)=6 天、I(n)=I(n-1)×EF；EF 初始 2.5、下限 1.3；评分低于 3 重置。Anki 2006–2023 默认算法。" },
     { k: "leitner", nm: "Leitner 五盒系统", color: "var(--chart-4)", rule: "1972 年纸质闪卡系统数字化：五个盒子间隔 1/2/4/8/16 天，答对升盒、答错降回第一盒。同盒卡片一视同仁，不按卡片难度定时。" },
     { k: "fsrs", nm: "DSR 调度器（自研简化 · 思路同 FSRS）", color: "var(--chart-3)", rule: "稳定性 S / 难度 D / 可提取性 R 三参数：按目标保持率 R（左上方可拖动，70–97%）反推复习间隔 interval = S / FACTOR × (R^(1/DECAY) − 1)，答对时「难度越低、增益越大」地提升 S，答错则稳定性大幅回落并抬升 D。⚠ 这是教学演示的简化实现（无难度均值回归、参数为经验值），不代表真实 FSRS（Anki 2023 默认）的性能。" }
