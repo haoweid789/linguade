@@ -1,5 +1,40 @@
 # CHANGELOG
 
+## [3.26.0] — B1–B9 合并发布（回溯补记）+ 首周任务联动 + 后端安全收口
+
+> **本条目为回溯补记**：B1–B9 九个批次实施时未单独占版本号，CHANGELOG 停在 3.25.1，
+> 与代码内容不一致（FSRS / 20 题型 / 德语三件套 / aiPractice / 每日内容位 / Anki 互通
+> 均已进 master 但无记账）。本次按分支提交归位后统一补记。
+> 版本号策略：B1–B9 合并为一个发布条目，后续按批次顺序递增。
+
+### 内容基座（B1–B9，分支 `feature/b1…b9`，均已并入 master）
+
+- **B1 内容格式统一**：`content/lexicon/` YAML 管线（`tools/content_export|import|lint.mjs`），导出 6423 条，导入回 JS 等价性校验通过。
+- **B2 SRS 升级**：FSRS-4.5 调度核心（`src/core/srs.js`，自研实现不引 npm）+ 7 粒度复习对象（word/sentence/character/grammar/item/group/quick）+ v3→v4 档案迁移。
+- **B3 题型本体**：`src/core/exercise.js` 题型注册表（20 项，对齐 Duolingo 枚举的德语相关子集）。
+- **B4 德语特色三件套**：`src/modules/german.js`——名词性别训练器 / 易混字符（ä:ae、ö:oe、ü:ue、ß:ss）/ 阴阳中性 Genus 规律速查。
+- **B5 AI 练习契约**：`backend/app/ai.py` 增 aiPractice 路由组（诊断→推荐→组卷→保存→报告）+ `src/modules/aipractice.js` 四页结构（mock/LLM 双通道）。
+- **B6 游戏化层**：徽章里程碑 / 分组墙 / 连胜卡 / 会话制 / 5 分钟专注（`src/modules/plan.js`）。
+- **B7 每日内容位**：每日一句 + 每日听力，按日期确定性轮换（`src/core/daily.js`），不进 due 队列。
+- **B8 口语/评测增强**：流利度指标扩展（语速/停顿/填充词）+ whisper 端上 ASR POC；结论为**可选下载包**（模型 40–80MB，与首屏体积红线冲突），不进主包。
+- **B9 数据互通**：Anki 兼容 TSV 双向 + LibreLingo 课程 YAML 导入 + `tools/anki_apkg.py`（纯文本卡片，媒体后置）。
+
+### 修复与收口（本次归集，2026-11-17）
+
+- **测试对齐 HLR 3.24 调参**：`flow_v07` 断言跟随 `engine.js` 的 initH 3.5 / growLate 2.0——master 上该用例为红（`assert 3.5 == 1.0`），本版本修复。
+- **文案口径统一**：AI 生成内容的「待校对 / 待人工复核」改为「未人工审校」（aigen / wordlink / notebook / grammar，flow_v17 / v26 断言同步）。
+- **图表空值**：`charts.line` 对 `null` 断开折线，不再当 0 画出假暴跌。
+- **首周任务联动**：对话 / 语法 / 阅读 / 写作四模块向任务回写 progress、data 与 evidence，达成目标时输出回执；阅读增任务态持久化（切页/刷新不换卷）。
+- **后端**：Cookie 增加 `secure=settings.cookie_secure`（HTTP 默认 0 / HTTPS 置 1）；新增 `_client_ip()` 优先取 nginx 的 X-Real-IP，修正反向代理下所有用户共用一个限流桶；`core.sync` 空档快照不再覆盖云端已有进度（真正重置走 `DELETE /api/sync`）。
+- **部署**：nginx 80 仅保留 ACME 挑战 + 301，新增 443 服务块与证书挂载；`deploy/renew-cert.sh` / `install-cert.sh` 入仓（lego 短期证书，cron 每 6 小时）。
+- **产物归位**：复核清单输出 `dist/` → `docs/`（dist 只放可分发产物）；重建 `dist/index.html`（2.84MB）。
+- **词库**：`content/lexicon/words.yaml` 按 lexicon-11 重新导出（6423 条，含 v4 资料包 518 条）。
+- **测试环境**：`tests/requirements-dev.txt` 补 `-r ../backend/requirements.txt`——只装 playwright/pytest 会在 collection 阶段报 `ModuleNotFoundError: aiosqlite`。
+
+### 测试
+
+- 全量回归 **329 passed**（236 e2e + 93 API/单元），2026-11-17 实测（`.venv` / Python 3.12）。
+
 ## [3.25.1] — 320px 溢出修复与上线缓存位（巡检）
 
 ### 修复
