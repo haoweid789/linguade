@@ -102,6 +102,8 @@ def test_reading_paragraph_parse_offline_and_cache(page):
 def test_path_units_checkpoint_and_unlock(page):
     page.evaluate("() => { window.LD.Store.s.path = {}; window.LD.Store.save(); window.LD.router.go('plan'); }")
     page.wait_for_timeout(300)
+    page.locator("#tabPath").click()
+    page.wait_for_timeout(250)
     assert page.locator(".path-unit").count() == 9
     assert page.locator(".path-unit.locked").count() == 8
 
@@ -118,6 +120,8 @@ def test_path_units_checkpoint_and_unlock(page):
     # 通过检查点后下一单元解锁（用 API 写入，避免依赖随机题目全对）
     page.evaluate("() => { window.LD.Path.saveResult('a1-1', 100); window.LD.router.go('plan'); }")
     page.wait_for_timeout(300)
+    page.locator("#tabPath").click()
+    page.wait_for_timeout(250)
     assert page.locator(".path-unit.done").count() == 1
     assert page.locator(".path-unit.locked").count() == 7
 

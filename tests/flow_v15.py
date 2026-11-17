@@ -69,6 +69,8 @@ def test_word_lookup_popover_and_morphology(page):
 def test_timeline_plan_and_home_next_step(page):
     goto(page, "plan")
     assert page.locator(".tl-stage").count() == 5
+    page.locator(".plan-timeline summary").click()
+    page.wait_for_timeout(150)
     page.locator("[data-tl-st]").first.click()
     page.wait_for_timeout(250)
     assert page.evaluate("() => Object.keys(window.LD.Store.s.timelineDone || {}).length") >= 1

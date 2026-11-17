@@ -102,7 +102,7 @@
   }
 
   function sourceTag(rec) {
-    if (rec.source === "ai") return '<span class="tag tag-warn">AI 释义 · 待校对</span>';
+    if (rec.source === "ai") return '<span class="tag tag-warn">AI 释义 · 未人工审校</span>';
     return '<span class="tag tag-ok">词库</span>';
   }
 

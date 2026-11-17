@@ -64,7 +64,7 @@
         ${typeList.length ? `<div class="nb-types">
           <span class="nb-types-label">按错误类型组卷</span>
           <button type="button" class="btn btn-sm nb-type ${typeFilter === "all" ? "active" : ""}" data-t="all">全部 · ${scopedPending.length}</button>
-          ${typeList.map(t => `<button type="button" class="btn btn-sm nb-type ${typeFilter === t ? "active" : ""}" data-t="${esc(t)}">${esc(t)} · ${typeCounts[t]}</button>`).join("")}
+          ${typeList.map(t => `<button type="button" class="btn btn-sm nb-type ${typeFilter === t ? "active" : ""}" data-t="${esc(t)}">${esc(typeLabel(t))} · ${typeCounts[t]}</button>`).join("")}
         </div>` : ""}
         <div class="card">
           <div class="card-pad" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-bottom:12px">
@@ -182,7 +182,7 @@
       btn.textContent = old;
       if (!r.ok) { out.textContent = r.message || "生成失败"; return; }
       out.innerHTML = `
-        <div style="margin-top:4px">已加入词库，可在「单词练习」队列中复习；标 <span class="tag tag-warn">AI</span> 的词条待校对。</div>
+        <div style="margin-top:4px">已加入词库，可在「单词练习」队列中复习；标 <span class="tag tag-warn">AI · 未人工审校</span> 的词条尚未经过人工语义复核。</div>
         ${r.items.map(x => `<div class="list-item" style="padding:6px 0">
           <div class="main"><div class="t1"><b class="de">${esc(x.art && x.art !== "-" ? x.art + " " : "")}${esc(x.de)}</b> <span class="tag tag-warn">${esc(x.lvl)} · ${esc(x.domain)}</span></div>
           <div class="t2">${esc(x.zh)}${x.ex ? ` · ${esc(x.ex)}` : ""}</div></div>
@@ -213,10 +213,9 @@
           <div class="t1">${esc(w.wrong || "—")} ${w.right ? `<span style="color:var(--text-3)">→</span> <span style="color:var(--ok)">${esc(w.right)}</span>` : ""}</div>
           <div class="t2">${esc(w.why || "")}</div>
           <div style="margin-top:6px">
-            <span class="tag">${esc(w.module)}</span> <span class="tag">${esc(w.type || "综合")}</span>
-            <span class="tag">重练 ${w.times || 0} 次</span>
-            <span class="tag ${w.mastered ? "tag-ok" : "tag-warn"}">${w.mastered ? "已掌握" : "待掌握"}</span>
-            <span style="font-size:12px;color:var(--text-3);margin-left:4px">${new Date(w.t).toLocaleString("zh-CN")}</span>
+            <span class="tag">${esc(w.module)}</span>${sameKind(w.module, w.type) ? "" : ` <span class="tag">${esc(typeLabel(w.type))}</span>`}
+            ${w.mastered ? '<span class="tag tag-ok">已掌握</span>' : ""}
+            <span style="font-size:12px;color:var(--text-3);margin-left:4px">${w.times ? `重练 ${w.times} 次 · ` : ""}${new Date(w.t).toLocaleDateString("zh-CN")}</span>
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0">
@@ -293,7 +292,7 @@
   function paint(w, i, host, ctx, stack) {
     const st = host.querySelector("#tStage");
     st.innerHTML = `
-      <div style="color:var(--text-3);font-size:12.5px;margin-bottom:8px"><span class="tag">${esc(w.module)}</span> <span class="tag">${esc(w.type || "")}</span></div>
+      <div style="color:var(--text-3);font-size:12.5px;margin-bottom:8px"><span class="tag">${esc(w.module)}</span>${sameKind(w.module, w.type) ? "" : ` <span class="tag">${esc(typeLabel(w.type))}</span>`}</div>
       <div class="vocab-word" style="font-size:26px;text-align:center;line-height:1.5;max-width:600px">${esc(w.source || w.wrong)}</div>
       ${w.source ? `<div class="vocab-phon">原句语境</div>` : ""}
       <div id="tRev" style="display:none;width:100%;max-width:620px;text-align:center">

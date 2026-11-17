@@ -95,7 +95,7 @@
     const id = uid("ai-r", j.title + "|" + paras.map(p => p.de).join("|"));
     return {
       id, lv: level, theme, title: clean(j.title), titleZh: clean(j.titleZh),
-      src: "AI 生成 · 待校对", source: "ai", license: "AI-generated", t: Date.now(),
+      src: "AI 生成 · 未人工审校", source: "ai", license: "AI-generated", t: Date.now(),
       paras: paras.map(x => ({ de: clean(x.de), zh: clean(x.zh) })),
       headings, headingZh: (Array.isArray(j.headingZh) ? j.headingZh : []).slice(0, headings.length).map(clean),
       headingAns, tfng: tfng.map(x => ({ q: clean(x.q), qzh: clean(x.qzh), a: x.a, why: clean(x.why) })),
@@ -140,7 +140,7 @@
     return {
       id, point: clean(j.point) || point, level: LEVELS.includes(j.level) ? j.level : level,
       explain: clean(j.explain), examples, exercises,
-      source: "ai", src: "AI 生成 · 待校对", license: "AI-generated", t: Date.now()
+      source: "ai", src: "AI 生成 · 未人工审校", license: "AI-generated", t: Date.now()
     };
   }
 
@@ -177,7 +177,7 @@
       lvl: LEVELS.includes(x.lvl) ? x.lvl : level,
       ex: clean(x.ex), exzh: clean(x.exzh),
       domain: clean(x.domain) || domain || "专业词汇",
-      source: "ai", src: "AI 生成 · 待校对", license: "AI-generated", t: Date.now()
+      source: "ai", src: "AI 生成 · 未人工审校", license: "AI-generated", t: Date.now()
     }));
   }
 
