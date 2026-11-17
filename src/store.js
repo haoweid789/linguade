@@ -12,6 +12,7 @@
     profile: {
       name: "学习者", exam: "TestDaF", level: "B1", levelTouched: false, dailyMin: 30, lang: "bilingual",
       examDate: "",           // 考试日期：驱动 fitToExam 倒排调度
+      placement: null,        // C1 分级测评 {level, vocabEst, vocabRange, layers, grammar, at}；null = 未测
       createdAt: Date.now()
     },
     open_id: "",          // 设备标识：后端契约必填字段（chat / interview / sync）

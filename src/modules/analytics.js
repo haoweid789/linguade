@@ -2,6 +2,7 @@
 (function () {
   const S = () => window.LD.Store.s, E = () => window.LD.Engine;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmt = n => Number(n || 0).toLocaleString("zh-CN");
 
   const Mod = {
     title: "学情分析",
@@ -27,6 +28,7 @@
       const due = E().dueCount();
       const m = E().masterySummary();
       const badges = window.LD.Store.badgeList();
+      const pl = s.profile.placement || null;
 
       host.innerHTML = `
         <div class="page-head"><h1>学情分析</h1>
@@ -36,6 +38,23 @@
           <div class="card card-pad stat"><div class="k">今日进度</div><div class="v">${Math.min(today, target)}<small>/${target}分</small></div><div class="s"><div class="pbar" style="margin-top:5px"><div class="pbar-in" style="width:${Math.min(100, today / target * 100)}%"></div></div></div></div>
           <div class="card card-pad stat"><div class="k">累计作答</div><div class="v">${totalLog}<small>题</small></div><div class="s">总正确率 ${acc}%</div></div>
           <div class="card card-pad stat"><div class="k">待复习词条</div><div class="v">${due}</div><div class="s">间隔重复队列</div></div>
+        </div>
+        <div class="card card-pad" style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <div style="min-width:220px">
+              <div style="font-size:13.5px;font-weight:600">
+                ${pl ? `起点参考 <span class="tag tag-blue">${esc(pl.level)}</span> · 词汇约 ${fmt(pl.vocabEst)} 词` : "还没测过起点"}
+              </div>
+              <div class="hint" style="margin:4px 0 0">${
+                pl ? `测于 ${new Date(pl.at).toLocaleDateString("zh-CN")} · 参考性质，不是官方等级`
+                   : "10 题入学诊断最高只能估到 B1；分级测评给参考级别与词汇量估算（约 8–10 分钟）"
+              }</div>
+            </div>
+            <div class="btn-row" style="margin:0">
+              <button class="btn btn-sm" data-pl-go="result">${pl ? "看结果" : "去测评"}</button>
+              ${pl ? '<button class="btn btn-sm btn-ghost" data-pl-go="restart">重测</button>' : ""}
+            </div>
+          </div>
         </div>
         <div class="grid g2" style="margin-bottom:14px">
           <div class="card card-pad"><h2 style="margin:0 0 10px;font-size:13.5px">近 14 天正确率趋势</h2><div id="trend"></div></div>
@@ -161,6 +180,8 @@
       [...host.querySelectorAll("[data-nbtype]")].forEach(b => b.onclick = () => window.LD.router.go("notebook", { type: b.dataset.nbtype }));
       [...host.querySelectorAll("[data-nbq]")].forEach(b => b.onclick = () => window.LD.router.go("notebook", { q: b.dataset.nbq }));
       [...host.querySelectorAll("[data-drill]")].forEach(b => b.onclick = () => window.LD.router.go("drill", { type: b.dataset.drill }));
+      [...host.querySelectorAll("[data-pl-go]")].forEach(b => b.onclick = () => window.LD.router.go("placement",
+        b.dataset.plGo === "restart" ? { restart: true } : undefined));
 
       // 热力图
       const heat = host.querySelector("#heat");

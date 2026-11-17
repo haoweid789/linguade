@@ -163,8 +163,10 @@
             </div>
             <div class="btn-row" style="margin-top:14px">
               ${answers.some(a => !a.ok) ? '<button class="btn" id="saveDiagWrong">存入错题本</button>' : ""}
+              <button class="btn" id="toPlacement">已有基础？测得更准</button>
               <button class="btn btn-ghost" id="redoDiag">重新诊断</button>
             </div>
+            <div class="hint" style="margin-top:8px">10 题诊断最高只能估到 B1；「测得更准」用 20 道词汇 + 30 道语法给出参考级别与词汇量估算（约 8–10 分钟，不测听说读写）。</div>
           </div>
         </div>
       </details>
@@ -247,6 +249,8 @@
       saveDiagWrong.textContent = `已存入 ${n} 条`;
       window.LD.UI.toast(n ? `已存入错题本（${n} 条），可在「错题本」中组卷重练` : "没有需要存入的错题", n ? "ok" : "warn");
     };
+    const toPlacement = host.querySelector("#toPlacement");
+    if (toPlacement) toPlacement.onclick = () => ctx.go("placement");
     host.querySelector("#redoDiag").onclick = async () => {
       const proceed = await (window.LD.Auth && window.LD.Auth.resetDiagnosed ? window.LD.Auth.resetDiagnosed() : Promise.resolve(true));
       if (!proceed) return;
