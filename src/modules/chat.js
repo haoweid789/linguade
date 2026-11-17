@@ -48,6 +48,7 @@
         <div class="page-head"><h1>德语对话室</h1>
           <p>选一个人设再开口。中文输入需要 AI 翻译通道，离线会明确提示。<b>点击消息中的任意德语单词</b>可连同原句收入生词本。</p>
         </div>
+        ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("chat")) : ""}
         <div class="chat-room">
           <aside class="card card-pad chat-set">
             <h2 class="chat-panel-title">对话设置</h2>
@@ -416,6 +417,12 @@
       s.chatActive[sceneId] = a;
       window.LD.Store.save();
     }
+    const run = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("chat") : null;
+    if (run && (!run.data || !run.data.chat || run.data.chat.sessionId !== a.sid)) {
+      window.LD.FirstWeek.update(run, { data: Object.assign({}, run.data || {}, {
+        chat: Object.assign({}, (run.data && run.data.chat) || {}, { sessionId: a.sid })
+      }) });
+    }
     return a;
   }
 
@@ -555,6 +562,16 @@
     window.LD.Store.addSession({ module: "chat", ms: Date.now() - sess.startedAt, count: turns });
     window.LD.Store.save();
 
+    const run = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("chat") : null;
+    if (run && window.LD.FirstWeek) {
+      window.LD.FirstWeek.update(run, {
+        progress: turns,
+        data: Object.assign({}, run.data || {}, {
+          chat: { sessionId: sess.sid, reportId: rep.id, turns }
+        })
+      });
+      window.LD.FirstWeek.evidence(run, "对话报告");
+    }
     paintSession(host);
     paintHistory(host, ctx);
     showReport(host, ctx, rep, { scroll: true });
@@ -595,8 +612,23 @@
       ["词汇", rep.dims.vocab], ["流利", rep.dims.fluency]
     ];
     const topType = rep.errorTypes[0] ? rep.errorTypes[0].type : "";
+    const run = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("chat") : null;
+    const chatData = run && run.data && run.data.chat;
+    const currentReport = !!(run && chatData && chatData.reportId === rep.id && chatData.sessionId === rep.sid);
+    const receipt = currentReport
+      ? window.LD.FirstWeek.receipt(run, {
+        embedded: true,
+        title: "本次对话回执",
+        summary: `${rep.turns} 轮对话 · ${rep.total} 分`,
+        detail: `问题 ${rep.issues} 处 · ${rep.source === "llm" ? "大模型增强" : "本地模板"}报告`,
+        evidence: "对话报告",
+        source: "chat-round",
+        label: "完成对话任务"
+      })
+      : "";
     box.innerHTML = `
       <div class="card card-pad" data-rep="${esc(rep.id)}" style="margin-top:14px;border-color:var(--brand)">
+        ${receipt}
         <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
           <div id="crRing"></div>
           <div style="flex:1;min-width:220px">

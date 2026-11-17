@@ -12,6 +12,7 @@
       host.innerHTML = `
         <div class="page-head"><h1>德语句法纠错</h1>
           <p>输入德语句子即时诊断${window.LD.LLM.ready() ? ' · <span class="tag tag-ok">大模型已接入</span>' : ' · <span class="tag">本地规则引擎</span>'}。所有诊断均可一键存入错题本。</p></div>
+        ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("grammar")) : ""}
         <div class="grid" style="grid-template-columns:1fr 300px">
           <div class="card card-pad">
             <textarea id="gIn" placeholder="请输入一句德语，例如：Ich habe gestern ins Kino gegangen."></textarea>
@@ -39,7 +40,7 @@
             </div>
             <div class="card card-pad" style="margin-top:12px;border-color:var(--accent)">
               <h2 style="margin:0 0 6px;font-size:13.5px">AI 知识点讲解</h2>
-              <div class="hint" style="margin:0 0 8px">按知识点生成中文讲解 + 3 道练习；AI 内容标注待校对。</div>
+              <div class="hint" style="margin:0 0 8px">按知识点生成中文讲解 + 3 道练习；AI 内容标注「未人工审校」。</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <select id="gAiPoint" style="flex:1;min-width:150px">
                   ${(window.LD.AIGen ? LD.AIGen.GRAMMAR_POINTS : []).map(p => `<option value="${p.nm}" data-lv="${p.level}">${p.nm}</option>`).join("")}
@@ -166,7 +167,7 @@
       <div style="padding:10px 11px;border-radius:9px;background:var(--brand-soft);border:1px solid var(--line-soft)">
         <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
           <b style="font-size:13px">${esc(item.point)}</b>
-          <span class="tag tag-warn">AI 生成 · 待校对</span>
+          <span class="tag tag-warn">AI 生成 · 未人工审校</span>
         </div>
         <div style="font-size:12.5px;line-height:1.8;margin-top:6px">${esc(item.explain)}</div>
         ${(item.examples || []).length ? `<div style="margin-top:7px">${item.examples.map(x => `<div style="font-size:12px;line-height:1.65"><span class="de">${esc(x.de)}</span>${x.zh ? `<span style="color:var(--text-3)"> — ${esc(x.zh)}</span>` : ""}</div>`).join("")}</div>` : ""}
@@ -198,8 +199,28 @@
       if (clean) window.LD.Engine.bktUpdate("g:综合", true);
       window.LD.Store.addSession({ module: "grammar", ms, count: 1 });
 
+      const gRun = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("grammar") : null;
+      let gBlock = "";
+      if (gRun) {
+        const gd = (gRun.data && gRun.data.grammar) || {};
+        const attempts = Array.isArray(gd.attempts) ? gd.attempts.slice() : [];
+        if (!attempts.includes(text.trim())) attempts.push(text.trim());
+        const target = window.LD.FirstWeek.target(gRun);
+        window.LD.FirstWeek.update(gRun, { progress: attempts.length, data: Object.assign({}, gRun.data || {}, { grammar: { attempts } }) });
+        window.LD.FirstWeek.evidence(gRun, "语法诊断");
+        gBlock = attempts.length >= target
+          ? window.LD.FirstWeek.receipt(gRun, {
+            summary: `语法本轮诊断 ${attempts.length} 句`,
+            detail: `最近一句：${clean ? "未发现明显错误" : issues.length + " 处待改进"}`,
+            evidence: "语法诊断",
+            source: "grammar-round",
+            label: "完成语法任务"
+          })
+          : `<div class="fw-receipt fw-receipt-embedded"><div class="fw-receipt-head"><span class="tag tag-blue">今日计划进度</span><b>${attempts.length} / ${target} 句</b></div><div class="fw-receipt-meta">换一句新的德语再诊断，重复提交同一句不增加进度。</div></div>`;
+      }
       const libHit = (window.LD_GRAMMAR_LIBRARY || []).find(x => x.wrong.trim() === text.trim());
       out.innerHTML = `
+        ${gBlock}
         <div class="card" style="background:var(--panel-2)">
           <div class="card-pad" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
             <div class="score-ring"><div id="ringBox"></div>
@@ -229,6 +250,8 @@
           <button class="btn" id="toChat">到对话里练这句</button>
         </div>`;
       window.LD.Charts.ring(out.querySelector("#ringBox"), score, { size: 68, color: score >= 85 ? "var(--ok)" : score >= 60 ? "var(--accent)" : "var(--danger)" });
+      const gReceipt = out.querySelector(".fw-receipt");
+      if (gReceipt) gReceipt.scrollIntoView({ behavior: "smooth", block: "start" });
       out.querySelector("#saveWrong").onclick = () => {
         window.LD.Store.addWrong({
           module: "句法纠错", type: issues.length ? (issues[0].type || "综合") : "综合",

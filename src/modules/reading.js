@@ -285,6 +285,7 @@
   let submitted = false;
   let zhOpen = true;       // 中文译文显隐
   let examMode = false;    // 考试模式：限时 + 提交前不给中文
+  let taskApplied = "";
   let deadline = 0;        // 考试模式的截止时间戳
   let rdFilter = { lv: "all", len: "all" };
   let rdTick = null;
@@ -298,6 +299,31 @@
     desc: "TestDaF / 歌德题型：小标题匹配 / 判断正误 / 细节理解，配中文译文与逐题解析",
     render(host, ctx) {
       window.LD.Store.visit("reading");
+      const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
+      if (taskCtx && taskApplied !== taskCtx.taskId) {
+        taskApplied = taskCtx.taskId;
+        examMode = !!(taskCtx.spec && taskCtx.spec.timed) || taskCtx.text.includes("限时");
+      }
+      const saved = taskCtx && taskCtx.data && taskCtx.data.reading;
+      if (taskCtx && !saved) { cur = null; submitted = false; }
+      if (saved && saved.paperId) {
+        const hit = pool().find(p => p.id === saved.paperId);
+        if (hit) {
+          cur = hit;
+          ans = {
+            heading: Array.isArray(saved.ans && saved.ans.heading) ? saved.ans.heading.slice(0, hit.headings.length) : Array(hit.headings.length).fill(-1),
+            tfng: Array.isArray(saved.ans && saved.ans.tfng) ? saved.ans.tfng.slice(0, hit.tfng.length) : Array(hit.tfng.length).fill(""),
+            mcq: Array.isArray(saved.ans && saved.ans.mcq) ? saved.ans.mcq.slice(0, hit.mcq.length) : Array(hit.mcq.length).fill(-1)
+          };
+          while (ans.heading.length < hit.headings.length) ans.heading.push(-1);
+          while (ans.tfng.length < hit.tfng.length) ans.tfng.push("");
+          while (ans.mcq.length < hit.mcq.length) ans.mcq.push(-1);
+          submitted = !!saved.submitted;
+          examMode = !!saved.examMode;
+          zhOpen = saved.zhOpen !== false;
+          deadline = +saved.deadline || 0;
+        }
+      }
       if (!cur) return list(host, ctx);
       renderPaper(host, ctx);
     }
@@ -306,6 +332,8 @@
   /* ---------- 列表页 ---------- */
   function list(host, ctx) {
     const done = S().readingDone || {};
+    const activeRun = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
+    const timedTask = !!(activeRun && activeRun.spec && activeRun.spec.timed);
     const orderedPool = pool().slice().sort((a, b) => ((done[a.id] && done[a.id].times) || 0) - ((done[b.id] && done[b.id].times) || 0));
     const filtered = orderedPool.filter(p => {
       if (rdFilter.lv !== "all" && p.lv !== rdFilter.lv) return false;
@@ -318,6 +346,7 @@
     host.innerHTML = `
       <div class="page-head"><h1>阅读理解</h1>
         <p>共 ${pool().length} 篇可用短文${filtered.length !== pool().length ? ` · 当前筛选 ${filtered.length} 篇` : ""}；优先展示练习次数较少的内容。题型接近 TestDaF / 歌德阅读训练，不代表官方真题。</p></div>
+      ${LD.FirstWeek ? LD.FirstWeek.notice(LD.FirstWeek.contextFor("reading")) : ""}
       <div class="rd-filters">
         <span class="rd-filter-label">长度</span>
         ${[["all", "全部"], ["s", "短文 ≤150 词"], ["m", "中 151–320 词"], ["l", "长 >320 词"]].map(([k, n]) =>
@@ -325,14 +354,14 @@
         <span class="rd-filter-label">等级</span>
         ${[["all", "全部"]].concat([...new Set(pool().map(p => p.lv))].sort().map(l => [l, l])).map(([k, n]) =>
           `<button type="button" class="btn btn-sm rd-chip ${rdFilter.lv === k ? "active" : ""}" data-lv="${k}">${n}</button>`).join("")}
-        <button type="button" class="btn btn-sm ${examMode ? "btn-primary" : ""}" id="rdExamMode">${examMode ? "考试模式：已开" : "考试模式：关"}</button>
+        <button type="button" class="btn btn-sm ${examMode ? "btn-primary" : ""}" id="rdExamMode" ${timedTask ? "disabled title='今日任务已锁定限时模式'" : ""}>${timedTask ? "任务限时：已开启" : examMode ? "考试模式：已开" : "考试模式：关"}</button>
         <span class="hint" style="margin:0">考试模式：按篇幅与题量给出限时，提交前不给中文译文。</span>
       </div>
-      <div class="card card-pad" style="margin-bottom:14px;border-color:var(--accent)">
+      <div class="card card-pad" style="margin-bottom:14px;border-color:var(--accent)" ${activeRun ? "hidden" : ""}>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <div style="flex:1;min-width:220px">
             <b style="font-size:14px">AI 生成阅读题</b>
-            <div class="hint" style="margin:2px 0 0">题库做完时按等级与主题生成原创短文 + 题目；生成内容标注「AI · 待校对」。</div>
+            <div class="hint" style="margin:2px 0 0">题库做完时按等级与主题生成原创短文 + 题目；生成内容标注「AI 生成 · 未人工审校」。</div>
           </div>
           <select id="aiReadLevel" style="width:auto">${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B2" ? "selected" : ""}>${l}</option>`).join("")}</select>
           <input id="aiReadTopic" type="text" placeholder="主题（可选）" style="width:180px">
@@ -345,14 +374,15 @@
           const rec = done[p.id];
           const total = p.headings.length + p.tfng.length + p.mcq.length;
           const w = words(p);
-          const source = p.src || (p.source === "ai" ? "AI 生成 · 待校对" : "内置内容");
+          const source = p.src || (p.source === "ai" ? "AI 生成 · 未人工审校" : "内置内容");
+          const trust = p.source === "ai" || /AI 生成|待校对/.test(source) ? "AI 生成 · 未人工审校" : "内置内容 · 人工编写";
           return `<button class="card card-pad reading-card" type="button" data-p="${esc(p.id)}" aria-label="开始阅读：${esc(p.title)}">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
               <h3 style="margin:0;font-size:15px;line-height:1.5" class="de">${esc(p.title)}</h3>
               <span class="tag ${p.lv === "A2" ? "tag-ok" : "tag-blue"}">${p.lv}</span>
             </div>
             <div style="font-size:12.5px;color:var(--text-3);margin-top:4px">${p.titleZh ? esc(p.titleZh) + " · " : ""}${esc(p.theme || "综合")} · ${p.paras.length} 段 / ${w} 词 · 建议 ${examSecs(p)} 分钟</div>
-            <div class="content-source" title="${esc(source)}">来源：${esc(source)}${p.fetchedAt ? ` · ${esc(p.fetchedAt)}` : ""}</div>
+            <div class="content-source" title="${esc(source)}">来源：${esc(source)}${p.fetchedAt ? ` · ${esc(p.fetchedAt)}` : ""} · <b>${esc(trust)}</b></div>
             <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
               ${QTYPES.map(q => `<span class="tag">${q.ic} ${q.nm}</span>`).join("")}
             </div>
@@ -423,14 +453,45 @@
     const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
     return (left > 0 ? "剩余 " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : "时间到，仍可继续作答并提交");
   };
+  function saveRun() {
+    const c = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
+    if (!c || !cur) return;
+    window.LD.FirstWeek.update(c, { data: Object.assign({}, c.data || {}, {
+      reading: { paperId: cur.id, ans, submitted, examMode, deadline, zhOpen }
+    }) });
+  }
+  function scoreOf(p) {
+    let ok = 0, answered = 0;
+    p.headings.forEach((_, i) => { if (ans.heading[i] >= 0) answered++; if (ans.heading[i] === p.headingAns[i]) ok++; });
+    p.tfng.forEach((x, i) => { if (ans.tfng[i]) answered++; if (ans.tfng[i] === x.a) ok++; });
+    p.mcq.forEach((x, i) => { if (ans.mcq[i] >= 0) answered++; if (ans.mcq[i] === x.a) ok++; });
+    const total = p.headings.length + p.tfng.length + p.mcq.length;
+    return { ok, total, answered, pct: total ? Math.round(ok / total * 100) : 0 };
+  }
 
   /* ---------- 试卷页 ---------- */
   function renderPaper(host, ctx) {
     const p = cur;
     const total = p.headings.length + p.tfng.length + p.mcq.length;
-    const answered = ans.heading.filter(x => x >= 0).length + ans.tfng.filter(Boolean).length + ans.mcq.filter(x => x >= 0).length;
+    const sc = scoreOf(p);
+    const answered = sc.answered;
+    const run = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
+    const saved = run && run.data && run.data.reading;
+    const taskPaper = !!(run && saved && saved.paperId === p.id);
+    const receipt = (submitted && taskPaper && window.LD.FirstWeek)
+      ? window.LD.FirstWeek.receipt(run, {
+        embedded: true,
+        title: "本次阅读回执",
+        summary: `答对 ${sc.ok}/${sc.total}`,
+        detail: `正确率 ${sc.pct}% · 已答 ${sc.answered}/${sc.total} 题`,
+        evidence: "阅读作答",
+        source: "reading-round",
+        label: "完成阅读任务"
+      })
+      : "";
 
     host.innerHTML = `
+      ${receipt}
       <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
         <div>
           <button class="btn btn-sm btn-ghost" id="back">← 返回列表</button>
@@ -442,6 +503,8 @@
           <button class="btn btn-sm" id="toggleZh">${zhOpen ? "隐藏" : "显示"}中文译文</button>
         </div>
       </div>
+
+      ${LD.FirstWeek ? LD.FirstWeek.notice(LD.FirstWeek.contextFor("reading")) : ""}
 
       <div class="grid" style="grid-template-columns:1fr 300px">
         <div>
@@ -519,6 +582,7 @@
     });
     if (window.LD.WordLink) window.LD.WordLink.bind(host, { mode: "popover", module: "阅读理解", ctx: p.title });
     host.querySelectorAll("[data-parse]").forEach(b => b.onclick = () => toggleParse(host, b, +b.dataset.parse, p));
+    saveRun();
   }
 
   function questionBlock(qt, p) {
@@ -586,53 +650,47 @@
   /* ---------- 批改 ---------- */
   function submit(host, ctx) {
     const p = cur;
+    const sc = scoreOf(p);
+    if (!sc.total) { toast("这篇短文没有可提交的题目", "err"); return; }
+    if (!sc.answered) { toast("至少回答一题再提交；空卷不会记入任务完成", "err"); return; }
     submitted = true;
     if (rdTick) { clearInterval(rdTick); rdTick = null; }
     if (examMode) zhOpen = true;          // 交卷后才放开中文译文
-    let ok = 0;
     const detail = [];
-    p.headings.forEach((_, i) => { const r = ans.heading[i] === p.headingAns[i]; if (r) ok++; detail.push({ q: `标题匹配 第${i + 1}段`, ok: r }); });
-    p.tfng.forEach((_, i) => { const r = ans.tfng[i] === p.tfng[i].a; if (r) ok++; detail.push({ q: `判断正误 第${i + 1}题`, ok: r }); });
-    p.mcq.forEach((_, i) => { const r = ans.mcq[i] === p.mcq[i].a; if (r) ok++; detail.push({ q: `细节理解 第${i + 1}题`, ok: r }); });
-    const total = p.headings.length + p.tfng.length + p.mcq.length;
-    const pct = Math.round(ok / total * 100);
+    p.headings.forEach((_, i) => detail.push({ q: `标题匹配 第${i + 1}段`, ok: ans.heading[i] === p.headingAns[i] }));
+    p.tfng.forEach((x, i) => detail.push({ q: `判断正误 第${i + 1}题`, ok: ans.tfng[i] === x.a }));
+    p.mcq.forEach((x, i) => detail.push({ q: `细节理解 第${i + 1}题`, ok: ans.mcq[i] === x.a }));
 
     // 记录成绩
     const s = S();
     s.readingDone = s.readingDone || {};
     const rec = s.readingDone[p.id] || { best: 0, times: 0 };
-    rec.best = Math.max(rec.best, ok); rec.times += 1;
+    rec.best = Math.max(rec.best, sc.ok); rec.times += 1;
     s.readingDone[p.id] = rec;
     window.LD.Store.save();
 
     // 学习流水 + BKT
-    window.LD.Store.logAnswer({ type: "reading", ability: "reading", ok: pct >= 60, ms: total * 20000, item: p.title, skill: "read:" + p.id });
-    if (pct < 60) {
+    window.LD.Store.logAnswer({ type: "reading", ability: "reading", ok: sc.pct >= 60, ms: sc.total * 20000, item: p.title, skill: "read:" + p.id });
+    if (sc.pct < 60) {
       detail.filter(d => !d.ok).forEach(d => window.LD.Store.addWrong({
         module: "阅读理解", type: d.q, wrong: "（未答对）", right: "见试卷解析", source: p.titleZh || p.title, why: `${p.titleZh || p.title} · ${d.q} 需复盘`
       }));
     }
-    window.LD.Store.addSession({ module: "reading", ms: total * 20000, count: total });
+    window.LD.Store.addSession({ module: "reading", ms: sc.total * 20000, count: sc.total });
 
+    const c = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
+    const rd = c && c.data && c.data.reading;
+    if (c && rd && rd.paperId === p.id && window.LD.FirstWeek) {
+      window.LD.FirstWeek.evidence(c, "阅读作答");
+      window.LD.FirstWeek.update(c, { progress: Math.max(+c.progress || 0, sc.answered), data: Object.assign({}, c.data || {}, {
+        reading: { paperId: p.id, ans, submitted: true, examMode, deadline, zhOpen }
+      }) });
+    }
     renderPaper(host, ctx);
-    const box = host.querySelector("#view") || host;
-    box.insertAdjacentHTML("afterbegin", `
-      <div class="card card-pad" style="margin-bottom:14px;border-color:${pct >= 60 ? "var(--ok)" : "var(--warn)"};background:${pct >= 60 ? "var(--ok-soft)" : "#fdf3e2"}">
-        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
-          <div style="font-size:30px;font-weight:700">${ok}<small style="font-size:14px"> / ${total}</small></div>
-          <div style="flex:1;min-width:200px">
-            <div style="font-weight:600">${pct >= 80 ? "优秀，阅读理解很扎实" : pct >= 60 ? "及格，建议复盘错题对应的段落" : "未达标，建议对照译文逐段精读后再做一遍"}</div>
-            <div style="font-size:12.5px;color:var(--text-2);margin-top:2px">正确率 ${pct}% ｜ 历史最好 ${rec.best}/${total} ｜ 已加入学习记录与 BKT 追踪</div>
-          </div>
-          <button class="btn" id="scrollErr">查看错题解析</button>
-        </div>
-      </div>`);
-    const se = host.querySelector("#scrollErr");
-    if (se) se.onclick = () => {
-      const first = host.querySelector(".corr-item, [style*='var(--danger)']");
-      host.scrollIntoView({ behavior: "smooth" });
-    };
-    host.scrollIntoView({ behavior: "smooth" });
+    const receipt = host.querySelector(".fw-receipt");
+    if (receipt) receipt.scrollIntoView({ behavior: "smooth", block: "start" });
+    else host.scrollIntoView({ behavior: "smooth" });
+    toast(`已批改：答对 ${sc.ok}/${sc.total}`, sc.pct >= 60 ? "ok" : "info");
   }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */

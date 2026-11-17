@@ -71,6 +71,7 @@
       host.innerHTML = `
         <div class="page-head"><h1>写作批改</h1>
           <p>参照 Telc / TestDaF 写作维度提供练习反馈；本地规则或大模型评价均为参考分，不代表官方考试成绩。${window.LD.LLM.ready() ? ' <span class="tag tag-ok">大模型辅助评价已启用</span>' : ' <span class="tag">本地规则反馈</span>'}</p></div>
+        ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("writing")) : ""}
         <div class="grid" style="grid-template-columns:1fr 300px">
           <div class="card card-pad">
             <div class="iv-q">
@@ -416,6 +417,18 @@
   }
 
   function bindReport(out, host, text) {
+    const wRun = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("writing") : null;
+    if (wRun) {
+      window.LD.FirstWeek.update(wRun, { progress: 1 });
+      window.LD.FirstWeek.evidence(wRun, "写作提交");
+      out.insertAdjacentHTML("afterbegin", window.LD.FirstWeek.receipt(wRun, {
+        summary: `写作已批改 · ${lastReport.total} 分`,
+        detail: `${curTask.title} · 四维参考分`,
+        evidence: "写作提交",
+        source: "writing-round",
+        label: "完成写作任务"
+      }));
+    }
     window.LD.Charts.ring(out.querySelector("#wRing"), lastReport.total,
       { size: 72, color: lastReport.total >= 75 ? "var(--ok)" : lastReport.total >= 60 ? "var(--accent)" : "var(--danger)" });
     if (window.LD.WordLink) window.LD.WordLink.bind(out, { mode: "popover", module: "写作批改", ctx: curTask.title });
