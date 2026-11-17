@@ -29,6 +29,13 @@
       const m = E().masterySummary();
       const badges = window.LD.Store.badgeList();
       const pl = s.profile.placement || null;
+      const R = window.LD.Report;
+      const rpt = R ? R.collect() : null;
+      const rptPrev = s.profile.lastReport || null;
+      const rptDelta = (rpt && rptPrev) ? R.deltas(rpt, rptPrev) : [];
+      const rptChanged = rptDelta.filter(x => x.diff !== 0).length;
+      const rptEmpty = !rpt || (rpt.answers.all === 0 && !rpt.placement && rpt.minTotal === 0);
+      const pctOf = r => r.answers.all ? Math.round(r.answers.ok / r.answers.all * 100) : 0;
 
       host.innerHTML = `
         <div class="page-head"><h1>学情分析</h1>
@@ -55,6 +62,31 @@
               ${pl ? '<button class="btn btn-sm btn-ghost" data-pl-go="restart">重测</button>' : ""}
             </div>
           </div>
+        </div>
+        <div class="card card-pad" style="margin-bottom:14px">
+          <h2 style="margin:0 0 10px;font-size:13.5px">阶段成效报告</h2>
+          ${rptEmpty ? `
+            <p class="hint" style="margin:0">还没有可报告的数据：先完成<b>分级测评</b>（给起点基线）或做几轮练习（产生作答与时长），这里会汇总成一份可导出的 Markdown 报告。</p>
+            <div class="btn-row" style="margin-top:10px">
+              <button class="btn btn-sm" data-pl-go="result">先做分级测评</button>
+            </div>
+          ` : `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <span class="tag tag-blue">学习 ${fmt(rpt.daysUsed)} 天</span>
+              <span class="tag">掌握词 ${fmt(rpt.vocab.mastered)}</span>
+              <span class="tag">累计 ${fmt(rpt.minTotal)} 分钟</span>
+              <span class="tag">${rpt.answers.all ? `累计正确率 ${pctOf(rpt) }%` : "暂无作答"}</span>
+              ${rptDelta.length ? `<span class="tag tag-ok">较上次报告 ${rptChanged} 项变化</span>` : '<span class="tag">首次报告，本次为对比基线</span>'}
+            </div>
+            ${rptDelta.length && rptChanged ? `<div class="hint" style="margin:8px 0 0">${rptDelta.filter(x => x.diff !== 0).map(x =>
+              `${x.label} ${fmt(x.old)} → ${fmt(x.cur)}（${x.diff > 0 ? "+" : ""}${x.diff}${x.unit}）`).join(" · ")}</div>`
+              : (rptDelta.length ? '<div class="hint" style="margin:8px 0 0">较上次报告：各项数值无变化（本次生成未产生新学习数据）。</div>'
+                : '<div class="hint" style="margin:8px 0 0">下次生成报告时，会与本次数值逐项对比。</div>')}
+            <div class="hint" style="margin:6px 0 0">口径：掌握词 = FSRS 稳定性 ≥ ${window.LD.Report.WORD_MASTER_DAYS} 天；正确率基于最近 ${window.LD.Report.LOG_WINDOW} 条作答。过程数据，非考试分数；参数为默认档案，待真实数据校准。</div>
+            <div class="btn-row" style="margin-top:10px">
+              <button class="btn btn-sm" id="reportExport">导出 Markdown</button>
+            </div>
+          `}
         </div>
         <div class="grid g2" style="margin-bottom:14px">
           <div class="card card-pad"><h2 style="margin:0 0 10px;font-size:13.5px">近 14 天正确率趋势</h2><div id="trend"></div></div>
@@ -182,6 +214,18 @@
       [...host.querySelectorAll("[data-drill]")].forEach(b => b.onclick = () => window.LD.router.go("drill", { type: b.dataset.drill }));
       [...host.querySelectorAll("[data-pl-go]")].forEach(b => b.onclick = () => window.LD.router.go("placement",
         b.dataset.plGo === "restart" ? { restart: true } : undefined));
+      const repBtn = host.querySelector("#reportExport");
+      if (repBtn) repBtn.onclick = () => {
+        const r = window.LD.Report.buildAndStore();
+        const blob = new Blob(["\uFEFF" + r.md], { type: "text/markdown;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "linguade-report-" + new Date().toISOString().slice(0, 10) + ".md";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        window.LD.UI.toast("报告已导出到下载目录（并作为下次对比基线）", "ok");
+        Mod.render(host, ctx);
+      };
 
       // 热力图
       const heat = host.querySelector("#heat");

@@ -10109,6 +10109,197 @@ window.LD_PATH = [
 })();
 </script><!-- C1 定级测评：分层抽样/判分/定级，纯函数 -->
 <script>
+/* LinguaDE · C2 阶段成效报告（src/core/report.js）
+ * 指标全部取自已落盘数据（log / daily / fsrs / bkt / wrong / placement / profile），不新增采集。
+ * 口径 report-v1：掌握词 = FSRS 稳定性 ≥ 21 天；初步掌握 = ≥ 7 天；正确率基于最近 4000 条作答。
+ * 对比基线：profile.lastReport 存上一次生成的紧凑快照；首次报告不给对比，明说「本次为基线」。
+ * 顶部固定声明：过程数据，非考试分数；参数为默认档案，待真实数据校准。 */
+(function () {
+  const LD = (window.LD = window.LD || {});
+
+  const VERSION = 1;
+  const WORD_MASTER_DAYS = 21;   /* 稳定性 ≥ 21 天 ≈ 3 周内不忘 */
+  const WORD_SEEN_DAYS = 7;      /* 初步掌握 */
+  const LOG_WINDOW = 4000;       /* log 超限自动裁剪后的分析窗口 */
+  const DAY = 86400000;
+
+  /* ---------- 工具 ---------- */
+  function dayKeyOf(d) {
+    const S = window.LD.Store;
+    return S && S.dayKey ? S.dayKey(d) : d.toISOString().slice(0, 10);
+  }
+  function daysAgoKey(n) {
+    const d = new Date(Date.now() - n * DAY);
+    d.setHours(0, 0, 0, 0);
+    return dayKeyOf(d);
+  }
+  function fmtInt(n) { return Number(n || 0).toLocaleString("zh-CN"); }
+  function pct(a, b) { return b ? Math.round(a / b * 100) : 0; }
+  function sign(n) { return (n > 0 ? "+" : "") + n; }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  /* ---------- 采集（只读） ---------- */
+  function collect() {
+    const s = window.LD.Store.s;
+    const E = window.LD.Engine;
+    const daily = s.daily || {};
+    const days = Object.keys(daily).filter(k => (daily[k] || 0) > 0);
+    const minTotal = days.reduce((a, k) => a + (daily[k] || 0), 0);
+    const sumWin = n => {
+      let t = 0;
+      for (let i = 0; i < n; i++) t += daily[daysAgoKey(i)] || 0;
+      return t;
+    };
+
+    const log = (s.log || []).slice(-LOG_WINDOW);
+    const inWin = (r, from, to) => {   /* [from, to] 天前，0 = 今天 */
+      const k = dayKeyOf(new Date(r.t || 0));
+      for (let i = from; i <= to; i++) if (k === daysAgoKey(i)) return true;
+      return false;
+    };
+    const accOf = list => ({ n: list.length, ok: list.filter(r => r.ok).length });
+    const accAll = accOf(log);
+    const acc7 = accOf(log.filter(r => inWin(r, 0, 6)));
+    const accPrev7 = accOf(log.filter(r => inWin(r, 7, 13)));
+
+    const fsrs = s.fsrs || {};
+    let built = 0, seen = 0, mastered = 0;
+    Object.keys(fsrs).forEach(id => {
+      const c = fsrs[id];
+      if (!c || c.kind !== "word") return;
+      built++;
+      if ((c.stability || 0) >= WORD_SEEN_DAYS) seen++;
+      if ((c.stability || 0) >= WORD_MASTER_DAYS) mastered++;
+    });
+
+    const m = E && E.masterySummary ? E.masterySummary() : { n: 0, avg: 0, mastered: 0 };
+    const wrong = s.wrong || [];
+    const pl = s.profile.placement || null;
+    const Store = window.LD.Store;
+
+    return {
+      v: VERSION,
+      at: Date.now(),
+      daysUsed: days.length,
+      firstDay: s.profile.createdAt ? dayKeyOf(new Date(s.profile.createdAt)) : "",
+      streak: Store && Store.streak ? Store.streak() : 0,
+      bestStreak: s.bestStreak || 0,
+      minTotal, min7: sumWin(7), min28: sumWin(28),
+      answers: { all: accAll.n, ok: accAll.ok, n7: acc7.n, ok7: acc7.ok, nPrev7: accPrev7.n, okPrev7: accPrev7.ok },
+      vocab: { built, seen, mastered, due: E && E.dueCount ? E.dueCount() : 0 },
+      bkt: { n: m.n, avg: m.avg, mastered: m.mastered },
+      wrong: { total: wrong.length, mastered: wrong.filter(w => w && w.mastered).length },
+      placement: pl ? { level: pl.level, vocabEst: pl.vocabEst, range: pl.vocabRange, at: pl.at } : null
+    };
+  }
+
+  /* ---------- 与上次报告的对比（逐项，只有上次存在的项才有 Δ） ---------- */
+  const DELTA_KEYS = [
+    ["daysUsed", "学习天数", "天"],
+    ["minTotal", "累计时长", "分钟"],
+    ["answers.ok", "累计答对", "题"],
+    ["vocab.mastered", "掌握词", "词"],
+    ["vocab.seen", "初步掌握词", "词"],
+    ["bkt.mastered", "掌握知识点", "个"],
+    ["wrong.mastered", "错题已掌握", "条"]
+  ];
+  function getIn(obj, path) {
+    return path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
+  }
+  function deltas(snap, prev) {
+    if (!prev) return [];
+    return DELTA_KEYS.map(([path, label, unit]) => {
+      const cur = getIn(snap, path), old = getIn(prev, path);
+      if (typeof cur !== "number" || typeof old !== "number") return null;
+      return { label, unit, diff: cur - old, cur, old };
+    }).filter(Boolean);
+  }
+
+  /* ---------- Markdown ---------- */
+  function toMarkdown(snap, prev) {
+    const d = new Date(snap.at);
+    const date = d.toISOString().slice(0, 10);
+    const L = [];
+    L.push("# LinguaDE 学习报告 · " + date);
+    L.push("");
+    L.push("> 过程数据，非考试分数；调度参数为默认档案，待真实数据校准。");
+    L.push("> 口径（report-v1）：「掌握词」= FSRS 稳定性 ≥ " + WORD_MASTER_DAYS + " 天；「初步掌握」= ≥ " + WORD_SEEN_DAYS +
+      " 天；正确率基于最近 " + LOG_WINDOW + " 条作答记录；时长来自每日学习记录（分钟）。");
+    L.push("");
+    L.push("## 总览");
+    L.push("- 学习天数：" + fmtInt(snap.daysUsed) + " 天（首次使用：" + (snap.firstDay || "未知") + "）");
+    L.push("- 连续学习：" + fmtInt(snap.streak) + " 天（历史最长 " + fmtInt(snap.bestStreak) + " 天）");
+    L.push("- 累计时长：" + fmtInt(snap.minTotal) + " 分钟（近 7 天 " + fmtInt(snap.min7) + " / 近 28 天 " + fmtInt(snap.min28) + "）");
+    L.push("");
+    L.push("## 词汇");
+    L.push("- FSRS 建卡：" + fmtInt(snap.vocab.built) + " 词");
+    L.push("- 初步掌握（≥" + WORD_SEEN_DAYS + " 天）：" + fmtInt(snap.vocab.seen) + " 词");
+    L.push("- 掌握（≥" + WORD_MASTER_DAYS + " 天）：" + fmtInt(snap.vocab.mastered) + " 词");
+    L.push("- 当前到期待复习：" + fmtInt(snap.vocab.due) + " 词");
+    L.push(snap.placement
+      ? "- 分级测评（" + new Date(snap.placement.at).toISOString().slice(0, 10) + "）：参考级别 " + snap.placement.level +
+        " · 词汇量估算约 " + fmtInt(snap.placement.vocabEst) + "（区间 " + fmtInt(snap.placement.range[0]) + "–" + fmtInt(snap.placement.range[1]) + "）"
+      : "- 分级测评：未测（学情分析页可发起，给参考级别与词汇量估算）");
+    L.push("");
+    L.push("## 作答与正确率");
+    const accAll = pct(snap.answers.ok, snap.answers.all);
+    const acc7 = pct(snap.answers.ok7, snap.answers.n7);
+    const accPrev = pct(snap.answers.okPrev7, snap.answers.nPrev7);
+    L.push("- 累计作答：" + fmtInt(snap.answers.all) + " 题，正确率 " + accAll + "%");
+    L.push(snap.answers.n7
+      ? "- 近 7 天：" + fmtInt(snap.answers.n7) + " 题，正确率 " + acc7 + "%（前 7 天 " + accPrev + "%，" +
+        (snap.answers.nPrev7 ? "趋势 " + sign(acc7 - accPrev) + " 个百分点" : "前 7 天无作答") + "）"
+      : "- 近 7 天：无作答记录");
+    L.push("");
+    L.push("## 知识点与错题");
+    L.push(snap.bkt.n
+      ? "- 知识点：" + fmtInt(snap.bkt.n) + " 个，平均掌握概率 " + snap.bkt.avg + "%，已达 95% 阈值 " + fmtInt(snap.bkt.mastered) + " 个"
+      : "- 知识点：暂无记录（句法纠错等模块会产生知识点）");
+    L.push("- 错题本：" + fmtInt(snap.wrong.total) + " 条（已标记掌握 " + fmtInt(snap.wrong.mastered) + " 条）");
+    L.push("");
+    const dl = deltas(snap, prev);
+    L.push("## 对比基线");
+    if (dl.length) {
+      L.push("- 较上次报告（" + new Date(prev.at).toISOString().slice(0, 10) + "）：");
+      dl.forEach(x => L.push("  - " + x.label + "：" + fmtInt(x.old) + " → " + fmtInt(x.cur) + "（" + sign(x.diff) + " " + x.unit + "）"));
+    } else {
+      L.push("- 首次报告：本次数值将作为下次的对比基线（生成时间 " + date + "）。");
+    }
+    L.push("");
+    return L.join("\n");
+  }
+
+  /* ---------- 生成并存档（唯一带副作用的入口） ---------- */
+  /* 快照本身就是一小组数字，原样存档即可让 DELTA_KEYS 的路径对 prev 同样成立 */
+  function buildAndStore() {
+    const s = window.LD.Store.s;
+    const snap = collect();
+    const prev = s.profile.lastReport || null;
+    const md = toMarkdown(snap, prev);
+    s.profile.lastReport = {
+      v: VERSION, at: snap.at,
+      daysUsed: snap.daysUsed, firstDay: snap.firstDay,
+      streak: snap.streak, bestStreak: snap.bestStreak,
+      minTotal: snap.minTotal, min7: snap.min7, min28: snap.min28,
+      answers: snap.answers,
+      vocab: snap.vocab,
+      bkt: snap.bkt,
+      wrong: snap.wrong,
+      placement: snap.placement
+    };
+    window.LD.Store.save();
+    return { snap, prev, md };
+  }
+
+  LD.Report = {
+    VERSION, WORD_MASTER_DAYS, WORD_SEEN_DAYS, LOG_WINDOW, DELTA_KEYS,
+    collect, deltas, toMarkdown, buildAndStore, esc, fmtInt, pct
+  };
+})();
+</script><!-- C2 阶段成效报告：collect/toMarkdown，口径 report-v1 -->
+<script>
 /* LinguaDE · 数据层：本地持久化 + 学习记忆模型
    说明：原型阶段数据落在浏览器本地；配置后端地址后可通过 LD.sync() 推送到 FastAPI。 */
 (function () {
@@ -19858,6 +20049,13 @@ window.LD_PATH = [
       const m = E().masterySummary();
       const badges = window.LD.Store.badgeList();
       const pl = s.profile.placement || null;
+      const R = window.LD.Report;
+      const rpt = R ? R.collect() : null;
+      const rptPrev = s.profile.lastReport || null;
+      const rptDelta = (rpt && rptPrev) ? R.deltas(rpt, rptPrev) : [];
+      const rptChanged = rptDelta.filter(x => x.diff !== 0).length;
+      const rptEmpty = !rpt || (rpt.answers.all === 0 && !rpt.placement && rpt.minTotal === 0);
+      const pctOf = r => r.answers.all ? Math.round(r.answers.ok / r.answers.all * 100) : 0;
 
       host.innerHTML = `
         <div class="page-head"><h1>学情分析</h1>
@@ -19884,6 +20082,31 @@ window.LD_PATH = [
               ${pl ? '<button class="btn btn-sm btn-ghost" data-pl-go="restart">重测</button>' : ""}
             </div>
           </div>
+        </div>
+        <div class="card card-pad" style="margin-bottom:14px">
+          <h2 style="margin:0 0 10px;font-size:13.5px">阶段成效报告</h2>
+          ${rptEmpty ? `
+            <p class="hint" style="margin:0">还没有可报告的数据：先完成<b>分级测评</b>（给起点基线）或做几轮练习（产生作答与时长），这里会汇总成一份可导出的 Markdown 报告。</p>
+            <div class="btn-row" style="margin-top:10px">
+              <button class="btn btn-sm" data-pl-go="result">先做分级测评</button>
+            </div>
+          ` : `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <span class="tag tag-blue">学习 ${fmt(rpt.daysUsed)} 天</span>
+              <span class="tag">掌握词 ${fmt(rpt.vocab.mastered)}</span>
+              <span class="tag">累计 ${fmt(rpt.minTotal)} 分钟</span>
+              <span class="tag">${rpt.answers.all ? `累计正确率 ${pctOf(rpt) }%` : "暂无作答"}</span>
+              ${rptDelta.length ? `<span class="tag tag-ok">较上次报告 ${rptChanged} 项变化</span>` : '<span class="tag">首次报告，本次为对比基线</span>'}
+            </div>
+            ${rptDelta.length && rptChanged ? `<div class="hint" style="margin:8px 0 0">${rptDelta.filter(x => x.diff !== 0).map(x =>
+              `${x.label} ${fmt(x.old)} → ${fmt(x.cur)}（${x.diff > 0 ? "+" : ""}${x.diff}${x.unit}）`).join(" · ")}</div>`
+              : (rptDelta.length ? '<div class="hint" style="margin:8px 0 0">较上次报告：各项数值无变化（本次生成未产生新学习数据）。</div>'
+                : '<div class="hint" style="margin:8px 0 0">下次生成报告时，会与本次数值逐项对比。</div>')}
+            <div class="hint" style="margin:6px 0 0">口径：掌握词 = FSRS 稳定性 ≥ ${window.LD.Report.WORD_MASTER_DAYS} 天；正确率基于最近 ${window.LD.Report.LOG_WINDOW} 条作答。过程数据，非考试分数；参数为默认档案，待真实数据校准。</div>
+            <div class="btn-row" style="margin-top:10px">
+              <button class="btn btn-sm" id="reportExport">导出 Markdown</button>
+            </div>
+          `}
         </div>
         <div class="grid g2" style="margin-bottom:14px">
           <div class="card card-pad"><h2 style="margin:0 0 10px;font-size:13.5px">近 14 天正确率趋势</h2><div id="trend"></div></div>
@@ -20011,6 +20234,18 @@ window.LD_PATH = [
       [...host.querySelectorAll("[data-drill]")].forEach(b => b.onclick = () => window.LD.router.go("drill", { type: b.dataset.drill }));
       [...host.querySelectorAll("[data-pl-go]")].forEach(b => b.onclick = () => window.LD.router.go("placement",
         b.dataset.plGo === "restart" ? { restart: true } : undefined));
+      const repBtn = host.querySelector("#reportExport");
+      if (repBtn) repBtn.onclick = () => {
+        const r = window.LD.Report.buildAndStore();
+        const blob = new Blob(["\uFEFF" + r.md], { type: "text/markdown;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "linguade-report-" + new Date().toISOString().slice(0, 10) + ".md";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        window.LD.UI.toast("报告已导出到下载目录（并作为下次对比基线）", "ok");
+        Mod.render(host, ctx);
+      };
 
       // 热力图
       const heat = host.querySelector("#heat");
