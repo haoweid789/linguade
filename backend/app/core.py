@@ -57,6 +57,35 @@ async def sync(payload: SyncPayload, request: Request, db: AsyncSession = Depend
         snap = (await db.execute(
             select(SyncSnapshot).where(SyncSnapshot.open_id == open_id))).scalar_one_or_none()
         if snap:
+            # 防御：空档推送不得覆盖云端已有丰富快照（设备清数据后误触发的“真空同步”）
+            # 真正的重置走 DELETE /api/sync 显式清空
+            incoming = payload.snapshot if isinstance(payload.snapshot, dict) else {}
+            existing = snap.data if isinstance(snap.data, dict) else {}
+
+            def _has_progress(d: dict) -> bool:
+                if not d:
+                    return False
+                if d.get("diagnosed"):
+                    return True
+                if int(d.get("xp") or 0) > 0:
+                    return True
+                if isinstance(d.get("cards"), dict) and d["cards"]:
+                    return True
+                if isinstance(d.get("log"), list) and d["log"]:
+                    return True
+                if isinstance(d.get("wordbank"), list) and d["wordbank"]:
+                    return True
+                if isinstance(d.get("wrong"), list) and d["wrong"]:
+                    return True
+                return False
+
+            if _has_progress(existing) and not _has_progress(incoming):
+                await db.commit()
+                return {
+                    "ok": False,
+                    "detail": "已拒绝空快照覆盖云端学习进度：请先在新设备上用「从云端恢复」拉取，再同步。",
+                    "open_id": open_id,
+                }
             snap.data = payload.snapshot
         else:
             db.add(SyncSnapshot(open_id=open_id, data=payload.snapshot))

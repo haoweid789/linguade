@@ -24,6 +24,10 @@ services:
       - LINGUADE_SILICONFLOW_TTS_VOICE=${LINGUADE_SILICONFLOW_TTS_VOICE:-}
       - LINGUADE_TTS_SIS_ENDPOINT=${LINGUADE_TTS_SIS_ENDPOINT:-}
       - LINGUADE_TTS_SIS_PROPERTY=${LINGUADE_TTS_SIS_PROPERTY:-chinese_xiaoyu_common}
+      - LINGUADE_VOXCPM_BASE_URL=${LINGUADE_VOXCPM_BASE_URL:-}
+      - LINGUADE_VOXCPM_API_KEY=${LINGUADE_VOXCPM_API_KEY:-}
+      - LINGUADE_VOXCPM_MODEL=${LINGUADE_VOXCPM_MODEL:-openbmb/VoxCPM2}
+      - LINGUADE_VOXCPM_VOICE=${LINGUADE_VOXCPM_VOICE:-}
       # 可选外部通道（3.7.0）：音素评估 / 知识追踪，默认零依赖本地实现（rule / bkt）
       - LINGUADE_PHONEME_CHANNEL=${LINGUADE_PHONEME_CHANNEL:-rule}
       - LINGUADE_PHONEME_BASE_URL=${LINGUADE_PHONEME_BASE_URL:-}
@@ -39,6 +43,7 @@ services:
       - LINGUADE_INVITE_CODE=${LINGUADE_INVITE_CODE:-}
       - LINGUADE_ADMIN_USER=${LINGUADE_ADMIN_USER:-owner}
       - LINGUADE_SESSION_DAYS=${LINGUADE_SESSION_DAYS:-7}
+      - LINGUADE_COOKIE_SECURE=${LINGUADE_COOKIE_SECURE:-0}
     expose:
       - "8000"
     volumes:
@@ -58,6 +63,7 @@ services:
       - "443:443"
     volumes:
       - ./deploy/certs:/etc/nginx/certs:ro
+      - ./deploy/webroot/.well-known/acme-challenge:/usr/share/nginx/html/.well-known/acme-challenge:ro
     depends_on:
       - backend
     restart: unless-stopped

@@ -30,7 +30,17 @@ async def get_db():
 
 def _set_cookie(resp: Response, token: str) -> None:
     resp.set_cookie(COOKIE_NAME, token, max_age=settings.session_days * 86400,
-                    httponly=True, samesite="lax", path="/")
+                    httponly=True, samesite="lax", path="/", secure=settings.cookie_secure)
+
+
+def _client_ip(request: Request) -> str:
+    """反向代理后 request.client.host 是 nginx 容器 IP；取它会让所有用户共用一个限流桶。
+    nginx 会覆盖 X-Real-IP，优先使用；直连开发环境仍回落到 socket 地址。"""
+    real = (request.headers.get("x-real-ip") or "").strip()
+    if real:
+        return real
+    fwd = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    return fwd or (request.client.host if request.client else "unknown")
 
 
 def _acc(acc: Account) -> dict:
@@ -77,7 +87,7 @@ async def register(payload: dict, request: Request, resp: Response, db: AsyncSes
 
 @router.post("/login")
 async def login(payload: dict, request: Request, resp: Response, db: AsyncSession = Depends(get_db)):
-    ip = request.client.host if request.client else "unknown"
+    ip = _client_ip(request)
     check_rate_limit(ip)
     username = str(payload.get("username", "")).strip()
     password = str(payload.get("password", ""))

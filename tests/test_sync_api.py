@@ -123,3 +123,40 @@ def test_sync_ownership_flow():
         _DB.unlink()
     except OSError:   # Windows 上引擎句柄释放略滞后，临时文件清不掉可忽略
         pass
+
+def test_sync_empty_snapshot_rejection():
+    """空快照不得覆盖云端非空快照：真空设备误同步时学为守护"""
+    import os as _os, pathlib as _p, sys as _s
+    _s.path.insert(0, str(_p.Path(__file__).resolve().parents[1] / "backend"))
+    os.environ["LINGUADE_DATABASE_URL"] = os.environ["LINGUADE_DATABASE_URL"]  # earlier module set it
+
+    async def _flow2():
+        import httpx
+        from app.main import app
+        from app.models import SessionLocal, init_db
+        await init_db()
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+            # Fresh account.
+            r = await c.post("/api/auth/register", json={
+                "username": "owner2", "password": "secret123", "invite": "test-invite"})
+            assert r.status_code == 200, r.text
+            oid = r.json()["open_id"]
+            # A rich snapshot.
+            r = await c.post("/api/sync", json={
+                "open_id": oid,
+                "snapshot": {"diagnosed": True, "xp": 50, "log": [{"t": 1}], "cards": {"Haus": {}}, "wordbank": [], "wrong": []},
+                "profile": {"name": "A"}, "ability": {}, "log": []})
+            assert r.status_code == 200 and r.json()["ok"] is True, r.text
+            # Vacuum snapshot attempt.
+            r = await c.post("/api/sync", json={
+                "open_id": oid,
+                "snapshot": {"diagnosed": False, "xp": 0, "log": [], "cards": {}, "wordbank": [], "wrong": []},
+                "profile": {"name": "A"}, "ability": {}, "log": []})
+            assert r.status_code == 200 and r.json()["ok"] is False, "空快照覆盖应被拒绝"
+            # Cloud still intact.
+            r = await c.get("/api/sync", params={"open_id": oid})
+            assert r.json()["snapshot"]["xp"] == 50
+            r = await c.get("/api/sync", params={"open_id": oid})
+            assert r.json()["snapshot"]["diagnosed"] is True
+
+    _run(_flow2())
