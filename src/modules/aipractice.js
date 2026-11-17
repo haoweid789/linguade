@@ -74,7 +74,7 @@
     const weak = E().weakPoints().weakest || [];
     const hist = sessions();
     host.innerHTML = `
-      <div class="grid" style="grid-template-columns:1fr 1fr;gap:14px">
+      <div class="grid g2" style="gap:14px">
         <div class="card card-pad">
           <h2 style="margin:0 0 8px;font-size:13.5px">诊断 / 快速练习</h2>
           <p style="font-size:12.5px;color:var(--text-3)">诊断 5 题定位起点；推荐按你的薄弱点组卷。</p>

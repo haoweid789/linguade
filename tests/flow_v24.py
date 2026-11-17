@@ -20,7 +20,9 @@ import pytest
 from conftest import goto, ROUTES
 
 DIST = pathlib.Path(__file__).resolve().parent.parent / "dist" / "index.html"
-SIZE_CAP = 2.6 * 1024 * 1024
+# 3.24.1 起 2.6MB 改为构建警告（SW 外壳缓存后回访不重复下载）；
+# 这里保留一个更宽的硬上限，只防体积失控，不再把 2.6MB 当硬失败。
+SIZE_CAP = 3.0 * 1024 * 1024
 
 FORBIDDEN_ICONS = list("🎙📷🎯🔥🏆✅📊⏰📦💾🔊💪🏅🌱📅💎📚🧭🎓🌙🌅🧹🔒⟳✦📒🔍🔁📝👥♪⚔⚗☷✎✍📖🎧🐢❓✍️")
 
@@ -184,11 +186,11 @@ def test_reading_serif_toggle(page):
 
 
 def test_dist_size_cap_and_inline_fonts():
-    """构建产物：≤2.6MB 且字体已内联为 data:（无外链 woff2）；dist 未构建时跳过"""
+    """构建产物：体积不失控（≤3.0MB 硬上限）且字体已内联为 data:（无外链 woff2）；dist 未构建时跳过"""
     if not DIST.exists():
         pytest.skip("dist/index.html 不存在（先跑 python tools/build.py）")
     size = DIST.stat().st_size
-    assert size <= SIZE_CAP, "单文件 %.2f MB 超过 %.1f MB 红线" % (size / 1048576, SIZE_CAP / 1048576)
+    assert size <= SIZE_CAP, "单文件 %.2f MB 超过 %.1f MB 硬上限" % (size / 1048576, SIZE_CAP / 1048576)
     txt = DIST.read_text(encoding="utf-8", errors="ignore")
     assert "data:font/woff2;base64," in txt, "构建产物应内联字体"
     assert "assets/fonts/" not in txt, "构建产物不应残留外链字体引用"

@@ -26,11 +26,16 @@
     ocrgrade: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
     sandbox: '<path d="M10 2v7.53a2 2 0 0 1-.21.9L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.07-10.13A2 2 0 0 1 14 9.53V2"/><path d="M8.5 2h7M7 16h10"/>',
     interview: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
-    mockexam: '<path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/>'
+    mockexam: '<path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/>',
+    aipractice: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
+    german: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>'
   };
   function iconOf(m) {
     const p = ICON_PATHS[m.route];
-    return p ? `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>` : (m.icon || "");
+    if (p) return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+    /* 模块元数据给的是图标名（如 sparkle）时走统一图标库，避免把名字当文字渲染进导航 */
+    const byName = window.LD.icon ? window.LD.icon(m.icon) : "";
+    return byName || (m.icon || "");
   }
 
   /* 移动端「学练」入口：不再把整个学习分组硬绑到词汇页 */
