@@ -345,7 +345,9 @@
     });
     host.innerHTML = `
       <div class="page-head"><h1>阅读理解</h1>
-        <p>共 ${pool().length} 篇可用短文${filtered.length !== pool().length ? ` · 当前筛选 ${filtered.length} 篇` : ""}；优先展示练习次数较少的内容。题型接近 TestDaF / 歌德阅读训练，不代表官方真题。</p></div>
+        <p>共 ${pool().length} 篇可用短文${filtered.length !== pool().length ? ` · 当前筛选 ${filtered.length} 篇` : ""}；优先展示练习次数较少的内容。题型接近 TestDaF / 歌德阅读训练，不代表官方真题。</p>  <div class="btn-row" style="margin-top:8px">
+            <button type="button" class="btn btn-sm" data-chat-preset="">去对话室练口语</button>
+          </div></div>
       ${LD.FirstWeek ? LD.FirstWeek.notice(LD.FirstWeek.contextFor("reading")) : ""}
       <div class="rd-filters">
         <span class="rd-filter-label">长度</span>

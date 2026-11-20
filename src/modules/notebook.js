@@ -71,7 +71,7 @@
             <button class="btn btn-primary" id="trainBtn">${typeFilter === "all" ? "开始错题重练" : `只练「${esc(typeFilter)}」`}（${trainSet.length}）</button>
             <button class="btn" id="clearMastered">清理已掌握</button>
             <input type="text" id="nbSearch" placeholder="搜索错题 / 正确答案 / 原因" value="${esc(query)}" style="flex:1;min-width:180px">
-            <span class="hint" style="margin:0">${q ? `搜索到 ${view.length} 条 · ` : ""}${typeFilter === "all" ? "重练时答对即计入一次，答错则重新计数。" : `已按类型组卷：本轮只出「${esc(typeFilter)}」的错题。`}</span>
+            <span class="hint" style="margin:0"><span id="nbHit">${q ? `搜索到 ${view.length} 条 · ` : ""}</span>${typeFilter === "all" ? "重练时答对即计入一次，答错则重新计数。" : `已按类型组卷：本轮只出「${esc(typeFilter)}」的错题。`}</span>
           </div>
           <div id="list"></div>
         </div>
@@ -199,8 +199,14 @@
 
   function paintList(host, ctx) {
     const box = host.querySelector("#list");
+    /* 命中数实时刷新：搜索是只重绘列表的，页头提示不会自己变 */
+    const hit = host.querySelector("#nbHit");
+    if (hit) hit.textContent = query.trim() ? `搜索到 ${view.length} 条 · ` : "";
     if (!view.length) {
-      box.innerHTML = filter === "all" && typeFilter === "all"
+      const searching = !!query.trim();
+      box.innerHTML = searching
+        ? `<div class="empty"><div class="big">⌕</div><strong>没有匹配的错题</strong><p>关键词「${esc(query.trim())}」没命中错题内容、正确答案、原因或模块名；清空搜索框可看全部。</p></div>`
+        : filter === "all" && typeFilter === "all"
         ? `<div class="empty"><div class="big">✓</div><strong>还没有错题记录</strong><p>去「单词练习」或「句法纠错」里跑一轮，错题会自动进入这里。</p></div>`
         : `<div class="empty"><div class="big">✓</div><strong>当前筛选没有错题</strong><p>当前筛选（${esc(filter === "all" ? "全部" : filter)} · ${esc(typeFilter === "all" ? "全部类型" : typeFilter)}）下没有记录，换个筛选或回到「全部」。</p></div>`;
       return;

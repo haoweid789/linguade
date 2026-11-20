@@ -56,7 +56,7 @@
       }
       if (!queue.length) {
         host.innerHTML = `<div class="card card-pad empty"><div class="big">▤</div>
-          <strong>今日没有到期词条</strong><p>词库共 ${(window.LD_LEX || []).length} 词已进入复习周期。</p>
+          <strong>今天没有到该复习的词</strong><p>词库共 ${(window.LD_LEX || []).length} 词已进入复习周期。</p>
           ${orphans.length ? `<div class="hint" style="margin-top:10px">另有 <b>${orphans.length}</b> 个本机记录到期的词不在当前词库中（可能来自旧版词库或其他设备恢复的档案），它们不计入到期数，也不会出现在队列里。</div>
           <div class="btn-row" style="justify-content:center;margin-top:8px"><button class="btn btn-ghost" id="dropOrphans">清理这些过期记录（${orphans.length}）</button></div>` : ""}
           <div class="hint">今天的复习已经清空。可以预习新词、练一组听力，或查看错题巩固。</div>
@@ -80,7 +80,7 @@
             : `<p>自由练习 · 今天 ${queue.length} 张，约 ${Math.max(1, Math.round(queue.length * 1.2))} 分钟 · 到期复习 ${due} 个 · 词库 ${lexiconCount} 词${orphans.length ? ` · <span class="tag tag-warn" title="本机有复习记录，但当前词库里没有这些词">另有 ${orphans.length} 条记录待清理</span>` : ""}${examDate && examAdvance > 0 ? ` · <span class="tag tag-blue">考试倒排已启用：${examAdvance} 词被提前</span>` : ""} · <button type="button" class="inline-link" id="exitRound">退出本轮</button></p>`}
           ${resumed ? `<div class="hint" style="margin-top:6px">接着上次：本轮 ${queue.length} 张，已做 ${idx} 张。<button type="button" class="inline-link" id="resumeRound">继续本轮</button></div>` : ""}
           <div style="margin-top:8px"><div class="scene-chip ${genderMode ? "active" : ""}" id="genderMode" title="把当前词卡换成 der/die/das 三选一（原德语特色 · 性别训练器）">性别反应</div></div>
-          ${!taskCtx && back.deferred > 0 ? `<div class="hint vocab-backlog" style="margin-top:6px">按你设定的每日 ${S().profile.dailyMin || 30} 分钟，今天只排得下 ${back.budget} 张：${back.reviewSlots} 张复习 + ${back.newSlots} 个新词。<b>另有 ${back.deferred} 个到期词今天排不下</b>，它们仍会计入到期数并出现在后续队列里。<button type="button" class="inline-link" id="deferBacklog">把最不着急的 ${back.deferred} 个顺延两周</button></div>` : ""}</div>
+          ${!taskCtx && back.deferred > 0 ? `<div class="hint vocab-backlog" style="margin-top:6px">按你设定的每日 ${S().profile.dailyMin || 30} 分钟，今天只排得下 ${back.budget} 张：${back.reviewSlots} 张复习 + ${back.newSlots} 个新词。<b>另有 ${back.deferred} 个到期词今天排不下</b>，一个都不会丢——之后几天会自动排进队列。<button type="button" class="inline-link" id="deferBacklog">把最不着急的 ${back.deferred} 个顺延两周</button></div>` : ""}</div>
         <div id="exitRoundPane"></div>
         <details class="card card-pad vocab-why" style="margin-bottom:14px">
           <summary style="cursor:pointer;font-weight:600;font-size:14px">今天为什么练这 ${queue.length} 个词？</summary>
@@ -134,21 +134,9 @@
       const genderBtn = host.querySelector("#genderMode");
       if (genderBtn) genderBtn.onclick = () => {
         genderMode = !genderMode;
-        if (genderMode) {
-          /* 跳到后面第一张有词性标注的卡：非名词卡片在性别反应里没有意义，
-             但不动 done/idx 的记账，只把指针挪到能出题的位置。 */
-          let skipped = 0;
-          const cur0 = queue[idx];
-          if (cur0 && (!cur0.art || cur0.art === "-")) {
-            while (idx + 1 < queue.length && skipped < 8) {
-              const nx = queue[idx + 1];
-              if (nx && nx.art && nx.art !== "-") break;
-              idx++; skipped++;
-            }
-          }
-          if (skipped) toast(`性别反应已跳过 ${skipped} 张没有词性标注的卡`, "info");
-          else toast("性别反应已开启：选出 der / die / das", "info");
-        }
+        /* 跳过非名词卡片的逻辑放在 paintStage（在真正渲染的那份队列上执行），
+           这里只翻转开关并重绘 —— 否则会拿旧队列的 idx 去判断新队列的卡。 */
+        if (genderMode) toast("性别反应已开启：选出 der / die / das", "info");
         Mod.render(host, ctx);
       };
       const resumeRound = host.querySelector("#resumeRound");
@@ -273,22 +261,37 @@
 
   function paintStage(host, ctx) {
     const stage = host.querySelector("#stage");
+    /* 性别反应模式：跳过没有词性标注的卡（在渲染用的真实队列上跳，而不是开关的旧队列） */
+    if (genderMode) {
+      let guard = 0;
+      while (idx < queue.length && queue[idx] && (!queue[idx].art || queue[idx].art === "-") && guard++ <= queue.length) idx++;
+      if (idx >= queue.length || !queue[idx]) {
+        genderMode = false;
+        toast("本轮没有标注词性的词，性别反应已关闭", "err");
+      }
+    }
     if (idx >= queue.length) return finishRound(host, ctx);
     const c = queue[idx];
     flipped = false; t0 = Date.now();
     if (genderMode) return paintGenderCard(host, ctx, c, stage);
     const artHtml = c.art && c.art !== "-" ? `<span class="vocab-art${genClsOf(c.art)}">${esc(c.art)}</span>` : "";
     // 记忆强度（HLR 回忆概率，Duolingo strength meter 思路）
+    // 文案原则：先说人话（能记住几天/开始模糊了），技术口径放进悬浮提示——透明但不打扰
     const hlrP = E().hlrRecall(c.de);
     const band = E().hlrBand(hlrP);
+    const fsrsCard = E().fsrsCard(c.de, "word");
+    const memDays = fsrsCard && fsrsCard.stability > 0 ? Math.round(fsrsCard.stability) : 0;
+    const memDaysHtml = memDays > 0 ? ` <span title="FSRS-5 记忆稳定度 S=${fsrsCard.stability.toFixed(1)} 天：间隔超过这个天数，回忆概率会降到目标值以下">· 这个词大概还能记住 ${memDays} 天</span>` : "";
     const reason = c.isDue
-      ? (hlrP > 0 && hlrP < Math.round((S().cfg.retention || 0.9) * 100) ? `入队原因：HLR 回忆概率 ${hlrP}%（低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%）` : "入队原因：SM-2 到期复习")
-      : "入队原因：当前等级适配 + 薄弱项加权的新词";
+      ? (hlrP > 0 && hlrP < Math.round((S().cfg.retention || 0.9) * 100)
+        ? "这个词已经开始模糊了，先练它（HLR 回忆概率 " + hlrP + "%，低于目标 " + Math.round((S().cfg.retention || 0.9) * 100) + "%）"
+        : "到了该复习的时候（SM-2 到期）")
+      : "今天的新词（按当前等级适配 + 薄弱项加权抽的）";
     const strengthHtml = hlrP > 0 ? `
       <div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--text-3)">
         记忆强度
         <div class="dim-bar" style="width:130px;height:6px"><i style="width:${hlrP}%;background:${band.color}"></i></div>
-        <b style="color:${band.color}">${hlrP}% · ${band.nm}</b>
+        <b style="color:${band.color}">${hlrP}% · ${band.nm}</b>${memDaysHtml}
       </div>` : "";
     const formLabel = c.formOf
       ? `<div class="hint" style="margin:4px 0 0">词形：${esc(c.formOf)} 的${c.formKind === "participle" ? "过去分词" : "复数"}${c.formKind === "plural" ? " · 原形将单独学习" : c.formKind === "plural-keep" ? " · 原形暂未单独收录" : ""}</div>`

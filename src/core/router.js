@@ -15,6 +15,7 @@
     speech: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
     listening: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
     special: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    examtext: '<rect x="3" y="4" width="14" height="17" rx="2"/><path d="M7 8h6M7 12h6M7 16h4"/><path d="M17 4h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-2"/>',
     weak: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
     phonetics: '<path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"/>',
     notebook: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M16 2v20M2 6h4M2 10h4M2 14h4M2 18h4"/>',

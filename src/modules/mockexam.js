@@ -56,9 +56,17 @@
   };
 
   /* 考试结构优先读库（/api/exam-plan，由 scripts/import_exam_plan.py 灌入）；
-     后端不可达或库里没数据时保留内置 src/data/exam-plan.js 作为离线回退。 */
+     后端不可达或库里没数据时保留内置 src/data/exam-plan.js 作为离线回退。
+
+     注意：这里**只重绘「考试结构」这一块**，不再调用 paintIntro()。
+     之前接口回来后整页重绘 → paintIntro 又调本函数 → 无限循环，
+     结果是整页每秒重建一次，资源库搜索框每敲一两个字就被清空、按钮点不中。 */
+  let planState = "idle";   /* idle | loading | done | failed */
+
   function loadExamPlan(host, ctx) {
+    if (planState === "loading" || planState === "done") return;
     if (!window.LD.Backend || !LD.Backend.ready || !LD.Backend.ready()) return;
+    planState = "loading";
     const base = String(LD.Backend.base()).replace(/\/+$/, "");
     fetch(base + "/api/exam-plan")
       .then(r => (r && r.ok ? r.json() : null))
@@ -66,9 +74,11 @@
         if (!j || !j.ok || !Array.isArray(j.exams) || !j.exams.length) return;
         if (!j.exams[0] || !Array.isArray(j.exams[0].tasks) || !j.exams[0].tasks.length) return;
         window.LD_EXAM_PLAN = j;
-        paintIntro(host, ctx);
+        planState = "done";
+        const box = host && host.querySelector ? host.querySelector("#mxExamPlan") : null;
+        if (box) { box.innerHTML = examPlanHtml(); bindExamPlan(host); }
       })
-      .catch(() => { /* 保留内置结构 */ });
+      .catch(() => { planState = "failed"; /* 保留内置结构 */ });
   }
 
   /* ============ 首页 / 历史 ============ */
@@ -104,7 +114,7 @@
         </div>
         <div class="hint">想快速体验流程（演示/测试）？每节都有「跳过本节」，可直接走到报告页。</div>
       </div>
-      ${examPlanHtml()}
+      <div id="mxExamPlan">${examPlanHtml()}</div>
       ${officialResourcesHtml()}
       ${hist.length ? `<div class="card card-pad">
         <h2 style="margin:0 0 10px;font-size:13.5px">历史模考（${hist.length}）</h2>
@@ -151,7 +161,8 @@
       if (resState.cat && it.cat !== resState.cat) return false;
       if (resState.fmt && resFmtGroup(it.fmt) !== resState.fmt) return false;
       if (!q) return true;
-      return [it.exam, it.level, it.title, it.qtype, it.year, it.org, it.fmt, it.rights, it.note]
+      return [it.exam, it.level, it.title, it.qtype, it.year, it.org, it.fmt, it.rights, it.note,
+              it.cat, it.country, it.id]
         .some(v => String(v || "").toLowerCase().indexOf(q) >= 0);
     });
   }
@@ -161,10 +172,10 @@
     const cats = d.cats || [];
     const focus = RES_CAT_OF[examId];
     return `<details class="card card-pad" style="margin-bottom:14px" id="mxResDetails" ${focus ? "open" : ""}>
-      <summary style="cursor:pointer;font-weight:600;font-size:13.5px">官方真题与练习资源（${d.count} 条，TestDaF / 歌德 / telc / ÖSD / DSH）</summary>
-      <div class="hint" style="margin-top:6px">${focus ? `当前组卷考试：<b>${esc((examDef(examId) || {}).name || examId)}</b>，已自动定位到「${esc(focus)}」类官方资料；点「全部」查看其他。　` : ""}官方公开发布、明确免费的真题/模拟题/练习题入口。本页只提供链接与说明，不托管试题文件，版权归原发布机构。核验日期：${esc(d.updated)}。</div>
+      <summary style="cursor:pointer;font-weight:600;font-size:13.5px">官方真题与练习资源库（${d.count} 条 · ${cats.length} 类 · 覆盖歌德 / TestDaF / telc / ÖSD / DSH / ECL 等）</summary>
+      <div class="hint" style="margin-top:6px">${focus ? `当前组卷考试：<b>${esc((examDef(examId) || {}).name || examId)}</b>，已自动定位到「${esc(focus)}」类资料；点「全部」查看其他。　` : ""}每条都指向**原机构官方服务器**，点击「打开 / 下载」跳转后自行下载。<b>本站不托管任何试题文件</b>；${esc(d.rights || "版权归各命题机构，仅供个人备考与教学研究。")}核验日期：${esc(d.updated)}。</div>
       <div class="er-toolbar" style="margin-top:9px">
-        <input type="search" id="${RES_Q}" class="er-input" placeholder="搜索考试、资料名、机构、备注…" aria-label="搜索官方真题资源">
+        <input type="search" id="${RES_Q}" class="er-input" placeholder="搜索考试、资料名、机构、类别、国家、编号…" aria-label="搜索官方真题资源">
         <select id="${RES_FMT}" class="er-select" aria-label="按格式筛选">
           <option value="">全部格式</option>
           ${["PDF", "ZIP", "MP3", "音频/视频", "在线", "其他"].map(f => `<option value="${f}">${f}</option>`).join("")}
@@ -182,26 +193,32 @@
   function bindOfficialResources(host) {
     const $table = host.querySelector("#mxResTable"), $stats = host.querySelector("#mxResStats");
     if (!$table || !$stats) return;
-    // 随当前组卷考试定位资料类别；用户 subsequent 手动筛选仍可覆盖
+    // 随当前组卷考试定位资料类别；用户 subsequent 手动筛选仍可覆盖。
+    // 搜索词与格式筛选**跨重绘保留**：重建输入框时回填状态，输入框里的字才不会被抹掉。
     resState.cat = RES_CAT_OF[examId] || "";
-    resState.q = ""; resState.fmt = "";
     const $q = host.querySelector("#" + RES_Q), $fmt = host.querySelector("#" + RES_FMT);
     host.querySelectorAll("#" + RES_CAT + " .er-chip").forEach(b => b.classList.toggle("on", b.dataset.cat === resState.cat));
-    if ($q) $q.value = "";
-    if ($fmt) $fmt.value = "";
+    if ($q) $q.value = resState.q;
+    if ($fmt) $fmt.value = resState.fmt;
     const paint = () => {
       const rows = resFiltered();
-      $stats.textContent = `当前显示 ${rows.length} 条官方资料` + (resState.q || resState.cat || resState.fmt ? "（已筛选）" : "");
+      const freeN = rows.filter(x => x.free === "是").length;
+      const aN = rows.filter(x => x.reliability === "A").length;
+      $stats.textContent = `当前显示 ${rows.length} 条`
+        + (resState.q || resState.cat || resState.fmt ? "（已筛选）" : "")
+        + ` · 免费 ${freeN} · 官方 A 级来源 ${aN}`;
       if (!rows.length) { $table.innerHTML = '<div class="empty"><div class="big">⌕</div><strong>没有匹配的资料</strong><p>换个关键词，或重置筛选试试。</p></div>'; return; }
       $table.innerHTML = `<div class="er-scroll"><table class="tbl er-tbl">
-        <thead><tr><th>考试 / 等级</th><th>资料名称</th><th>题型</th><th>格式</th><th>机构</th><th>链接</th></tr></thead>
+        <thead><tr><th>考试 / 等级</th><th>资料名称</th><th>题型</th><th>题量</th><th>格式</th><th>来源</th><th>可靠性</th><th>链接</th></tr></thead>
         <tbody>${rows.map(it => `<tr>
           <td><b>${esc(it.exam)}</b><br><span class="er-dim">${esc(it.level)}</span></td>
           <td>${esc(it.title)}${it.note ? `<br><span class="er-dim">${esc(it.note)}</span>` : ""}</td>
           <td>${esc(it.qtype)}</td>
+          <td>${it.items ? esc(it.items) + " 题" : "—"}</td>
           <td><span class="er-fmt">${esc(resFmtGroup(it.fmt))}</span><br><span class="er-dim">${esc(it.fmt)}</span></td>
-          <td>${esc(it.org)}</td>
-          <td><a href="${esc((window.LD.UI && LD.UI.safeUrl ? LD.UI.safeUrl(it.url) : "about:blank"))}" target="_blank" rel="noopener noreferrer">打开官方页 ↗</a></td>
+          <td>${esc(it.org)}${it.country ? `<br><span class="er-dim">${esc(it.country)}</span>` : ""}</td>
+          <td><span class="tag ${it.reliability === "A" ? "tag-ok" : it.reliability === "B" ? "" : "tag-warn"}">${esc(it.reliability || "—")}</span></td>
+          <td><a href="${esc((window.LD.UI && LD.UI.safeUrl ? LD.UI.safeUrl(it.url) : "about:blank"))}" target="_blank" rel="noopener noreferrer">打开 / 下载 ↗</a></td>
         </tr>`).join("")}</tbody></table></div>`;
     };
     let timer = null;

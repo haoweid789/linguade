@@ -249,7 +249,9 @@
       const locked = !!taskCtx;
       host.innerHTML = `
         <div class="page-head"><h1>听力训练</h1>
-          <p>优先使用已授权真人录音；其他练习由浏览器德语语音合成生成，可离线使用。${supported ? "" : " · <span class='tag tag-warn'>当前浏览器不支持语音合成</span>"}</p></div>
+          <p>优先使用已授权真人录音；其他练习由浏览器德语语音合成生成，可离线使用。${supported ? "" : " · <span class='tag tag-warn'>当前浏览器不支持语音合成</span>"}</p>  <div class="btn-row" style="margin-top:8px">
+            <button type="button" class="btn btn-sm" data-chat-preset="">去对话室练口语</button>
+          </div></div>
         ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(taskCtx) : ""}
         <div class="hint" style="margin:-6px 0 14px">想听简明新闻？<a href="https://www.nachrichtenleicht.de/" target="_blank" rel="noopener noreferrer">前往 Nachrichtenleicht 官网收听</a>。网站音频在原站播放。</div>
         <div id="voiceWarn" style="display:none;margin-bottom:14px;padding:12px 14px;border-radius:10px;background:var(--danger-soft);border:1px solid var(--danger);font-size:13px;line-height:1.8">

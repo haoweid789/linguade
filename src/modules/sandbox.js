@@ -1,5 +1,5 @@
 /* 模块 · 算法沙盘：可复现的调度算法对比实验台
-   用同一个确定性虚拟学生（seeded PRNG）同时驱动 HLR / SM-2 / Leitner / DSR 四套调度器，
+   用同一个确定性虚拟学生（seeded PRNG）同时驱动 HLR / SM-2 / Leitner / DSR（教学简化版）四套调度器，
    把「算法创新」从文字主张变成评委可亲自点击验证的交互证据。
    模拟规则见 engine.js §10 sandboxSim；同参数结果完全可复现。 */
 (function () {

@@ -77,6 +77,11 @@
           </div>
         </div>`;
       const sl = host.querySelector("#sampleList");
+      /* 模块内互相返回（2026-11-20）：与句法纠错互为页签，不必靠侧栏 */
+      if (window.LD.UI && LD.UI.moduleTabs) {
+        LD.UI.moduleTabs(host, [{ route: "grammar", label: "句法纠错" },
+                                { route: "syntax", label: "句法透视", note: "结构拆解" }], "syntax");
+      }
       sl.innerHTML = SAMPLES.map((s, i) => `
         <div class="list-item" data-i="${i}" style="padding:9px 4px;cursor:pointer">
           <div class="main"><div class="t1" style="font-size:12.5px">${s}</div></div></div>`).join("");

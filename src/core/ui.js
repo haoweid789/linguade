@@ -489,6 +489,16 @@
         if (item && item.dataset.route) { e.preventDefault(); closeNav(); LD.router.go(item.dataset.route); }
       });
     }
+    /* 跨模块「去对话室」入口（2026-11-20）：任何页面放一个 [data-chat-preset] 按钮即可，
+       点击后带上当前句子进对话室；对话室再用「跟读评分」把句子送回口语测评。 */
+    document.addEventListener("click", e => {
+      const b = e.target.closest("[data-chat-preset]");
+      if (!b) return;
+      const preset = b.getAttribute("data-chat-preset") || "";
+      if (!preset) { LD.router.go("chat"); return; }
+      LD.router.go("chat", { preset: preset, scene: "aps" });
+    });
+
     const brand = document.querySelector(".brand");
     if (brand) {
       brand.onclick = () => LD.router.go("home");

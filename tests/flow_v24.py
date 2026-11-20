@@ -22,7 +22,9 @@ from conftest import goto, ROUTES
 DIST = pathlib.Path(__file__).resolve().parent.parent / "dist" / "index.html"
 # 3.24.1 起 2.6MB 改为构建警告（SW 外壳缓存后回访不重复下载）；
 # 这里保留一个更宽的硬上限，只防体积失控，不再把 2.6MB 当硬失败。
-SIZE_CAP = 3.0 * 1024 * 1024
+# 2026-11-20：3.0 → 3.3 MB。全真模考并入 465 条官方考试资源库（约 284 KB 原始数据），
+# 这是有版权的链接目录，无法再压缩；仍保留上限以防后续无节制膨胀。
+SIZE_CAP = 3.3 * 1024 * 1024
 
 FORBIDDEN_ICONS = list("🎙📷🎯🔥🏆✅📊⏰📦💾🔊💪🏅🌱📅💎📚🧭🎓🌙🌅🧹🔒⟳✦📒🔍🔁📝👥♪⚔⚗☷✎✍📖🎧🐢❓✍️")
 
@@ -186,7 +188,7 @@ def test_reading_serif_toggle(page):
 
 
 def test_dist_size_cap_and_inline_fonts():
-    """构建产物：体积不失控（≤3.0MB 硬上限）且字体已内联为 data:（无外链 woff2）；dist 未构建时跳过"""
+    """构建产物：体积不失控（≤3.3MB 硬上限）且字体已内联为 data:（无外链 woff2）；dist 未构建时跳过"""
     if not DIST.exists():
         pytest.skip("dist/index.html 不存在（先跑 python tools/build.py）")
     size = DIST.stat().st_size

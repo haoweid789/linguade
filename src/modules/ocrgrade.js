@@ -60,6 +60,11 @@
           <div class="hint" style="margin:0">识别结果会给出「转录原文」供你校对；若转录有误，可直接编辑后点『按校正文本重新批改』（走纯文本纠错，更快更准）。图片仅在本次请求中传输，服务端不落盘。</div>
         </div>`;
 
+      /* 模块内互相返回（2026-11-20）：与写作批改互为页签 */
+      if (window.LD.UI && LD.UI.moduleTabs) {
+        LD.UI.moduleTabs(host, [{ route: "writing", label: "写作批改" },
+                                { route: "ocrgrade", label: "拍照批改", note: "手写识别" }], "ocrgrade");
+      }
       host.querySelectorAll("[data-mode]").forEach(c => c.onclick = () => { mode = c.dataset.mode; ctx.go("ocrgrade"); });
       const input = host.querySelector("#ocrFile");
       input.onchange = () => pickImage(host, input.files && input.files[0]);

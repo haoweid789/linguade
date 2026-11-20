@@ -34,7 +34,7 @@
         <div class="card card-pad plan-summary">
           <span class="tag ${phase.key === "final" ? "tag-danger" : phase.key === "regular" ? "" : "tag-blue"}">${phase.nm}</span>
           <span>重点 <b>${plan.focus.join(" + ")}</b></span>
-          <span>到期 <b>${E().dueCount()}</b> 词</span>
+          <span><b>${E().dueCount()}</b> 个词到了该复习的时候</span>
           <span>目标 <b>${S().profile.exam}</b></span>
           ${daysLeft != null ? `<span class="tag tag-warn">距考试 ${daysLeft} 天</span>` : `<span class="hint">未设置考试日期</span>`}
         </div>

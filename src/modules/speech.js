@@ -75,7 +75,12 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       window.LD.Store.visit("speech");
       const speechRun = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("speech") : null;
       const lastDe = speechRun && speechRun.data && speechRun.data.speech && speechRun.data.speech.last;
-      if (lastDe) {
+      /* 外部带入的句子（对话室「跟读这句」/ 阅读页「跟读这段」）优先于上次进度 */
+      if (ctx.payload && ctx.payload.preset) {
+        cur = { de: String(ctx.payload.preset), zh: String(ctx.payload.presetZh || ""),
+                lv: String(ctx.payload.level || "自定义"), tag: String(ctx.payload.from || "外部带入") };
+        custom = true;
+      } else if (lastDe) {
         const at = pool().findIndex(x => x.de === lastDe);
         if (at >= 0) cur = pool()[at];
       }
@@ -96,7 +101,10 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       }
       host.innerHTML = `
         <div class="page-head"><h1>口语测评</h1>
-          <p>跟读录音 → 转写 → 内容分与发音分分开报告；所有分数均为辅助参考，不代表官方水平认定。</p></div>
+          <p>跟读录音 → 转写 → 内容分与发音分分开报告；所有分数均为辅助参考，不代表官方水平认定。</p>
+          <div class="btn-row" style="margin-top:8px">
+            <button type="button" class="btn btn-sm" data-chat-preset="${esc(cur && cur.de ? cur.de : "")}">去对话室练这句</button>
+          </div></div>
         ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("speech")) : ""}
         <div class="card card-pad" style="margin-bottom:14px;border-color:${mode === "auto" || mode === "browser" ? "var(--brand)" : mode === "checking" ? "var(--line)" : "var(--accent)"};background:${mode === "auto" || mode === "browser" ? "var(--brand-soft)" : mode === "checking" ? "var(--panel-2)" : "var(--warn-soft)"}">
           <div style="font-size:13px;line-height:1.75">${mode === "auto" || mode === "browser" ? window.LD.icon("mic") : mode === "checking" ? "…" : "⚠"} ${modeText}</div>

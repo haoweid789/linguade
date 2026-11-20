@@ -355,13 +355,20 @@
       if (m.role === "system") return head + `<div class="msg system">${esc(m.content)}</div>`;
       const note = m.orig ? `<span class="tip">中文原句：${esc(m.orig)} · 大模型翻译</span>` : "";
       const tip = m.tip ? `<span class="tip">${esc(m.tip)}</span>` : "";
+      /* 对话室 → 口语测评（用户 2026-11-20 要求）：每条 AI 德语回复都能直接送去跟读评分 */
+      const drill = (m.role === "assistant")
+        ? `<button type="button" class="btn btn-sm msg-drill" data-drill="${esc(m.content.slice(0, 200))}" title="把这句话送去口语测评跟读">跟读评分</button>`
+        : "";
       return head + `
         <div class="msg-row ${m.role === "user" ? "me" : "ai"}">
           <div class="msg ${m.role === "user" ? "me" : "ai"}">${linkWords(m.content)}${note}${tip}</div>
           ${m.t ? `<div class="msg-time">${fmtTime(m.t)}</div>` : ""}
-        </div>`;
+        </div>${drill ? `<div style="margin:-4px 0 8px;text-align:${m.role === "assistant" ? "left" : "right"}">${drill}</div>` : ""}`;
     }).join("");
     log.scrollTop = log.scrollHeight;
+    log.querySelectorAll("[data-drill]").forEach(b => {
+      b.onclick = () => window.LD.router.go("speech", { preset: b.dataset.drill, from: "德语对话室" });
+    });
     bindWordLinks(log, host);
     paintBank(host);
     paintQuickWords(host);
