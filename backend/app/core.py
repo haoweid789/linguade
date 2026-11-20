@@ -7,8 +7,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import cache
-from .models import AnswerLog, StudySession, SyncSnapshot, User, WrongItem
-from .schemas import AnswerIn, SyncPayload
+from .models import (AnswerLog, ExamPaper, ExamTask, RoundProgress, StudySession,
+                     SyncSnapshot, User, WrongItem)
+from .schemas import AnswerIn, RoundSyncIn, SyncPayload
 from .security import account_from_request
 
 router = APIRouter(prefix="/api", tags=["core"])
@@ -18,6 +19,14 @@ async def get_db():
     from .models import SessionLocal
     async with SessionLocal() as s:
         yield s
+
+
+def _safe_ms(v) -> int:
+    """作答耗时转 int（2026-11-18 修复 M11）：脏数据不再 500，按 0 处理并截断。"""
+    try:
+        return max(0, min(int(v), 3_600_000))
+    except (TypeError, ValueError):
+        return 0
 
 
 async def owner_open_id(request: Request, claimed: str, db: AsyncSession) -> str:
@@ -37,7 +46,9 @@ async def get_or_create_user(db: AsyncSession, open_id: str, profile: dict | Non
                 setattr(u, k, profile[k])
         if profile.get("ability"):
             u.ability = profile["ability"]
-    await db.commit()
+    # 2026-11-18 修复 M10：不再中途 commit —— 调用方在全部写入完成后统一 commit，
+    # 否则 POST /api/sync 的"拒绝空快照"分支之前就留下了半成品。
+    await db.flush()
     return u
 
 
@@ -48,9 +59,11 @@ async def sync(payload: SyncPayload, request: Request, db: AsyncSession = Depend
     user = await get_or_create_user(db, open_id, payload.profile)
     n = 0
     for rec in payload.log[-500:]:
-        db.add(AnswerLog(user_id=user.id, module=rec.get("type", "unknown"),
+        db.add(AnswerLog(user_id=user.id, module=str(rec.get("type", "unknown"))[:24],
                          item=str(rec.get("item", ""))[:120], ok=bool(rec.get("ok")),
-                         ms=int(rec.get("ms", 0)), detail=rec))
+                         ms=_safe_ms(rec.get("ms")), detail=rec,
+                         round_id=str(rec.get("roundId", ""))[:40],
+                         ability=str(rec.get("ability", ""))[:16]))
         n += 1
     # 全量快照 upsert：供换设备时 GET /api/sync 恢复（每设备仅保留最新一份）
     if payload.snapshot:
@@ -108,6 +121,88 @@ async def pull_sync(request: Request, open_id: str = Query(min_length=6, max_len
             "updated_at": snap.updated_at.isoformat() if snap.updated_at else None}
 
 
+# ---------- 考试结构（2026-11-18）：12 个考试 / 48 条模块，前端离线回退到 exam-plan.js ----------
+@router.get("/exam-plan")
+async def exam_plan(db: AsyncSession = Depends(get_db)):
+    """考试结构 + 各模块时长题量 + 通过标准。
+
+    只给结构，不给题目：题目在 exam_items（按 source_type 标原创/授权真题）。
+    库里没数据时返回空数组，前端会回退到内置的 src/data/exam-plan.js。
+    """
+    papers = (await db.execute(select(ExamPaper).order_by(ExamPaper.exam_id))).scalars().all()
+    tasks = (await db.execute(select(ExamTask).order_by(ExamTask.task_id))).scalars().all()
+    by_exam: dict[str, list] = {}
+    for t in tasks:
+        by_exam.setdefault(t.exam_id, []).append({
+            "task_id": t.task_id, "module": t.module, "part": t.part,
+            "minutes": t.minutes, "items": t.items,
+            "task_type": t.task_type, "description_zh": t.description_zh,
+        })
+    return {
+        "ok": True,
+        "exams": [{
+            "exam_id": p.exam_id, "name": p.name, "provider": p.provider,
+            "level_code": p.level_code, "official_wordlist": p.official_wordlist,
+            "url": p.url, "pass": p.pass_criteria or {},
+            "tasks": by_exam.get(p.exam_id, []),
+        } for p in papers],
+        "task_count": len(tasks),
+    }
+
+
+# ---------- 单词轮次进度（2026-11-18） ----------
+@router.post("/sync/round")
+async def push_round(payload: RoundSyncIn, request: Request, db: AsyncSession = Depends(get_db)):
+    """upsert 本轮进度（含回滚快照）。按 (open_id, module, round_id) 唯一。"""
+    open_id = await owner_open_id(request, payload.open_id, db)
+    row = (await db.execute(select(RoundProgress).where(
+        RoundProgress.open_id == open_id,
+        RoundProgress.module == payload.module,
+        RoundProgress.round_id == payload.round_id))).scalar_one_or_none()
+    if row:
+        row.payload = payload.payload
+    else:
+        db.add(RoundProgress(open_id=open_id, module=payload.module,
+                             round_id=payload.round_id, payload=payload.payload))
+    await db.commit()
+    return {"ok": True, "open_id": open_id, "round_id": payload.round_id}
+
+
+@router.get("/sync/round")
+async def pull_round(request: Request, open_id: str = Query(min_length=6, max_length=64),
+                     module: str = Query(default="vocab", max_length=24),
+                     db: AsyncSession = Depends(get_db)):
+    """拉取某模块当前未完成的轮次；没有则 404（前端从第 1 张开始）。"""
+    open_id = await owner_open_id(request, open_id, db)
+    stmt = (select(RoundProgress)
+            .where(RoundProgress.open_id == open_id, RoundProgress.module == module)
+            .order_by(RoundProgress.updated_at.desc()))
+    row = (await db.execute(stmt)).scalars().first()
+    if not row:
+        raise HTTPException(404, "该模块暂无进行中的轮次")
+    return {"ok": True, "open_id": open_id, "round_id": row.round_id,
+            "module": row.module, "payload": row.payload,
+            "updated_at": row.updated_at.isoformat() if row.updated_at else None}
+
+
+@router.delete("/sync/round")
+async def drop_round(request: Request, open_id: str = Query(min_length=6, max_length=64),
+                     module: str = Query(default="vocab", max_length=24),
+                     round_id: str = Query(default="", max_length=40),
+                     db: AsyncSession = Depends(get_db)):
+    """清空轮次：放弃回滚成功后调用；round_id 为空则清掉该模块全部轮次。"""
+    open_id = await owner_open_id(request, open_id, db)
+    stmt = select(RoundProgress).where(RoundProgress.open_id == open_id,
+                                       RoundProgress.module == module)
+    if round_id:
+        stmt = stmt.where(RoundProgress.round_id == round_id)
+    rows = (await db.execute(stmt)).scalars().all()
+    for r in rows:
+        await db.delete(r)
+    await db.commit()
+    return {"ok": True, "removed": len(rows)}
+
+
 @router.delete("/sync")
 async def drop_sync(request: Request, open_id: str = Query(min_length=6, max_length=64),
                     db: AsyncSession = Depends(get_db)):
@@ -119,13 +214,18 @@ async def drop_sync(request: Request, open_id: str = Query(min_length=6, max_len
             await db.execute(model.__table__.delete().where(model.user_id == user.id))
         await db.delete(user)
     await db.execute(SyncSnapshot.__table__.delete().where(SyncSnapshot.open_id == open_id))
+    # 2026-11-18 修复 M2：轮次进度（含词卡快照）同属该账号的云端档案，必须一起清，
+    # 否则"清空重置"后换设备登录仍能拉回旧轮次。
+    await db.execute(RoundProgress.__table__.delete().where(RoundProgress.open_id == open_id))
+    await cache.delete("profile:" + open_id)
     await db.commit()
     return {"ok": True, "cleared": open_id}
 
 
 # ---------- 题库 / 自适应队列 ----------
 @router.get("/queue")
-async def queue(request: Request, open_id: str = Query(...), size: int = 20,
+async def queue(request: Request, open_id: str = Query(...),
+                size: int = Query(20, ge=1, le=100),
                 db: AsyncSession = Depends(get_db)):
     from .models import Word
     open_id = await owner_open_id(request, open_id, db)

@@ -131,7 +131,7 @@
     const licenseUrl = /CC BY 4(?:\.0)?/i.test(license) ? "https://creativecommons.org/licenses/by/4.0/"
       : /CC BY 2\.0 FR/i.test(license) ? "https://creativecommons.org/licenses/by/2.0/fr/"
       : /CC BY-SA 4(?:\.0)?/i.test(license) ? "https://creativecommons.org/licenses/by-sa/4.0/" : "";
-    return item && item.audioUrl ? `<div class="hint" style="margin:6px 0 0">实人录音 · Tatoeba · ${licenseUrl ? `<a href="${licenseUrl}" target="_blank" rel="noopener noreferrer">${esc2(license)}</a>` : esc2(license)} · ${esc2(item.attribution || "贡献者署名见来源")}${item.sourceUrl ? ` · <a href="${esc2(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">原句与授权</a>` : ""}</div>` : "";
+    return item && item.audioUrl ? `<div class="hint" style="margin:6px 0 0">实人录音 · Tatoeba · ${licenseUrl ? `<a href="${esc2((window.LD.UI && LD.UI.safeUrl ? LD.UI.safeUrl(licenseUrl) : "about:blank"))}" target="_blank" rel="noopener noreferrer">${esc2(license)}</a>` : esc2(license)} · ${esc2(item.attribution || "贡献者署名见来源")}${item.sourceUrl ? ` · <a href="${esc2((window.LD.UI && LD.UI.safeUrl ? LD.UI.safeUrl(item.sourceUrl) : "about:blank"))}" target="_blank" rel="noopener noreferrer">原句与授权</a>` : ""}</div>` : "";
   }
   function recordAndScore(st, host, ctx, kind) {
     const grade = kind === "shadow" ? gradeShadow : gradeRepeat;

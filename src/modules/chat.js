@@ -518,7 +518,7 @@
 
     const next = [];
     if (repeats.length) next.push({ text: `重练重复错误「${(repeats[0].wrong || repeats[0].why).slice(0, 20)}」`, route: "weak" });
-    if (topType) next.push({ text: `去专项训练：${topType}`, route: "drill" });
+    if (topType) next.push({ text: `去专项训练：${topType}`, route: "special" });
     if (bank.length) next.push({ text: `复习本轮 ${bank.length} 个生词`, route: "vocab" });
     if (dims.fluency < 60) next.push({ text: "再聊一轮，目标每轮至少 25 词", route: "chat", scene: sceneId });
     if (next.length < 3) next.push({ text: "去弱点突破，把本轮错点加入下一张练习卷", route: "weak" });

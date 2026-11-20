@@ -1,6 +1,8 @@
 /* 模块 7 · 自适应学习计划：按薄弱项 × 每日时长 × 到期复习量动态生成四周日程 */
 (function () {
   const S = () => window.LD.Store.s, E = () => window.LD.Engine;
+  /* 计划任务文案由 FirstWeek/路径生成，词条来自词库与内容包，都可能是不可信输入（2026-11-18 修复 S3） */
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "'": "&#39;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let days = 7;
   let planTab = "schedule";
   let pathQuiz = null;
@@ -111,7 +113,7 @@
           const active = !!(activeRun && activeRun.taskId === t.id && activeRun.status !== "done");
           return `<div class="list-item" data-k="${t.id}" style="padding:8px 0;cursor:pointer">
             <span style="width:18px;text-align:center;color:${done ? "var(--ok)" : "var(--text-3)"}">${done ? "✓" : "○"}</span>
-            <div class="main"><div class="t1" style="font-size:13px;${done ? "text-decoration:line-through;opacity:.55" : ""}">${t.text}${active ? ' <span class="tag tag-blue">进行中</span>' : ""}</div>
+            <div class="main"><div class="t1" style="font-size:13px;${done ? "text-decoration:line-through;opacity:.55" : ""}">${esc(t.text)}${active ? ' <span class="tag tag-blue">进行中</span>' : ""}</div>
             <div class="t2"><span class="tag">${modName(t.mod)}</span> ${t.min} 分钟</div></div>
             <button class="btn btn-sm" data-go="${window.LD.FirstWeek.route(t.mod, t)}" data-id="${t.id}" onclick="event.stopPropagation()">${active ? "继续" : "前往"}</button>
           </div>`;
@@ -149,7 +151,7 @@
         try { sessionStorage.setItem("linguade.planScroll", String(window.scrollY)); } catch (err) { }
         try { sessionStorage.setItem("linguade.planFocus", day.date); } catch (err) { }
         const route = window.LD.FirstWeek.launch(task, day.date, "plan");
-        ctx.go(["vocab", "grammar", "speech", "notebook", "reading", "listening", "drill", "syntax", "writing", "chat", "plan"].includes(route) ? route : "vocab");
+        ctx.go(["vocab", "grammar", "speech", "notebook", "reading", "listening", "special", "syntax", "writing", "chat", "plan"].includes(route) ? route : "vocab");
       });
       let savedPlanScroll = 0;
       try {
@@ -197,7 +199,7 @@
               <summary>讲解 · 词表 · 验收</summary>
               ${u.canDo ? `<div class="path-cando">学完能做到：${u.canDo}</div>` : ""}
               ${(u.grammar && u.grammar.length) ? `<ul class="path-grammar">${u.grammar.map(g => `<li>${g}</li>`).join("")}</ul>` : ""}
-              <div class="path-words">${window.LD.Path.unitWords(u).map(r => `<span class="path-word" title="${r[2]}"><b>${r[1] && r[1] !== "-" ? r[1] + " " : ""}${r[0]}</b><small>${r[2]}</small></span>`).join("")}</div>
+              <div class="path-words">${window.LD.Path.unitWords(u).map(r => `<span class="path-word" title="${esc(r[2])}"><b>${esc(r[1] && r[1] !== "-" ? r[1] + " " : "")}${esc(r[0])}</b><small>${esc(r[2])}</small></span>`).join("")}</div>
               <div class="hint" style="margin:6px 0 0">词表从现有词库抽取；单词练习会按你的队列与等级逐步覆盖这些词。</div>
             </details>
             <div class="path-tasks">
@@ -324,7 +326,7 @@
             <div class="tl-tasks">
               ${st.tasks.map((t, j) => `<div class="tl-task" data-tl-st="${st.id}" data-tl-ti="${j}">
                 <span class="tl-check">${window.LD.Timeline.isDone(st, j) ? "✓" : "○"}</span>
-                <span>${t.text}</span>
+                <span>${esc(t.text)}</span>
               </div>`).join("")}
             </div>
             <div class="progress-line" style="margin-top:8px;max-width:none"><i style="width:${p.pct}%"></i></div>

@@ -1,6 +1,7 @@
 """LinguaDE 后端入口
 启动： uvicorn app.main:app --reload --port 8000
 """
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -33,7 +34,36 @@ async def lifespan(app: FastAPI):
     await init_db()
     async with SessionLocal() as db:
         await apply_saved_settings(db)
+        await _startup_warnings(db)
     yield
+
+
+async def _startup_warnings(db) -> None:
+    """启动时把"会导致安全事故的默认配置"打进日志（2026-11-18 修复 S1 / H5）。
+
+    不阻断启动 —— 这些是提醒，不是错误；但必须让人在日志里看得见。
+    """
+    log = logging.getLogger("linguade.startup")
+    try:
+        from sqlalchemy import func, select
+
+        from .models import Account
+
+        admins = (await db.execute(
+            select(func.count()).select_from(Account).where(Account.is_admin.is_(True)))).scalar() or 0
+        if admins == 0:
+            log.warning(
+                "站点还没有管理员。请用 `python backend/scripts/create_admin.py "
+                "--username <名字> --password <至少8位>` 创建后再开放注册。")
+        if not settings.cookie_secure:
+            log.warning(
+                "LINGUADE_COOKIE_SECURE=0：若通过 HTTPS 访问，Cookie 仍会被强制加 Secure；"
+                "但如果用 HTTP 暴露到公网，会话可被同网段嗅探，请改用 HTTPS 部署。")
+        if not settings.invite_code:
+            log.warning(
+                "LINGUADE_INVITE_CODE 为空：任何人都能注册账号（首个账号之后注册仍开放）。")
+    except Exception as e:  # 启动告警本身失败不能阻断服务
+        log.debug("startup warnings skipped: %s", e)
 
 
 class AuthGate(BaseHTTPMiddleware):
@@ -50,19 +80,38 @@ class AuthGate(BaseHTTPMiddleware):
             acc = await account_from_request(request, db)
         if not acc:
             return JSONResponse({"detail": "请先登录"}, status_code=401)
-        return await call_next(request)
+        resp = await call_next(request)
+        # M9：认证响应不允许被浏览器/中间缓存留存（共享设备/代理下会被后人读到）
+        resp.headers["Cache-Control"] = "private, no-store"
+        resp.headers["Pragma"] = "no-cache"
+        return resp
 
 
 app = FastAPI(title=settings.app_name, version="3.18.9", lifespan=lifespan)
 
 app.add_middleware(AuthGate)
+
+# CORS（2026-11-18 修复 H1）：
+#   默认 cors_origins 为空 → 完全不启用 CORS（同源反代部署不需要）。
+#   配成 "*" 时强制 allow_credentials=False：通配 + 凭据会让任意站点读取登录态数据
+#   （Starlette 在这种组合下会把请求 Origin 原样回填，等价于对所有站点开放）。
+_origins = [o.strip() for o in (settings.cors_origins or "").split(",") if o.strip()]
+_allow_credentials = False
+if "*" in _origins:
+    _origins = ["*"]
+elif _origins:
+    _allow_credentials = True
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
-    allow_credentials=True,
+    allow_origins=_origins,
+    allow_credentials=_allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+if _origins:
+    logging.getLogger("linguade.cors").info(
+        "CORS origins=%s credentials=%s", _origins, _allow_credentials)
 
 app.include_router(auth_router)
 app.include_router(admin_router)

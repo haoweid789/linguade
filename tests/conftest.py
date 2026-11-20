@@ -32,7 +32,7 @@ SEED = {
     "ability": {"vocab": 60, "grammar": 55, "listening": 50, "speaking": 50, "reading": 55, "writing": 50},
 }
 
-ROUTES = ["vocab", "grammar", "chat", "speech", "listening", "drill", "weak", "phonetics",
+ROUTES = ["vocab", "grammar", "chat", "speech", "listening", "special", "weak", "phonetics",
           "notebook", "analytics", "plan", "syntax", "writing", "reading", "ocrgrade",
           "sandbox", "interview", "mockexam"]   # diagnose 为一次性入口，不在常驻路由内
 
@@ -43,6 +43,18 @@ def _free_port():
     port = s.getsockname()[1]
     s.close()
     return port
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    """后端限速表是模块级 dict，跨测试共享——不清会让第 6 个起的所有注册/登录全 429。"""
+    try:
+        sys.path.insert(0, str(ROOT / "backend"))
+        from app.security import reset_rate_limits
+        reset_rate_limits()
+    except Exception:
+        pass
+    yield
 
 
 @pytest.fixture(scope="session")

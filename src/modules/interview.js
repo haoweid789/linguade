@@ -1,6 +1,8 @@
 /* 模块 8 · AI 模拟面试：APS 审核 / 入学面试真题追问 → 结构化评估报告 */
 (function () {
   const S = () => window.LD.Store.s;
+  /* 模型生成的报告字段与用户口语转写都进 HTML，一律转义（2026-11-18 修复 S2） */
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let mode = "aps", list = [], idx = 0, answers = [], curQ = null, t0 = 0;
 
   const Mod = {
@@ -177,11 +179,11 @@
             <div class="dim-bar"><i style="width:${v}%"></i></div><div class="s">${v}</div></div>`).join("")}
         </div>
         <div class="grid g2" style="margin-top:16px">
-          <div class="report-sec"><h2>表现亮点</h2>${(rep.strengths || []).map(s => `<p>· ${s}</p>`).join("")}</div>
-          <div class="report-sec"><h2>⚠️ 主要风险</h2>${(rep.risks || []).map(s => `<p>· ${s}</p>`).join("")}</div>
+          <div class="report-sec"><h2>表现亮点</h2>${(rep.strengths || []).map(s => `<p>· ${esc(s)}</p>`).join("")}</div>
+          <div class="report-sec"><h2>⚠️ 主要风险</h2>${(rep.risks || []).map(s => `<p>· ${esc(s)}</p>`).join("")}</div>
         </div>
-        <div class="report-sec"><h2>针对性改进建议</h2>${(rep.advice || []).map(s => `<p>· ${s}</p>`).join("")}</div>
-        ${rep.rewrite ? `<div class="report-sec"><h2>✍️ 改写示范</h2><p class="de" style="font-size:14.5px">${rep.rewrite}</p></div>` : ""}
+        <div class="report-sec"><h2>针对性改进建议</h2>${(rep.advice || []).map(s => `<p>· ${esc(s)}</p>`).join("")}</div>
+        ${rep.rewrite ? `<div class="report-sec"><h2>✍️ 改写示范</h2><p class="de" style="font-size:14.5px">${esc(rep.rewrite)}</p></div>` : ""}
         <div class="btn-row" style="margin-top:14px">
           <button class="btn btn-primary" id="againBtn">再来一轮</button>
           <button class="btn" id="toChatBtn">到对话里继续练</button>
@@ -190,8 +192,8 @@
       <div class="card card-pad" style="margin-top:14px">
         <h2 style="margin:0 0 10px;font-size:13.5px">本题逐题回顾</h2>
         ${(rec.items || []).map(it => `<div class="list-item" style="align-items:flex-start">
-          <div class="main"><div class="t1" style="font-size:13px">Q：${it.q}</div>
-          <div class="t2" style="white-space:normal">A：${it.a || "（未作答）"}</div></div>
+          <div class="main"><div class="t1" style="font-size:13px">Q：${esc(it.q)}</div>
+          <div class="t2" style="white-space:normal">A：${esc(it.a || "（未作答）")}</div></div>
           <button class="btn btn-sm" data-copy="${encodeURIComponent(it.q)}">到对话</button></div>`).join("")}
       </div>`;
     window.LD.Charts.ring(host.querySelector("#ivRing"), rep.total, { size: 84, color: rep.total >= 75 ? "var(--ok)" : rep.total >= 60 ? "var(--accent)" : "var(--danger)" });

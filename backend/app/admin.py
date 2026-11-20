@@ -81,6 +81,8 @@ async def write_settings(payload: dict, request: Request, db: AsyncSession = Dep
         value = str(payload[key] or "").strip()
         if key in SECRETS and not value:
             continue  # 留空表示不修改，避免把已保存的密钥清掉
+        if key in SECRETS and ("•" in value or value.startswith("•")):
+            continue  # 2026-11-18 修复 M13：掩码串回传时不得覆盖真实密钥
         changed[key] = value
     if not changed:
         raise HTTPException(400, "没有需要保存的配置")

@@ -19,7 +19,10 @@
   function probeHealth(timeoutMs) {
     /* 短路也必须把结论写进 probeState：否则 healthState() 永远停在 "unknown"，
        依赖「探测完成后重渲染」的页面（如口语测评的 checking 态）会无限重渲染直到渲染进程崩溃。 */
-    const settle = ok => { probeState.at = Date.now(); probeState.ok = ok; if (!ok) caps = null; return ok; };
+    const settle = ok => { probeState.at = Date.now(); probeState.ok = ok; probeState.base = base(); if (!ok) caps = null; return ok; };
+    /* 换了后端地址必须重新探测：否则会拿旧地址的失败缓存去判断新后端的视觉/语音能力，
+       visionState() 就会一直停在 unknown（用户改了设置却没有任何变化）。 */
+    if (probeState.base !== base()) { probeState.ok = null; caps = null; probeState.base = base(); }
     if (!/^https?:$/.test(location.protocol)) return Promise.resolve(settle(false));
     if (!base() && LOOPBACK_HOST.test(location.hostname || "")) return Promise.resolve(settle(false));
     const now = Date.now();
@@ -31,7 +34,15 @@
       .then(r => {
         if (!(r && r.ok)) return false;
         return r.json().then(j => {
-          caps = { tts: !!(j && j.tts && j.tts.ready), asr: !!(j && j.asr) };
+          /* 视觉/语音通道一并读回来：拍照批改页要靠它判断「现在到底能不能识别」，
+             而不是只看后端是否可达就报「已就绪」（旧行为会误报）。 */
+          caps = {
+            tts: !!(j && j.tts && j.tts.ready),
+            asr: !!(j && j.asr),
+            ocr: !!(j && j.ocr),                  // 后端有视觉通道：华为云 OCR 或视觉大模型
+            ocrHuawei: !!(j && j.ocr_huawei),
+            llm: !!(j && j.llm)
+          };
           return true;
         }).catch(() => true);
       })
@@ -45,6 +56,27 @@
   };
   /* 就绪 = 显式配置了地址，或（同源 + 最近一次探测通过） */
   const ready = () => !!base() || healthState() === "ok";
+  /* 视觉识别通道：huawei（华为云 OCR 转录）| llm（后端视觉大模型）| direct（浏览器直连 key）
+     | off（都没有）| unknown（后端尚未探测出结果，不下结论）。
+     拍照批改的徽标与前置拦截都以此为准，绝不在没探测到时乐观报「已就绪」。 */
+  const visionState = () => {
+    if (caps) {
+      if (caps.ocrHuawei) return "huawei";
+      if (caps.ocr) return "llm";
+      return (window.LD.LLM && LD.LLM.ready && LD.LLM.ready()) ? "direct" : "off";
+    }
+    if (window.LD.LLM && LD.LLM.ready && LD.LLM.ready()) return "direct";
+    if (healthState() === "off") return "off";
+    return "unknown";
+  };
+  /* 视觉通道的中文说明（徽标与错误提示共用一份口径） */
+  const visionLabel = () => ({
+    huawei: "华为云手写识别已就绪",
+    llm: "后端视觉大模型已就绪",
+    direct: "浏览器直连视觉模型已就绪",
+    off: "未配置识别通道",
+    unknown: "正在检测识别通道…"
+  }[visionState()] || "未配置识别通道");
   /* 后端契约必填的设备标识（backend/app/schemas.py 各请求模型均要求 open_id） */
   const oid = () => (LD.Store && LD.Store.s && LD.Store.s.open_id) || "";
 
@@ -272,5 +304,5 @@
     } catch (e) { return null; }
   }
 
-  LD.Backend = { ready, base, health, healthState, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
+  LD.Backend = { ready, base, health, healthState, visionState, visionLabel, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
 })();

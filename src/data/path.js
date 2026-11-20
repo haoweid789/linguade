@@ -49,7 +49,7 @@ window.LD_PATH = [
     keywords: ["Vorlesung", "Prüfung", "Anmeldung", "Universität", "Student", "Kurs", "Termin", "Studium", "Bibliothek", "Hörsaal"],
     tasks: [
       { type: "vocab", level: "A1", label: "再练 10 个 A1 词", route: "vocab", target: 10 },
-      { type: "drill", label: "完成 5 题专项训练", route: "drill", target: 5 },
+      { type: "special.grammar", label: "完成 5 题专项训练", route: "special", target: 5 },
       { type: "chat", label: "完成 1 轮校园场景对话", route: "chat", target: 1 }
     ],
     checkpoint: { level: "A1", count: 10, pass: 70 }
@@ -67,7 +67,7 @@ window.LD_PATH = [
     tasks: [
       { type: "grammar", label: "完成 3 句句法纠错", route: "grammar", target: 3 },
       { type: "vocab", level: "A2", label: "练 10 个 A2 词", route: "vocab", target: 10 },
-      { type: "drill", label: "完成 5 题专项训练", route: "drill", target: 5 }
+      { type: "special.grammar", label: "完成 5 题专项训练", route: "special", target: 5 }
     ],
     checkpoint: { level: "A2", count: 10, pass: 70 }
   },
@@ -117,7 +117,7 @@ window.LD_PATH = [
     keywords: ["weil", "dass", "obwohl", "deshalb", "trotzdem", "denn", "aber", "wenn", "als", "damit"],
     tasks: [
       { type: "grammar", label: "完成 3 句句法纠错", route: "grammar", target: 3 },
-      { type: "drill", label: "完成 5 题专项训练", route: "drill", target: 5 },
+      { type: "special.grammar", label: "完成 5 题专项训练", route: "special", target: 5 },
       { type: "vocab", level: "B1", label: "练 10 个 B1 词", route: "vocab", target: 10 }
     ],
     checkpoint: { level: "B1", count: 10, pass: 70 }
@@ -135,7 +135,7 @@ window.LD_PATH = [
     tasks: [
       { type: "reading", label: "完成 1 篇 B1 阅读", route: "reading", target: 1 },
       { type: "vocab", level: "B1", label: "再练 10 个 B1 词", route: "vocab", target: 10 },
-      { type: "drill", label: "完成 5 题专项训练", route: "drill", target: 5 }
+      { type: "special.grammar", label: "完成 5 题专项训练", route: "special", target: 5 }
     ],
     checkpoint: { level: "B1", count: 10, pass: 70 }
   },

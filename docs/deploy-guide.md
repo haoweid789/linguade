@@ -2,6 +2,7 @@
 
 > 目标：把系统部署到一台华为云 ECS，拿到公网演示地址。
 > 形态：`frontend`（nginx 托管单文件产物）+ `backend`（FastAPI/uvicorn），nginx 把 `/api` 反代到后端（同源，SSE 需关闭缓冲）。
+> 比赛默认：**HTTP 8080，无需证书**；备案与证书就绪后再切 HTTPS（见第九节）。
 
 ---
 
@@ -86,7 +87,7 @@ python ..\auto-deploy-repo\scripts\auto_deploy.py --repo . --app-name linguade -
 
 ```powershell
 python ..\auto-deploy-repo\scripts\auto_deploy.py --repo . --app-name linguade --region cn-north-4 `
-  --flavor-tier small --yes
+  --flavor-tier small --app-port 8080 --yes
 ```
 
 **可选：把华为云 AI 能力接上**（推荐用于参赛演示）
@@ -156,12 +157,83 @@ python ..\auto-deploy-repo\scripts\destroy.py --workdir "<terraform workdir>"
 ## 九、重要边界（来自 auto-deploy SKILL）
 
 - 本技能**只创建单台 ECS**，**不会创建** RDS / Redis / OBS / MQ / ELB / CCE；
-- 应用端口为 **8080**（`auto-deploy` 的 `--app-port` 默认值，安全组只开 22 与 8080；HTTP 80 / HTTPS 443 **不开放**）——因此访问地址形如 `http://<EIP>:8080`；
-- 健康检查路径为 **`/api/health`**，由前端容器的 nginx 反代到后端容器（本工程的 `deploy/nginx.conf` 已配置）；
-- 本工程后端**默认 SQLite**，零外部依赖即可跑通演示；需要多端同步时再自行准备 RDS for PostgreSQL + 华为云 Redis，并通过 `--env LINGUADE_DATABASE_URL/--env LINGUADE_REDIS_URL` 注入；
+- Compose 默认只映射 **8080**（容器内 nginx 监听 8080，配置为 `deploy/nginx.http.conf`，无证书依赖）；安全组只开 22 与 8080，访问地址形如 `http://<EIP>:8080`；
+- 健康检查路径为 **`/api/health`**，由前端容器的 nginx 反代到后端容器（`deploy/nginx.http.conf` 已配置）；
+- 本工程后端**默认 SQLite**，零外部依赖即可跑通演示；比赛要求关联 RDS/Redis 时按第九 A 节开通并注入；
 - SSH（22）默认只放行控制机公网 IP；如需全网开放必须显式 `--ssh-cidr 0.0.0.0/0`（不建议）；
 - AK/SK 只从环境变量读取，不会写入生成的任何文件；
-- 部署失败可断点续跑：`--resume-from deploy` / `--resume-from verify`。
+- 部署失败可断点续跑：`--resume-from deploy` / `--resume-from verify`；
+- 切 HTTPS：设 `LINGUADE_NGINX_CONF=nginx.conf`、`LINGUADE_HTTP_PORT=80`，并重新挂载 `deploy/certs`、映射 80/443（参考 `deploy/nginx.https.conf` 顶部说明）。
+
+## 九 A、接入华为云 RDS for PostgreSQL + Redis（赛题一必需）
+
+> 目标：`/api/health` 返回 `database: postgresql` 且 `redis: true`；注册/登录/同步真实读写云数据库。
+> 顺序建议：**先部署 ECS → 在同一 VPC 开通 RDS/Redis → 注入连接串 → 重建 backend**。这样网络最省事。
+
+### 1. 开通 RDS for PostgreSQL
+
+1. 控制台 → 云数据库 RDS → 购买 **PostgreSQL**（演示选最小规格、按需计费，区域与 ECS 一致，如 `cn-north-4`）。
+2. **网络**：选择与 ECS **相同的 VPC 和子网**（ECS 的 VPC ID 见 `.auto-deploy/deployment-test-report.md` 或 ECS 控制台）。
+3. 创建数据库 `linguade`（字符集默认 UTF8）；记下内网地址、端口 `5432`、用户名、密码。
+4. 安全组：入方向放行 `5432`，来源填 **ECS 的私网 IP/32** 或 ECS 所在子网网段；不要对 `0.0.0.0/0` 开放。
+
+### 2. 开通 Redis
+
+1. 控制台 → 分布式缓存服务 Redis → 购买最小规格（同区域、**同 VPC/子网**），设置密码。
+2. 记下内网地址、端口 `6379`。
+3. 安全组：入方向放行 `6379`，来源仅 ECS 私网 IP/子网。
+
+### 3. 注入连接串并重启后端
+
+**方式 A（推荐，部署时一次注入）**：在部署命令后追加：
+
+```powershell
+  --env "LINGUADE_DATABASE_URL=postgresql+asyncpg://<user>:<password>@<rds-private-ip>:5432/linguade" `
+  --env "LINGUADE_REDIS_URL=redis://:<redis-password>@<redis-private-ip>:6379/0"
+```
+
+auto-deploy 会把变量写入 ECS 上的 `/opt/auto-deploy/linguade/current/.env`，并在重建时保留。
+
+**方式 B（部署后修改）**：
+
+```bash
+ssh -i .auto-deploy/keys/auto-deploy-key-linguade root@<EIP>
+cd /opt/auto-deploy/linguade/current
+sudo nano .env   # 追加 DATABASE_URL / REDIS_URL
+sudo docker compose up -d --force-recreate backend
+```
+
+`.env` 内容示例：
+
+```bash
+LINGUADE_DATABASE_URL=postgresql+asyncpg://<user>:<password>@<rds-private-ip>:5432/linguade
+LINGUADE_REDIS_URL=redis://:<redis-password>@<redis-private-ip>:6379/0
+LINGUADE_COOKIE_SECURE=0
+```
+
+- 密码含 `@ : / ? #` 等字符时必须做 URL 编码（如 `@` → `%40`）；含 `$` 或空格时用单引号包住整个值；
+- 首次启动会自动建表（`init_db` → `create_all`），无需手工导 schema；
+- 重建后端：`sudo docker compose up -d --force-recreate backend`。
+
+### 4. 验证（必须真实执行）
+
+```bash
+# ECS 上
+curl -s http://127.0.0.1:8080/api/health
+# 期望包含："database":"postgresql" 且 "redis":true
+
+# Redis 真实连通（health 的 true 只代表配置了 URL）
+redis-cli -h <redis-private-ip> -p 6379 -a '<redis-password>' ping
+# 期望：PONG
+
+# 业务写库：打开 http://<EIP>:8080 → 注册/登录 → 做一次练习 → 刷新/换设备恢复，数据仍在
+```
+
+> 注意：`/api/health` 的 `redis` 字段只表示“已配置连接串”，不代表实际连通；必须用 `redis-cli ping` 与业务读写二次确认。Redis 暂不可达时后端已回落进程内缓存，不会 500，但赛题演示仍应保证真实连通。
+
+### 5. 清理
+
+`auto-deploy` 的 `destroy.py` **只销毁 Terraform state 中的 ECS/EIP/VPC**；RDS 与 Redis 需在控制台单独退订/删除，避免持续计费。
 
 ---
 

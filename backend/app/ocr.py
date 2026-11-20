@@ -21,6 +21,7 @@ import json
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from . import cache, hwcloud, llm
+from .errors import http_detail, public_detail
 from .config import settings
 
 router = APIRouter(prefix="/api/ocr", tags=["ocr"])
@@ -167,7 +168,10 @@ async def grade(image_bytes: bytes, mime: str, mode: str = "grammar", meta: dict
 @router.post("/grade")
 async def ocr_grade(file: UploadFile = File(...), mode: str = Form("grammar"), meta: str = Form("{}")):
     """拍照/上传 → 识别转录 → 语法纠错 / 练习批改 / 写作批改"""
-    data = await file.read()
+    # 2026-11-18 修复 H2：先限长读取再校验，避免超大请求先把内存吃满。
+    data = await file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "图片过大（%d KB），请压缩后重试" % (len(data) // 1024))
     mime = file.content_type or "image/png"
     if not mime.startswith(ALLOWED_PREFIX):
         raise HTTPException(415, "不支持的图片类型：%s" % mime)
@@ -180,4 +184,4 @@ async def ocr_grade(file: UploadFile = File(...), mode: str = Form("grammar"), m
     except RuntimeError as e:
         raise HTTPException(501, str(e))
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(502, "识别/批改失败：%s" % e)
+        raise HTTPException(*http_detail(e, "识别/批改失败"))

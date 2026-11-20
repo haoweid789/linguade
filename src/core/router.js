@@ -14,7 +14,7 @@
     chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/>',
     speech: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
     listening: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
-    drill: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    special: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
     weak: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
     phonetics: '<path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"/>',
     notebook: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M16 2v20M2 6h4M2 10h4M2 14h4M2 18h4"/>',
@@ -27,8 +27,12 @@
     sandbox: '<path d="M10 2v7.53a2 2 0 0 1-.21.9L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.07-10.13A2 2 0 0 1 14 9.53V2"/><path d="M8.5 2h7M7 16h10"/>',
     interview: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
     mockexam: '<path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/>',
-    aipractice: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
-    german: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>'
+  };
+  /* 已合并/删除模块的旧路由 → 新落点（收藏、任务回执、历史链接可能仍带旧路由） */
+  const LEGACY_ROUTE = {
+    drill: { route: "special", payload: { tab: "translate", sub: "grammar" } },
+    german: { route: "vocab" },
+    aipractice: { route: "home" }
   };
   function iconOf(m) {
     const p = ICON_PATHS[m.route];
@@ -39,7 +43,7 @@
   }
 
   /* 移动端「学练」入口：不再把整个学习分组硬绑到词汇页 */
-  const LEARN_ROUTES = ["vocab", "grammar", "chat", "speech", "listening", "drill", "reading", "writing", "weak", "phonetics"];
+  const LEARN_ROUTES = ["vocab", "grammar", "chat", "speech", "listening", "special", "reading", "writing", "weak", "phonetics"];
   function learnModules() {
     return LEARN_ROUTES.map(r => LD.Modules[r] ? Object.assign({ route: r }, LD.Modules[r]) : null).filter(Boolean);
   }
@@ -636,6 +640,12 @@
     /* 入学诊断两端都锁：未完成 → 任何路由拉回测试；已完成 → 任何入口落回首页 */
     if (!S().diagnosed) route = "diagnose";
     else if (route === "diagnose") route = "home";
+    /* 已合并/删除的模块：重定向到新落点，避免旧收藏与任务回执 404 */
+    if (route && LEGACY_ROUTE[route]) {
+      const target = LEGACY_ROUTE[route];
+      payload = payload || target.payload || null;
+      route = target.route;
+    }
     curRoute = route || "home";
     syncHash();
     document.body.dataset.route = curRoute;
@@ -703,6 +713,7 @@
   window.addEventListener("hashchange", () => {
     const r = routeFromHash();
     if (r && r !== curRoute) go(r);
+    else if (!r && curRoute) syncHash();    /* L11：脏 hash 纠正回当前路由 */
   });
 
   LD.router = { go, renderNav, current: () => curRoute, HOME, routeFromHash };

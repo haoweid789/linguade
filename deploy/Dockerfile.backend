@@ -14,6 +14,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ ./backend/
 
+# M5：以非 root 运行，容器被攻破后攻击者不是容器内 root
+RUN adduser --disabled-password --uid 10001 appuser && \
+    mkdir -p /data && chown -R appuser:appuser /app /data
+USER 10001
+
 WORKDIR /app/backend
 EXPOSE 8000
 

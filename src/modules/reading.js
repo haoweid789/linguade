@@ -495,7 +495,7 @@
       <div class="page-head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
         <div>
           <button class="btn btn-sm btn-ghost" id="back">← 返回列表</button>
-          <h1 style="margin-top:8px" class="de">${p.title}</h1>
+          <h1 style="margin-top:8px" class="de">${esc(p.title)}</h1>
           <p>${examMode && !submitted ? "" : (p.titleZh ? p.titleZh + " · " : "")}难度 ${p.lv} · 来源：${p.src} · 共 ${total} 题 · 建议用时 ${examSecs(p)} 分钟${examMode ? " · 考试模式：交卷前隐藏中文译文" : ""} · 点击正文中的德语单词可查词并收藏</p>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -521,11 +521,11 @@
                 </div>
                 <div class="de wl-ctx" data-wctx="${window.LD.WordLink ? LD.WordLink.attr(x.de.slice(0, 120)) : ""}" style="font-size:14.5px;line-height:1.85">${window.LD.WordLink ? LD.WordLink.linkHTML(x.de) : x.de}</div>
                 <div id="parse-${i}" style="display:none"></div>
-                ${(zhOpen && x.zh) ? `<div class="rd-zh" style="font-size:12.5px;color:var(--text-3);margin-top:6px;line-height:1.7">${x.zh}</div>` : ""}
+                ${(zhOpen && x.zh) ? `<div class="rd-zh" style="font-size:12.5px;color:var(--text-3);margin-top:6px;line-height:1.7">${esc(x.zh)}</div>` : ""}
               </div>`).join("")}
             <div class="divider"><span>生词提示</span></div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
-              ${p.words.map(w => `<span class="tag" title="${w.zh}"><b class="de">${w.de}</b> ${w.zh}</span>`).join("")}
+              ${p.words.map(w => `<span class="tag" title="${esc(w.zh)}"><b class="de">${esc(w.de)}</b> ${esc(w.zh)}</span>`).join("")}
             </div>
           </div>
 
@@ -614,14 +614,14 @@
         <div class="hint" style="margin:0 0 12px">richtig（正确）／ falsch（错误）／ nicht im Text（原文未提及）。警惕 nie / immer / alle / nur 等绝对化表述。</div>
         ${p.tfng.map((x, i) => `
           <div style="padding:12px 0;border-bottom:1px solid var(--line-soft)">
-            <div class="de" style="font-size:14px;font-weight:500">${i + 1}. ${x.q}</div>
+            <div class="de" style="font-size:14px;font-weight:500">${i + 1}. ${esc(x.q)}</div>
             <div style="font-size:12.5px;color:var(--text-3);margin-top:2px">${x.qzh}</div>
             <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
               ${["richtig", "falsch", "nicht im Text"].map(v => `
                 <div class="scene-chip ${ans.tfng[i] === v ? "active" : ""}" data-t="${i}" data-v="${v}">${v}</div>`).join("")}
               ${submitted ? mark(ans.tfng[i] === x.a) : ""}
             </div>
-            ${submitted ? `<div class="hint" style="margin-top:6px">答案：${x.a} —— ${x.why}</div>` : ""}
+            ${submitted ? `<div class="hint" style="margin-top:6px">答案：${esc(x.a)} —— ${esc(x.why)}</div>` : ""}
           </div>`).join("")}
       </div>`;
     }
@@ -630,7 +630,7 @@
       <div class="hint" style="margin:0 0 12px">根据原文选择正确答案。</div>
       ${p.mcq.map((x, i) => `
         <div style="padding:12px 0;border-bottom:1px solid var(--line-soft)">
-          <div class="de" style="font-size:14px;font-weight:500">${i + 1}. ${x.q}</div>
+          <div class="de" style="font-size:14px;font-weight:500">${i + 1}. ${esc(x.q)}</div>
           <div style="font-size:12.5px;color:var(--text-3);margin-top:2px">${x.qzh}</div>
           <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
             ${x.opts.map((o, j) => `
@@ -640,7 +640,7 @@
                 ${submitted && j === x.a ? '<span style="color:var(--ok);font-weight:700">✓ 正确答案</span>' : ""}
               </div>`).join("")}
           </div>
-          ${submitted ? mark(ans.mcq[i] === x.a) + `<div class="hint" style="margin-top:6px">解析：${x.why}</div>` : ""}
+          ${submitted ? mark(ans.mcq[i] === x.a) + `<div class="hint" style="margin-top:6px">解析：${esc(x.why)}</div>` : ""}
         </div>`).join("")}
     </div>`;
   }

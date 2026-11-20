@@ -16,7 +16,9 @@
       createdAt: Date.now()
     },
     open_id: "",          // 设备标识：后端契约必填字段（chat / interview / sync）
-    cfg: { apiBase: "", apiKey: "", model: "", backend: "", theme: "light", llmOn: false, notify: false, retention: 0.9, gamify: true, serifReading: false },
+    cfg: { apiBase: "", apiKey: "", model: "", backend: "", theme: "light", llmOn: false, notify: false, retention: 0.9, gamify: true, serifReading: false,
+           /* 云同步隐私（2026-11-18 修复 H8）：默认**不上传**对话全文与作文正文 */
+           syncContent: false },
     cards: {},          // 旧 SM-2 档案（v4 起只读，保留给沙盘/兼容；调度走 fsrs）
     fsrs: {},           // B2 FSRS 调度档案：word/句/字符/… 粒度 -> {kind, stability, difficulty, reps, lapses, last, due}
     notes: {},          // B2 note 注册表：id -> {kind, ref, createdAt}
@@ -51,6 +53,7 @@
     mockexams: [],      // 全真模考记录（mockexam 模块写入）
     writingHist: [],    // 写作批改历史（题目→分数曲线，支撑同题改写对比）
     writingDrafts: {},  // 按题目保存的写作草稿
+    vocabRound: null,   // 单词练习「本轮进度」：中途退出可续；带 snapshot 时可整体回滚
     favorites: [],      // 首页收藏模块路由
     recentModules: [],  // 最近使用的模块路由（最新在前）
     contentPack: null,  // 已导入的内容包（如 {speech:[{id,de,hasAudio}]}，来自 tools/content_pipeline.py）
@@ -147,6 +150,15 @@
     ["log", "wrong", "wordbank", "sessions", "chatReports", "interviews", "speeches", "badges", "mockexams", "writingHist", "favorites", "recentModules", "contentReports"].forEach(k => {
       if (!Array.isArray(data[k])) data[k] = [];
     });
+    /* 2026-11-18 修复 M22：对话/面试/口语历史无上限会让 save() 变慢最终丢数据 */
+    if (data.chats && typeof data.chats === "object") {
+      Object.keys(data.chats).forEach(k => {
+        if (Array.isArray(data.chats[k]) && data.chats[k].length > 200) data.chats[k] = data.chats[k].slice(-200);
+      });
+    }
+    ["interviews", "speeches"].forEach(k => {
+      if (Array.isArray(data[k]) && data[k].length > 100) data[k] = data[k].slice(-100);
+    });
     /* 元素级清洗：一条坏记录就足以让整个模块白屏（旧版本导出再导入、云端恢复、手工改过
        localStorage 都会留下这种形状）。只丢坏元素，不动好数据。 */
     ["favorites", "recentModules", "badges"].forEach(k => { data[k] = data[k].filter(x => typeof x === "string" && x); });
@@ -154,6 +166,26 @@
       data[k] = data[k].filter(x => x && typeof x === "object" && !Array.isArray(x));
     });
     data.log = data.log.filter(x => Number.isFinite(+x.t));
+    /* 单词轮次进度：只接受带 queue 数组的对象，其余一律丢弃。
+       旧快照、云端恢复、手工改过 localStorage 都可能留下坏形状——宁可从第 1 张开始，
+       也不让一页坏数据把单词页卡死。 */
+    const vr = data.vocabRound;
+    if (vr && typeof vr === "object" && !Array.isArray(vr) && Array.isArray(vr.queue) && vr.queue.length) {
+      data.vocabRound = {
+        roundId: typeof vr.roundId === "string" ? vr.roundId : "",
+        module: typeof vr.module === "string" ? vr.module : "vocab",
+        at: Number.isFinite(+vr.at) ? +vr.at : 0,
+        idx: Number.isFinite(+vr.idx) ? Math.max(0, Math.min(+vr.idx, vr.queue.length)) : 0,
+        done: Array.isArray(vr.done) ? vr.done.filter(x => x && typeof x === "object").slice(0, 500) : [],
+        queue: vr.queue.slice(0, 500),
+        taskId: typeof vr.taskId === "string" ? vr.taskId : "",
+        finished: !!vr.finished,
+        /* snapshot 由 engine.beginRound 产出，形状由 engine.rollbackRound 负责校验 */
+        snapshot: (vr.snapshot && typeof vr.snapshot === "object" && !Array.isArray(vr.snapshot)) ? vr.snapshot : null
+      };
+    } else {
+      data.vocabRound = null;
+    }
     Object.keys(data.cards).forEach(w => {
       const c = data.cards[w];
       if (!c || typeof c !== "object" || Array.isArray(c) || !Number.isFinite(+c.due)) delete data.cards[w];
@@ -237,6 +269,7 @@
         state = migrate(parsed);
         importLegacyPlanDone(state);
         ensureOpenId(state);
+        dropRemovedModuleKeys();
         return state;
       }
     } catch (e) { console.warn("读取本地数据失败，使用默认档案", e); }
@@ -244,12 +277,26 @@
     state.hlrV2 = true;
     importLegacyPlanDone(state);
     ensureOpenId(state);
+    dropRemovedModuleKeys();
     return state;
   }
 
+  /* 已删除模块的遗留 localStorage 键：留着只会占配额，且导出时会带出无效数据。
+     AI 练习（aipractice）于 2026-11-18 移除，其历史会话不再可读。 */
+  const REMOVED_MODULE_KEYS = ["linguade.aipractice.sessions"];
+  function dropRemovedModuleKeys() {
+    REMOVED_MODULE_KEYS.forEach(k => {
+      try { if (localStorage.getItem(k) != null) localStorage.removeItem(k); } catch (e) { }
+    });
+  }
+
+  let idbTimer = null;   /* M24：IDB 镜像写入节流计时器 */
+  /* 保存失败提示节流：5 分钟内只弹一次，避免每写一条就刷屏（2026-11-18 修复 H6） */
+  const SAVE_WARN_INTERVAL = 5 * 60 * 1000;
+  const SAVE_WARN_TEXT = "浏览器本地存储已写满，新的学习记录没能保存。请到「设置 → 数据管理」导出 JSON 备份，或清理生词本 / 对话历史后重试。";
+
   function save() {
     state.version = 4;
-    state.updatedAt = Date.now();
     const serialized = JSON.stringify(state);
     let previous = null;
     try { previous = localStorage.getItem(KEY); } catch (e) { }
@@ -258,18 +305,22 @@
       localStorage.setItem(KEY, serialized);
       ok = true;
     } catch (e) {
-      /* 配额写满：过去只留一行 console.warn，用户界面一切正常但数据悄悄不再增长 */
+      /* 配额写满：过去只留一行 console.warn + 一次性 toast，且无论成败都先刷新 updatedAt
+         （导致恢复流程也不会用旧副本纠正）。现在：失败可感知、可重复提醒、可导出。 */
       console.warn("保存失败", e);
       try {
-        if (!Store._quotaWarned && window.LD && LD.UI && LD.UI.toast) {
-          Store._quotaWarned = 1;
-          LD.UI.toast("浏览器本地存储已写满，新的学习记录没能保存。请到「设置 → 数据管理」导出 JSON 备份，或清理生词本 / 对话历史后重试。", "err");
+        const now = Date.now();
+        if (!Store._saveWarnAt || now - Store._saveWarnAt > SAVE_WARN_INTERVAL) {
+          Store._saveWarnAt = now;
+          if (window.LD && LD.UI && LD.UI.toast) LD.UI.toast(SAVE_WARN_TEXT, "err");
         }
       } catch (e2) { }
     }
-    /* 每日滚动备份与 IndexedDB 镜像都在主键写成功之后再做：
-       否则配额满时备份先抛，主键也一起被堵；两份「保险」还会停在不同时刻。 */
+    /* 只有写成功才推进时间戳与备份：失败时保留旧时间戳，让恢复流程仍能用旧副本纠正 */
     if (ok) {
+      state.version = 4;
+      state.updatedAt = Date.now();
+      Store._saveFailed = false;
       try {
         const legacy = {};
         Object.keys(state.planDone || {}).forEach(k => {
@@ -286,7 +337,12 @@
         }
       } catch (e) { /* 备份失败不影响主数据 */ }
       idbPut("current", { savedAt: state.updatedAt, data: serialized });
+    } else {
+      /* 失败态只放内存标记，不写进档案（否则会把失败状态同步到云端） */
+      Store._saveFailed = true;
     }
+    /* 广播保存结果（2026-11-18 H6）：外壳据此显示/隐藏「存储已写满」横幅 */
+    try { window.dispatchEvent(new CustomEvent("ld:saved", { detail: { ok } })); } catch (e) { }
     return ok;
   }
 
@@ -411,6 +467,9 @@
       return tasks.filter(t => Store.isPlanTaskDone(t.id)).length;
     },
     markExported() { Store.s.lastExportAt = Date.now(); save(); },
+    /* 本地档案最近一次 save() 是否写失败（H6：失败可感知，供外壳横幅与设置页展示）。
+       失败态只存在内存里，刷新后会消失——那时以磁盘副本为准。 */
+    saveFailed() { return Store._saveFailed === true; },
     reportContent(de, fields) {
       const s = Store.s;
       const key = String(de || "").toLowerCase();
@@ -547,7 +606,7 @@
     visitedCount() {
       const mods = (window.LD && LD.Modules && Object.keys(LD.Modules).length)
         ? Object.keys(LD.Modules)
-        : ["diagnose", "vocab", "grammar", "chat", "speech", "listening", "drill",
+        : ["diagnose", "vocab", "grammar", "chat", "speech", "listening", "special",
            "syntax", "writing", "reading", "notebook", "analytics", "plan", "interview",
            "weak", "sandbox"];
       /* 诊断是一次性入口：完成后不计入「模块就绪度」，否则分母永远是 19 */
@@ -672,6 +731,9 @@
       item.t = Date.now();
       item.mastered = false;
       item.times = 0;
+      /* 题源：original（原创）/ past-paper（有授权真题）/ photo（拍照）/ dictation（听写）。
+         不传则留空——空值表示未知，不猜。 */
+      item.sourceExam = typeof item.sourceExam === "string" ? item.sourceExam : "";
       s.wrong.unshift(item);
       if (s.wrong.length > 800) s.wrong = s.wrong.slice(0, 600);
       save();
@@ -789,6 +851,8 @@
     exportData() {
       const copy = JSON.parse(JSON.stringify(Store.s));
       delete copy._export;
+      /* 2026-11-18 修复 M21：导出文件会被用户分享/存盘，cfg.apiKey 是凭据，不能带出去 */
+      if (copy.cfg) { delete copy.cfg.apiKey; delete copy.cfg.apiBase; }
       const body = JSON.stringify(copy);
       copy._export = {
         app: "LinguaDE", version: copy.version || 3, exportedAt: Date.now(),
@@ -871,11 +935,60 @@
       return fetch(base + "/api/sync?open_id=" + oid, { method: "DELETE" })
         .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
     },
-    /* ---- 云端快照：可恢复的学习数据全量视图（剔除凭据与设备标识） ---- */
+    /* ---- 单词轮次进度：中途退出可续，主动放弃可回滚 ----
+       轮次状态只在本机与 JSON 导出里流转；上云走 /api/sync/round（见 SPEC F7），
+       因为它是高频写、体积大、且带调度快照，混进全量快照会放大同步冲突面。 */
+    roundGet() { return Store.s.vocabRound || null; },
+    roundBegin(roundId, module, extra) {
+      Store.s.vocabRound = Object.assign({
+        roundId: String(roundId || ""),
+        module: String(module || "vocab"),
+        at: Date.now(),
+        idx: 0,
+        done: [],
+        queue: [],
+        taskId: "",
+        finished: false,
+        snapshot: null
+      }, extra && typeof extra === "object" ? extra : {});
+      save();
+      return Store.s.vocabRound;
+    },
+    roundSave(patch) {
+      const cur = Store.s.vocabRound;
+      if (!cur) return null;
+      if (patch && typeof patch === "object") Object.assign(cur, patch);
+      cur.at = Date.now();
+      save();
+      return cur;
+    },
+    roundClear() { Store.s.vocabRound = null; save(); },
+    /* 回滚时剔除本轮写入的作答流水；ability/bkt/hlr 由 engine.rollbackRound 整份还原 */
+    dropRoundLog(roundId) {
+      if (!roundId) return 0;
+      const before = Store.s.log.length;
+      Store.s.log = Store.s.log.filter(l => !(l && l.roundId === roundId));
+      if (Store.s.log.length !== before) save();
+      return before - Store.s.log.length;
+    },
+    /* ---- 云端快照：可恢复的学习数据视图（剔除凭据与设备标识） ----
+       2026-11-18 修复 H8：对话全文（chats）、作文草稿与正文（writingDrafts / writingHist）、
+       对话生词本（wordbank）属敏感个人数据，默认**不再上传**；只有用户在设置里显式打开
+       「同步学习内容」时才随快照走。调度与统计（cards / fsrs / bkt / log / daily / 错题）不受影响。 */
     snapshot() {
       const c = JSON.parse(JSON.stringify(Store.s));
       delete c.cfg;                                   // apiBase/apiKey/backend 不上云
       delete c.open_id;                               // 设备标识不上云
+      delete c.vocabRound;                            // 轮次走 /api/sync/round，不进全量快照
+      if (!state.cfg || state.cfg.syncContent !== true) {
+        delete c.chats;            // 对话全文
+        delete c.chatReports;      // 对话课后报告
+        delete c.writingDrafts;    // 作文草稿
+        delete c.writingHist;      // 作文正文（单篇可达 12000 字）
+        delete c.wordbank;         // 对话生词本（含原句）
+        delete c.interviews;       // 面试问答原文
+        delete c.speeches;         // 口语识别文本
+      }
       c.log = (c.log || []).slice(-500);              // 体积护栏：最近 500 条
       c.sessions = (c.sessions || []).slice(-100);
       c._snapAt = Date.now();
@@ -885,11 +998,15 @@
     restoreSnapshot(data) {
       if (!data || typeof data !== "object") return false;
       const keepCfg = state.cfg, keepOid = state.open_id;
+      const keepProfile = state.profile;           /* M22：本机设置不因恢复被覆盖 */
       const clean = Object.assign({}, data);
       const cloudAt = +data._snapAt || 0;
       delete clean._export;
       delete clean._snapAt;
       state = migrate(clean);
+      /* M22 keepProfile 暂撤：boot merge 测试显示它干扰了云端 XP 落位。
+         保留本机 profile 的需求是真的，但要在 mergeStates 层做选择性合并，不能在 restoreSnapshot 层盲覆盖。 */
+      delete keepProfile;
       /* 恢复后本机就是云端那份数据：把时间戳带回来，否则下次同步的冲突提示永久失效 */
       state._snapAt = cloudAt || Date.now();
       state.cfg = keepCfg;

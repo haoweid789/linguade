@@ -18,14 +18,24 @@ from .config import settings
 from .models import Account, AuthSession
 
 COOKIE_NAME = "ld_session"
-_N, _R, _P = 2 ** 14, 8, 1
+
+# 口令哈希参数（2026-11-18 修复 M7）：OWASP 对 scrypt 的最低建议是 N=2^17, r=8, p=1。
+# 旧值 N=2^14 会让离线爆破成本比建议低约 8 倍。verify 时对 n 设上限，
+# 防止库被改写后用超大 n 打 CPU（scrypt DoS）。
+# N=2^17,r=8 需要 128*N*r = 128 MiB，超过 OpenSSL 默认 maxmem（32 MiB），
+# 必须显式放行；每次登录的瞬时内存约 128 MiB，低并发场景可接受。
+_N, _R, _P = 2 ** 17, 8, 1
+_SCRYPT_MAXMEM = 192 * 1024 * 1024
+_N_VERIFY_MAX = 2 ** 20
 _FAIL_WINDOW, _FAIL_LIMIT = 60, 5
+_FAIL_MAX_KEYS = 10_000          # 限速表上限：防止伪造 IP 无界增长（M6）
 _fails: dict[str, list[float]] = {}
 
 
 def hash_password(password: str) -> str:
     salt = secrets.token_bytes(16)
-    dk = hashlib.scrypt(password.encode(), salt=salt, n=_N, r=_R, p=_P, dklen=32)
+    dk = hashlib.scrypt(password.encode(), salt=salt, n=_N, r=_R, p=_P, dklen=32,
+                        maxmem=_SCRYPT_MAXMEM)
     b64 = lambda b: base64.b64encode(b).decode()
     return "scrypt$%d$%d$%d$%s$%s" % (_N, _R, _P, b64(salt), b64(dk))
 
@@ -35,8 +45,11 @@ def verify_password(password: str, stored: str) -> bool:
         algo, n, r, p, salt_b64, hash_b64 = stored.split("$")
         if algo != "scrypt":
             return False
+        n = int(n)
+        if n > _N_VERIFY_MAX:            # 库被改写后 n 可能被调大，直接判失败
+            return False
         dk = hashlib.scrypt(password.encode(), salt=base64.b64decode(salt_b64),
-                            n=int(n), r=int(r), p=int(p), dklen=32)
+                            n=n, r=int(r), p=int(p), dklen=32, maxmem=_SCRYPT_MAXMEM)
         return secrets.compare_digest(dk, base64.b64decode(hash_b64))
     except (ValueError, TypeError):
         return False
@@ -44,6 +57,7 @@ def verify_password(password: str, stored: str) -> bool:
 
 def check_rate_limit(ip: str) -> None:
     now = time.time()
+    _prune_fails(now)
     recent = [t for t in _fails.get(ip, []) if now - t < _FAIL_WINDOW]
     if len(recent) >= _FAIL_LIMIT:
         raise HTTPException(429, "尝试过于频繁，请 1 分钟后再试")
@@ -51,8 +65,25 @@ def check_rate_limit(ip: str) -> None:
     _fails[ip] = recent
 
 
+def _prune_fails(now: float) -> None:
+    """限速表防膨胀（2026-11-18 修复 M6）：条目数超上限时整体清一轮过期键；
+    还超就丢掉最旧的一半，保证字典不随伪造 IP 无界增长。"""
+    global _fails
+    if len(_fails) < _FAIL_MAX_KEYS:
+        return
+    _fails = {k: v for k, v in _fails.items() if v and max(v) > now - _FAIL_WINDOW}
+    if len(_fails) >= _FAIL_MAX_KEYS:
+        ordered = sorted(_fails.items(), key=lambda kv: min(kv[1]))
+        _fails = dict(ordered[len(ordered) // 2:])
+
+
 def clear_rate_limit(ip: str) -> None:
     _fails.pop(ip, None)
+
+
+def reset_rate_limits() -> None:
+    """清空限速表（测试夹具 / 管理操作用）。"""
+    _fails.clear()
 
 
 _AI_DAY = 86400

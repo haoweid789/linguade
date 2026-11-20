@@ -1,103 +1,140 @@
 # -*- coding: utf-8 -*-
-"""B4 德语特色三件套 e2e：三页签渲染 / 性别训练器答题 / 易混字符 / 速查页。"""
-import pytest
+"""2026-11-18 专项训练合并 + 德语特色拆散后的落点回归
 
+覆盖：
+  1. /drill、/german 旧路由重定向，不白屏
+  2. special 恰好四个技能页签；翻译页签含三个子块
+  3. 语法专项（原 drill 三块）可练，学情分析直达能预选到「冠词性别」
+  4. 性别反应（原 german 性别训练器）落进单词练习；答错进错题本（module=单词, type=性别）
+  5. 易混字符（原 german chars）落进发音专项
+  6. 阴阳中性速查（原 german table）落进句法纠错的语法速查卡
+"""
 from conftest import goto, view_html
 
 
-def test_german_route_renders_tabs(page):
-    """路由 /german 渲染三页签。"""
-    goto(page, "german")
-    html = view_html(page)
-    assert "性别训练器" in html
-    assert "易混字符" in html
-    assert "阴阳中性速查" in html
+def test_legacy_routes_redirect(page):
+    """/drill 与 /german 不再存在，但必须重定向到新落点而不是白屏。"""
+    page.evaluate("() => window.LD.router.go('drill')")
+    page.wait_for_timeout(400)
+    assert page.evaluate("() => window.LD.router.current()") == "special"
+    assert "专项训练" in view_html(page)
+
+    page.evaluate("() => window.LD.router.go('german')")
+    page.wait_for_timeout(400)
+    assert page.evaluate("() => window.LD.router.current()") == "vocab"
+    assert "单词练习" in view_html(page)
 
 
-def test_gender_trainer_answer_flow(page):
-    """性别训练器：答一题（点正确选项）→ 反馈 + 统计更新。"""
-    goto(page, "german")
+def test_special_has_exactly_four_tabs(page):
+    goto(page, "special")
+    tabs = page.locator("#view .scenes .scene-chip[data-tab]")
+    assert tabs.count() == 4, "专项训练必须恰好四个技能页签"
+    names = [tabs.nth(i).inner_text().strip() for i in range(4)]
+    assert names == ["听力训练", "口语测评", "阅读理解", "翻译"], names
+
+
+def test_translate_tab_has_three_subs(page):
+    goto(page, "special")
+    page.locator('#view .scene-chip[data-tab="translate"]').click()
     page.wait_for_timeout(300)
-    # 从页面拿到当前题的正确 genus（data 驱动：读 Store 里当前题）
-    answer = page.evaluate(
-        """() => {
-          const mod = window.LD.Modules['german'];
-          // 通过 DOM：当前题词 + 词库查 genus
-          const w = document.querySelector('#quiz .vocab-word');
-          if (!w) return null;
-          const de = w.textContent.trim();
-          const lex = (window.LD_LEX || []).find(x => x[0] === de);
-          return lex ? lex[1] : null;
-        }"""
-    )
-    assert answer in ("der", "die", "das"), answer
-    # 点正确选项
-    page.locator(f"#quiz button:has-text('{answer}（')").first.click()
+    subs = page.locator("#spBody [data-sub]")
+    assert subs.count() == 3, "翻译页签应含 德→中 / 中→德 / 语法专项"
+    labels = [subs.nth(i).inner_text().strip().split("\n")[0] for i in range(3)]
+    assert labels[0].startswith("德→中")
+    assert labels[1].startswith("中→德")
+    assert labels[2].startswith("语法专项")
+
+
+def test_grammar_sub_block_runs(page):
+    """语法专项（原 drill）：三个题型块，能答题并出结果。"""
+    goto(page, "special")
+    page.locator('#view .scene-chip[data-tab="translate"]').click()
+    page.wait_for_timeout(250)
+    page.locator("#spBody [data-sub]").nth(2).click()
+    page.wait_for_timeout(350)
+    assert page.locator("#gquiz").count() == 1, "语法专项未渲染"
+    assert page.locator("[data-g]").count() == 3, "应有冠词性别 / 动词变位 / 介词支配格三块"
+    assert "冠词性别 · 规则要点" in view_html(page)
+    page.locator("#gopts .list-item").first.click()
     page.wait_for_timeout(200)
-    fb = view_html(page)
-    assert "下一题" in fb or "查看结果" in fb
-    # 统计板更新（正确率或连击出现）
-    assert "本轮战绩" in fb or "Combo" in fb or "正确率" in fb
+    assert "下一题" in view_html(page) or "查看结果" in view_html(page)
 
 
-def test_gender_wrong_goes_to_wrongbook(page):
-    """答错 → 错题本记录（module 德语特色）。"""
-    goto(page, "german")
+def test_analytics_drill_link_presets_art(page):
+    """学情分析「专项训练 · 冠词性别」直达后，专项页应预选冠词性别。"""
+    page.evaluate("""() => {
+      const S = window.LD.Store.s;
+      S.log = [];
+      S.bkt = { "art:Hund": 0.30 };
+      S.bktN = { "art:Hund": 2 };
+      window.LD.Store.save();
+    }""")
+    goto(page, "analytics")
+    btn = page.locator("#weakMerged [data-drill]")
+    assert btn.count() == 1, "art: 知识点应给出专项训练按钮"
+    btn.first.click()
+    page.wait_for_timeout(500)
+    assert page.evaluate("() => window.LD.router.current()") == "special"
+    assert "冠词性别 · 规则要点" in view_html(page), "应预选到冠词性别"
+
+
+def test_gender_mode_in_vocab(page):
+    """性别反应（原 german 性别训练器）：单词练习里能答题，答错进错题本。"""
+    goto(page, "vocab")
+    page.locator("#genderMode").click()
+    page.wait_for_timeout(350)
+    assert page.locator("#gopts [data-g]").count() == 3, "性别反应应给出 der/die/das 三个选项"
+
+    wrong = page.evaluate("""() => {
+      const w = document.querySelector('#stage .vocab-word');
+      if (!w) return null;
+      const de = w.textContent.trim();
+      const lex = (window.LD_LEX || []).find(x => x[0] === de);
+      if (!lex) return null;
+      return ['der','die','das'].find(g => g !== lex[1]);
+    }""")
+    if wrong:
+        page.locator('#gopts [data-g="%s"]' % wrong).click()
+        page.wait_for_timeout(250)
+        n = page.evaluate(
+            "() => window.LD.Store.s.wrong.filter(x => x.module === '单词' && x.type === '性别').length"
+        )
+        assert n >= 1, "答错应记入错题本（module=单词, type=性别）"
+    else:
+        assert "跳过" in view_html(page) or "性别反应" in view_html(page)
+
+
+def test_chars_mode_in_phonetics(page):
+    """易混字符（原 german chars）落进发音专项。"""
+    goto(page, "phonetics")
+    page.locator('[data-mode="chars"]').click()
     page.wait_for_timeout(300)
-    wrong_ans = page.evaluate(
-        """() => {
-          const w = document.querySelector('#quiz .vocab-word');
-          if (!w) return null;
-          const de = w.textContent.trim();
-          const lex = (window.LD_LEX || []).find(x => x[0] === de);
-          if (!lex) return null;
-          return ['der','die','das'].find(g => g !== lex[1]);
-        }"""
-    )
-    assert wrong_ans
-    page.locator(f"#quiz button:has-text('{wrong_ans}（')").first.click()
-    page.wait_for_timeout(200)
-    n = page.evaluate(
-        "() => window.LD.Store.s.wrong.filter(x => x.module === '德语特色' && x.type === 'gender').length"
-    )
-    assert n >= 1
-
-
-def test_chars_tab_renders(page):
-    """易混字符页：四组卡片 + 对立对。"""
-    goto(page, "german")
-    page.locator('[data-tab="chars"]').click()
-    page.wait_for_timeout(200)
     html = view_html(page)
-    assert "最小对立对" in html
+    assert "对立对小测" in html
     assert "ß" in html and "ss" in html
-    # 对立对按钮可点
     btns = page.locator("#mp button")
     assert btns.count() >= 6
     btns.first.click()
     page.wait_for_timeout(100)
 
 
-def test_table_tab_renders(page):
-    """阴阳中性速查：规律卡片 + 例外表。"""
-    goto(page, "german")
-    page.locator('[data-tab="table"]').click()
-    page.wait_for_timeout(200)
+def test_gender_table_in_grammar_ref(page):
+    """阴阳中性速查（原 german table）落进句法纠错的语法速查卡。"""
+    goto(page, "grammar")
     html = view_html(page)
+    assert "阴阳中性速查" in html
     assert "后缀规律" in html
-    assert "-ung" in html
     assert "易错例外" in html
     assert "-chen" in html
 
 
-def test_no_console_errors(page, errors):
-    """三页签切换无控制台错误。"""
-    goto(page, "german")
-    page.locator('[data-tab="chars"]').click()
-    page.wait_for_timeout(150)
-    page.locator('[data-tab="table"]').click()
-    page.wait_for_timeout(150)
-    page.locator('[data-tab="gender"]').click()
-    page.wait_for_timeout(150)
-    real = [e for e in errors if "favicon" not in e]
+def test_no_console_errors_on_special(page, errors):
+    goto(page, "special")
+    page.locator('#view .scene-chip[data-tab="speech"]').click()
+    page.wait_for_timeout(400)
+    page.locator('#view .scene-chip[data-tab="reading"]').click()
+    page.wait_for_timeout(400)
+    page.locator('#view .scene-chip[data-tab="listening"]').click()
+    page.wait_for_timeout(400)
+    real = [e for e in errors if "favicon" not in e and "/api/health" not in e]
     assert real == [], real

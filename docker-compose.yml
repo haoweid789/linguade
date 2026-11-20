@@ -38,11 +38,19 @@ services:
       - LINGUADE_DATABASE_URL=${LINGUADE_DATABASE_URL:-sqlite+aiosqlite:////data/linguade.db}
       # 缓存：留空则使用进程内缓存（已实现降级）
       - LINGUADE_REDIS_URL=${LINGUADE_REDIS_URL:-}
-      - LINGUADE_CORS_ORIGINS=${LINGUADE_CORS_ORIGINS:-*}
-      # 账号体系：邀请码为空则注册关闭；admin_user 指定的用户名注册后成为管理员
+      # 跨域（2026-11-18）：默认空 = 不启用 CORS。nginx 同源反代 /api 时用不到；
+      # 只有前后端分域部署才需要填。特殊值 "*" 会被后端强制关闭 credentials。
+      - LINGUADE_CORS_ORIGINS=${LINGUADE_CORS_ORIGINS:-}
+      # nginx 反代场景必须填 Docker 网段（如 172.18.0.0/16），否则限流拿到的是反代容器 IP
+      - LINGUADE_TRUSTED_PROXIES=${LINGUADE_TRUSTED_PROXIES:-}
+      # 账号体系：邀请码为空则注册关闭（只能登录已有账号）。
+      # admin_user 自 2026-11-18 起**不再自动授予管理员**，仅作提示；管理员用
+      #   docker compose exec backend python scripts/create_admin.py --username X --password '...'
+      # 显式创建。
       - LINGUADE_INVITE_CODE=${LINGUADE_INVITE_CODE:-}
-      - LINGUADE_ADMIN_USER=${LINGUADE_ADMIN_USER:-owner}
+      - LINGUADE_ADMIN_USER=${LINGUADE_ADMIN_USER:-}
       - LINGUADE_SESSION_DAYS=${LINGUADE_SESSION_DAYS:-7}
+      # HTTPS 访问时后端会自动给 Cookie 加 Secure；用 HTTP 暴露公网则会被嗅探
       - LINGUADE_COOKIE_SECURE=${LINGUADE_COOKIE_SECURE:-0}
     expose:
       - "8000"
@@ -50,19 +58,28 @@ services:
       # SQLite 落宿主 ./data，容器重建不丢学习数据
       - ./data:/data
     restart: unless-stopped
+    # M5：资源限制 + 禁提权，防止 OOM 拖垮宿主 / 攻击者从容器提权
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+    security_opt:
+      - no-new-privileges:true
 
   # 前端：nginx 托管单文件产物，并把 /api 反向代理到后端（同源，免 CORS）
   frontend:
     build:
       context: .
       dockerfile: deploy/Dockerfile.frontend
+      args:
+        # 比赛/演示默认 HTTP 8080；备案与证书就绪后改为 nginx.conf
+        NGINX_CONF: ${LINGUADE_NGINX_CONF:-nginx.http.conf}
     ports:
-      # 公网直接以标准端口访问：http://<ECS 公网 IP>（安全组已放行 80/443）
-      - "80:80"
-      # 备案通过后启用 HTTPS：证书挂载到 deploy/certs，nginx 配置见 deploy/nginx.https.conf
-      - "443:443"
+      # 公网端口可覆盖；容器内 nginx 固定监听 8080（与 auto-deploy 默认健康检查端口一致）
+      - "${LINGUADE_HTTP_PORT:-8080}:8080"
     volumes:
-      - ./deploy/certs:/etc/nginx/certs:ro
+      # HTTP 演示不需要证书；HTTPS 覆盖时再挂载 deploy/certs
       - ./deploy/webroot/.well-known/acme-challenge:/usr/share/nginx/html/.well-known/acme-challenge:ro
     depends_on:
       - backend

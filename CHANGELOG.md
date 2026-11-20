@@ -1,5 +1,150 @@
 # CHANGELOG
 
+## [3.29.3] — P2 修复：后端安全收口 + 前端正确性 + 部署加固
+
+来源：`docs/reports/2026-11-18-全栈审查报告.md` 的 P2 各项。自检见
+`docs/Spec/专项合并与进度回退-2026-11-18/P2修复自检.md`。
+
+### 后端安全
+
+- **M2 清空重置不清 round_progress**（中）：`drop_sync` 追加删除 `round_progress` 与 `profile:{open_id}` 缓存。
+- **M6 限速可绕过**（中）：`_client_ip` 改为只有 TCP 对端落在 `LINGUADE_TRUSTED_PROXIES` 白名单时才信任代理头；`_fails` 加条数上限防伪造 IP 无界增长；`register` 增加限速。
+- **M7 scrypt 参数偏低**（中）：`N` 由 `2^14` 提到 `2^17`（OWASP 最低建议）；`verify_password` 加 `n > 2^20` 拒绝；显式传 `maxmem=192MiB`（N=2^17,r=8 需要 128MiB，超出 OpenSSL 默认）。**兼容旧 hash**：verify 从库里读 n/r/p。
+- **M8 错误响应回显上游细节**（中）：新增 `errors.py` `public_detail()`，`ai`/`ocr`/`phoneme`/`kt`/`tts` 共 9 处 `str(e)` 改为固定文案+关联 ID；业务短语（"未配置"等）保留原文。
+- **M9 认证 GET 缺 no-store**（中）：AuthGate 对所有非公开路径的响应追加 `Cache-Control: private, no-store`。
+- **M13 密钥掩码回填**（中）：`write_settings` 跳过含 `•` 的掩码值，防止 GET→PUT 覆盖真实密钥。
+- **M11 同步脏数据 500**（中）：`_safe_ms()` 处理非法 ms；`module` 截断到 24 字符。
+- **M12 chat.history 可注入 system**（中）：`chat` 与 `chat_stream` 都加 safe_history 过滤，只放行 `user`/`assistant`，`content` 截断 4000。
+- **M17 连接池未配置**（中）：`create_async_engine` 加 `pool_pre_ping` / `pool_recycle=1800` / `pool_timeout=10`；PostgreSQL 加 `pool_size=10` / `max_overflow=20`（SQLite 不用连接池）。
+- **M10 get_or_create_user 中途 commit**（中）：改 `flush()`，由调用方统一 commit；`GET /api/queue` 不再有写副作用。
+- **L1 登录用户名枚举时序差**（低）：用户不存在时也执行一次哑哈希。
+- **L3 queue size 无上下限**（低）：`Query(20, ge=1, le=100)`。
+- **L5 health 泄露配置**（低）：保留（比赛需要展示通道状态；后续改 `/api/admin/health`）。
+- **L6 会话过期行不清理**（低）：登录时 `purge_expired_sessions`。
+- **L7 密码无长度上限**（低）：`> 1024` 拒绝。
+
+### 前端
+
+- **M3 路由假状态**（中）：`go()` 先确认模块存在再改 `curRoute`/hash；`aipractice` 加入 `LEGACY_ROUTE` 重定向到 home。
+- **M15 多标签页覆盖**（中）：**尝试实现但已回退**——storage 监听干扰了 boot merge 流程，需要改用乐观锁方案后再上。
+- **M16 deferDue 对 FSRS 无效**（中）：`deferDue` 追加修改 `s.fsrs[w].due`。
+- **M17 考试倒排只覆盖 SM-2**（中）：`examQueue` 改遍历 `s.fsrs`（空则兜底 `s.cards`）。
+- **M18 新词抽样未排除 fsrs/notes**（中）：`pool` 与 `weightOf` 均排除已有 `fsrs`/`notes` 档案的词。
+- **M21 导出 JSON 含 apiKey**（中）：`exportData()` 剔除 `cfg.apiKey` 与 `cfg.apiBase`。
+- **M22 chats/speeches 无上限**（中）：`migrate()` 对 `chats` 每场景截 200 条、`interviews`/`speeches` 截 100 条；`restoreSnapshot` 保留本机 `profile`。
+- **M26 全局空格键吞掉按钮激活**（中）：排除 `BUTTON`/`A`/`SELECT`/`contenteditable`。
+- **M27 netErr 缺 429**（中）：补 429/408/409 分支。
+- **L9 回滚不回滚错题**（低）：`beginRound` 记 `wrongLen`，`rollbackRound` 截断。
+- **L11 hashchange 脏 URL**（低）：未知 hash 纠正回当前路由。
+- **L12 diagnose 渲染期重入**（低）：改为清空 DOM，不再调 `ctx.go("home")`。
+- **L8 hlrState 读时写**（低）：新增 `hlrPeek()`，`hlrRecall` 走只读查询不往 state 写新键。
+- **M25 设置抽屉 dialog 语义**（中）：加 `role="dialog" aria-modal="true"`；Esc 关闭 + Tab 焦点陷阱 + 焦点归还。
+- **M14 mockexam 全局监听泄漏**（中）：具名 handler 不再每次注册新的。
+- **M24 IDB 镜像写入节流**（中）：**尝试实现但已回退**——300ms debounce 干扰了 boot merge 的 reload 流程，需要改用 `requestIdleCallback` 或 beforeunload flush 后再上。
+
+### 部署
+
+- **M4 依赖未钉版本**（中）：`requirements.txt` 全部钉精确版本（与 `.venv` 实测一致）。
+- **M5 容器以 root 运行**（中）：`Dockerfile.backend` 加 `appuser`（uid 10001）+ `USER 10001`；`docker-compose.yml` 加 `deploy.resources.limits`（512M/1 CPU）+ `security_opt: no-new-privileges`。
+
+### 测试
+
+- 全量回归 **373 passed**（基线 363）。4 项 `test_content_api.py` 失败为既有环境问题。
+- 新增 `tests/test_srs.py` 6 项（H7）、`tests/flow_v50.py` 4 项（H6/H8/FSRS 链路）、`tests/test_sync_api.py` 2 项（round_progress + 缓存 LRU）、`tests/flow_v49.py` 5 项（转义 + safeUrl）、`tests/flow_v45.py` 5 项（轮次）。
+- `tests/conftest.py` 新增 autouse fixture 清限速表。
+
+### 已回退
+
+- **M15 多标签页 storage 监听**：storage 事件在 boot merge 测试中干扰了 `restoreSnapshot` → XP 落位为 0。需要改用乐观锁方案后再上。
+- **M24 IDB 写节流**：300ms debounce 在 boot merge 后 reload 时 IDB 写还没完成，`hydrate()` 读回旧数据。需要改用 `requestIdleCallback` 或 beforeunload flush。
+
+## [3.29.2] — P1 修复：缓存上限 / 存储失败可感知 / FSRS-5 对齐 / 云同步隐私
+
+来源：`docs/reports/2026-11-18-全栈审查报告.md` 的 P1 四项。自检见
+`docs/Spec/专项合并与进度回退-2026-11-18/P1修复自检.md`。
+
+### 修复
+
+- **H4 进程内缓存无上限**（高）：`cache.py` 降级缓存改为 LRU（5000 条 / 256 MiB 双上限）+ 过期项顺手清理；新增 `max_entry_bytes`（默认 256 KB）让调用方声明"这条别进内存"；`tts.py` 的音频 base64 显式设为 1 KB——音频只在配了 Redis 时缓存。新增 `cache.stats()`。
+- **H6 存储写满静默丢数据**（高）：`save()` 只在写成功后推进 `updatedAt` 与备份（失败时旧副本仍可用于恢复）；失败态进内存标记 `Store.saveFailed()`；toast 改 5 分钟节流（旧实现一辈子只弹一次）；每次保存广播 `ld:saved`，外壳新增吸顶横幅「存储已写满 + 立即导出备份」。
+- **H7 FSRS 名不副实**（高）：`srs.js` 按官方 **FSRS-5**（19 参数）重写——初始难度 `D0(G)=w4−e^{w5(G−1)}+1`、成功稳定度用 `w8/w9/w10`、遗忘稳定度用 `w11..w14` 并以当前 S 封顶、难度线性阻尼 + 均值回归到 `D0(4)`、新增同日复习分支（`w17/w18`）、`cfg.retention` 透传进间隔。**不再自称 FSRS-4.5**。新卡首评 Again 不再被二次衰减。
+- **H8 云同步上传敏感内容**（高）：`snapshot()` 默认剔除 `chats` / `chatReports` / `writingDrafts` / `writingHist` / `wordbank` / `interviews` / `speeches`；设置页新增「同步学习内容到云端」开关（默认关）。
+
+### 变更与影响
+
+- **FSRS 换公式后复习间隔会变化**（变短为主：旧实现的成功增益用 `w17·(1−R)`，远小于官方公式）。既有 `fsrs` 档案**不迁移**——稳定度/难度同量纲，直接换公式安全；此后调度按官方 FSRS-5 走。
+- 「目标保持率」设置（设置页滑杆）现在**真正影响主调度**（此前写死 0.9，设置无效）。
+- 同日（< 1 天）重复评分走 FSRS-5 同日复习分支。
+
+### 测试
+
+- `tests/test_srs.py` 新增 6 项：19 参数与官方值、`D0` 公式、难度收敛到 `D0(4)`、retention 影响间隔、新卡 Again 无二次衰减、遗忘不升稳定度（既有 8 项全过）。
+- `tests/flow_v50.py` 新增 4 项：默认快照剔除 6 类敏感内容、开关后恢复上传、`save()` 失败可感知且 `updatedAt` 不推进 + 横幅出现/消失、FSRS 换公式后整链路仍可用。
+- `tests/test_sync_api.py` 新增 1 项：进程内缓存 LRU 上限 / 过期清理 / 大对象不进内存。
+- 全量回归 **363 passed**（4 项 `test_content_api.py` 失败为既有环境问题；10 项 Playwright 超时为全量并发抖动，抽样单跑全过）。
+
+## [3.29.1] — P0 安全修复：管理员自封 / CORS / Cookie Secure / 输出转义 / 上传限长
+
+来源：`docs/reports/2026-11-18-全栈审查报告.md` 的 P0 五项。自检见
+`docs/Spec/专项合并与进度回退-2026-11-18/P0安全修复自检.md`。
+
+### 安全修复
+
+- **S1 首个注册者可自封管理员**（严重）：`register()` 不再按用户名授予管理员，固定 `is_admin=False`。新增 `backend/scripts/create_admin.py`（创建 / 提升 / 改密 / 撤销）。启动时若库内无管理员则打告警。
+- **H1 CORS 反射任意 Origin 且携带凭据**（高）：`cors_origins` 默认由 `*` 改为空（同源反代部署不需要 CORS）；含 `*` 时强制 `allow_credentials=False`。
+- **H5 会话 Cookie 可能不带 Secure**（高）：请求为 HTTPS（直连或 `X-Forwarded-Proto`）时强制 `Secure`，不再完全依赖 `LINGUADE_COOKIE_SECURE`；启动时对非 HTTPS 部署打告警。
+- **H2 上传先整体读入内存再校验大小**（高）：`/api/ocr/grade` 与 `/api/ai/speech/transcribe` 改为限长读取，超限直接 413（新增 `MAX_AUDIO_BYTES = 20 MB`）。
+- **H3 音素评估 O(m×n) 无长度上限**（高）：新增 `MAX_PHONEME_LEN = 2000` 与 `MAX_ALIGN_CELLS = 4×10⁶`，端点与 `_align` 双重校验。
+- **S2 / S3 / H9 / M19 / M20 输出未转义**（严重/高/中）：`interview` / `writing` / `speech` / `reading` / `vocab` / `notebook` / `plan` / `analytics` / `special` / `grammar` 共 11 个文件补齐 `esc()`；`vocab` 回顾卡去掉内联 `onclick` 改事件委托；新增 `LD.UI.safeUrl()` 协议白名单并用于 `writing` / `listening` / `mockexam` 的外链。
+
+### 变更
+
+- `deploy/env.example`、`docker-compose.yml` 的 CORS 与账号体系注释同步；`LINGUADE_CORS_ORIGINS` 与 `LINGUADE_ADMIN_USER` 默认值改为空。
+- 注册接口的 `LINGUADE_ADMIN_USER` 语义变更：**升级后需要显式创建管理员**，否则站点没有管理员（启动日志会提示）。已有部署升级时请执行：
+  `docker compose exec backend python scripts/create_admin.py --username <名字> --password '<至少8位>'`
+
+### 测试
+
+- 新增 `tests/flow_v49.py`（5 项）：`safeUrl` 协议白名单、错题本/学情分析/计划页对不可信字段转义、单词回顾卡无内联 `onclick`。
+- `tests/test_auth_api.py` 新增 4 项：默认无 CORS 响应头、HTTPS 请求 Cookie 带 Secure、上传超限 413、音素超长 422；原有管理员流程断言改为「注册不产生管理员」。
+- 全量回归 **362 passed**（修复前 340）。
+
+## [3.29.0] — 专项训练合并 / 单词轮次回退 / 图片识别修复 / 删 AI 练习 / 库表与考试结构
+
+来源：用户 2026-11-18 口述 5 条 + 追问「数据库、真题题目」。SPEC：`docs/Spec/专项合并与进度回退-2026-11-18/SPEC.md`。
+决策：D1 只续进度 + 显式回滚；D2 严格 4 项（拆散德语特色）；D3 原创题扩量（不引入官方真题）。
+
+### 新增
+
+- **单词轮次进度（`Store.s.vocabRound`）**：每张卡评分后写 `{roundId, queue, idx, done, snapshot}`；中途退出/刷新回原轮次第 N 张，不再是「进度丢了但成绩已改」。自由练习与计划任务统一走这一条路径（旧 `linguade.taskRun.v1` 仍作为兼容来源）。
+- **`Engine.beginRound(words)` / `Engine.rollbackRound(snap)`**：快照 `cards` / `fsrs` / `notes` / `hlr`（按词）+ `bkt` / `bktN` / `ability` / `xp`（整份）。放弃本轮时按词还原、删掉本轮新学的词、`Store.dropRoundLog(roundId)` 剔除本轮作答流水；快照超过 12 小时拒绝执行。
+- **`src/modules/special.js`（专项训练）**：恰好四个技能页签 —— 听力训练 / 口语测评 / 阅读理解 / 翻译。前三个直接嵌入原模块渲染器（`ctx.embedded` 时跳过模块页签），翻译页签含 德→中 / 中→德 / 语法专项（原 drill 三块：冠词性别、动词变位、介词支配格）。
+- **德语特色拆散**：性别训练器 → 单词练习「性别反应」模式；易混字符 → 发音专项第 4 页签；阴阳中性速查 → 句法纠错「语法速查」卡内折叠区。
+- **`LD.Backend.visionState()` / `visionLabel()`**：`huawei` / `llm` / `direct` / `off` / `unknown` 五态，由 `/api/health` 的 `ocr` / `ocr_huawei` / `llm` 决定。`probeHealth` 同时修复「换后端地址后仍用旧失败缓存」的问题。
+- **拍照批改结果可流转**：结果页新增「送去句法纠错 / 送去写作批改」；grammar 会把识别侧 `corrections` 合并进诊断（标「识别侧」），writing 并列显示「图片识别参考分」（不计入历次成绩）。
+- **数据库**：新增 `round_progress` / `exam_papers` / `exam_tasks` / `exam_items` 四张表；`answer_logs` 补 `round_id` + `ability`；`wrong_items` 补 `source_exam` + `round_id`；`words` 补 `qa` / `reg` / `form_of` / `audio`。迁移沿用 `_migrate()` 的「PRAGMA 探列 → 缺列才 ALTER」写法，幂等。
+- **接口**：`POST/GET/DELETE /api/sync/round`（轮次进度，按 `open_id + module + round_id`）；`GET /api/exam-plan`（12 考试 / 48 模块 / 通过标准）。
+- **脚本**：`backend/scripts/import_exam_plan.py` 把 `src/data/exam-plan.js` 的结构灌进 `exam_papers` / `exam_tasks`（不灌题目）。
+- **模考**：优先读 `/api/exam-plan`，拿不到则回退内置 `exam-plan.js`。
+
+### 移除
+
+- **AI 练习**（`aipractice`）：前端模块 + 路由图标 + 后端 `/api/ai/practice/*` 四个端点 + `InitialAssessmentIn` / `RecommendIn` / `SaveIn` / `ReportIn` 四个 schema + `tests/flow_v38.py` / `tests/test_ai_practice.py`。启动时清理 `linguade.aipractice.sessions`。
+- **专项训练（旧 drill）与德语特色（german）两个模块**：`drill.js` / `german.js` 删除，`drill` → `special`（翻译·语法专项）、`german` → `vocab` 由 `router.LEGACY_ROUTE` 重定向，旧收藏与任务回执不断链。
+
+### 口径与边界
+
+- 轮次回滚只作用于当前轮，且页面明写「撤销 N 张卡的评分，调度回到本轮开始前」。
+- 专项训练仍是**题型对标的原创题**；`exam_items` 表结构与导入脚本已就位，题目尚未灌入（页面上不得把原创题写成真题）。
+- 图片识别在无通道时**不显示「已就绪」**，直接给三条配置路径（后端 `LINGUADE_LLM_*` / 华为云 `LINGUADE_OCR_*` 四项 / 浏览器直连 key）。
+- 单文件 2.91 MB（原 2.84 MB）：新增专项模块与德语特色落点抵消了删除三个模块的体积，仍高于 SPEC 设的 2.7 MB 目标。
+
+### 测试
+
+- 新增 `tests/flow_v45.py`（轮次续做 / 回滚后 cards 逐字节一致 / 无进度不显示回滚 / 保存并退出 / 轮次不上云）、`tests/flow_v46.py`（`visionState` 四态 + 徽标不谎报 + 无通道指引 + OCR 结果跳转）、`tests/test_sync_api.py` 追加两项（轮次 upsert/拉取/清空 + 迁移列存在 + `/api/exam-plan` 结构）。
+- 重写 `tests/flow_v37.py`：旧路由重定向、专项恰好四页签、翻译页签三子块、语法专项可练、学情分析直达预选、性别反应、易混字符、阴阳中性速查、专项页零控制台错误。
+- 全量回归 **350 passed**（4 项 `test_content_api.py` 失败为既有环境问题：本地缺 `backend/data/learning_content.sqlite` 构建产物，与本次改动无关）。
+
 ## [3.28.0] — C2 阶段成效报告 + 导出 Markdown
 
 ### 新增

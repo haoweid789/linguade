@@ -61,7 +61,7 @@
     }
   ];
 
-  let curTask = TASKS[0], lastReport = null, draftTimer = null;
+  let curTask = TASKS[0], lastReport = null, draftTimer = null, ocrRef = null;
 
   const Mod = {
     title: "写作批改",
@@ -145,6 +145,11 @@
 
       const input = host.querySelector("#wIn");
       input.value = (S().writingDrafts || {})[curTask.id] || "";
+      /* 从拍照批改「送去写作批改」跳转时带 preset：用识别转录覆盖草稿，等用户校对后再提交 */
+      if (ctx && ctx.payload && ctx.payload.preset) {
+        input.value = String(ctx.payload.preset);
+        input.dispatchEvent(new Event("input"));
+      }
       input.addEventListener("input", () => {
         const n = input.value.trim().split(/\s+/).filter(Boolean).length;
         host.querySelector("#wCount").textContent = n + " 词";
@@ -196,7 +201,7 @@
             </div>
             <div class="hint">这是 CEFR 人工评级，不是 TestDaF 官方分数；建议观察篇章表现，不要照抄。</div>
             <div class="de" style="font-size:14px;line-height:1.9;white-space:pre-wrap;margin-top:10px">${esc(item.text)}</div>
-            <div class="hint" style="margin-top:12px">${esc(item.attribution)} · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">${esc(item.text_license)}</a> · <a href="${esc(item.source_url)}" target="_blank" rel="noopener noreferrer">查看来源</a></div>
+            <div class="hint" style="margin-top:12px">${esc(item.attribution)} · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">${esc(item.text_license)}</a> · <a href="${esc((window.LD.UI && LD.UI.safeUrl ? LD.UI.safeUrl(item.source_url) : "about:blank"))}" target="_blank" rel="noopener noreferrer">查看来源</a></div>
           </div>`;
         } catch (error) {
           out.innerHTML = `<div class="hint" role="status">${esc(error.message || "暂时无法读取人工评分样本")}</div>`;
@@ -210,7 +215,9 @@
         clearTimeout(draftTimer); delete S().writingDrafts[curTask.id]; window.LD.Store.save();
         host.querySelector("#wDraftState").textContent = "草稿已清除";
       };
-      /* 从图片导入：拍照/上传手写作文 → 识别转录（mode=essay）→ 填入正文供校对后提交 */
+      /* 从图片导入：拍照/上传手写作文 → 识别转录 + 识别侧评分（mode=essay）→ 填入正文。
+         2026-11-18 整合：识别结果里的四维分与总评此前被丢掉，用户只能拿到转录；
+         现在把「图片识别参考分」并列显示，与本页的本地/大模型评分区分开。 */
       const wImg = host.querySelector("#wImg");
       if (wImg) wImg.onclick = () => {
         if (!window.LD.OCRUI) { toast("图片导入工具未加载", "err"); return; }
@@ -218,11 +225,33 @@
           if (!r) return;
           input.value = r.transcript || "";
           input.dispatchEvent(new Event("input"));   // 触发词数统计
+          ocrRef = r;
+          const out = host.querySelector("#wOut");
+          if (out) out.innerHTML = ocrRefHtml(r);
           toast("已识别转录，请校对后点「提交批改」", "ok");
         });
       };
     }
   };
+
+  /* 图片识别侧的参考分：只作为「另一把尺子」并列展示，不参与本页的四维评分与历次成绩 */
+  const OCR_DIM = { task: "任务完成度", coherence: "连贯性", vocab: "词汇", grammar: "语法" };
+  function ocrRefHtml(r) {
+    if (!r || r.ok === false) return "";
+    const sc = (r.score && typeof r.score === "object") ? r.score : {};
+    const dims = Object.keys(OCR_DIM).filter(k => sc[k] != null)
+      .map(k => `${OCR_DIM[k]} ${sc[k]}`).join(" · ");
+    return `<div class="card card-pad" style="border-color:var(--brand)">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
+        <b style="font-size:13.5px">图片识别参考分</b>
+        <span class="tag tag-blue">来自图片识别，不计入历次成绩</span>
+      </div>
+      ${sc.overall != null ? `<div style="font-size:22px;font-weight:700;margin-top:6px">${sc.overall}<small style="font-size:12px;color:var(--text-3)"> / 100</small></div>` : ""}
+      ${dims ? `<div class="hint" style="margin-top:4px">${esc(dims)}</div>` : ""}
+      ${r.comments ? `<div class="hint" style="margin-top:6px">${esc(r.comments)}</div>` : ""}
+      <div class="hint" style="margin-top:6px">校对转录后点「提交批改」，本页会按本地规则/大模型重新评分。</div>
+    </div>`;
+  }
 
   function saveDraft(text, statusEl) {
     const s = S();
@@ -237,6 +266,7 @@
   function submit(host, ctx) {
     const text = host.querySelector("#wIn").value.trim();
     const out = host.querySelector("#wOut");
+    ocrRef = null;
     if (text.split(/\s+/).length < 12) { toast("请至少写一段完整的德语", "err"); return; }
     out.innerHTML = `<div class="hint">正在批改……</div>`;
     const local = localEvaluate(text, curTask);
@@ -400,7 +430,7 @@
           ${(r.coverage || []).length ? `<div class="report-sec"><h2>本地规则找到的要点线索</h2><div class="hint">这里只显示关键词线索，不代表语义判断或人工确认。</div>
             ${r.coverage.map(c => `<div class="coverage-row"><span>${c.matched ? "✓" : "○"} ${esc(c.point)}</span><span class="tag ${c.matched ? "tag-ok" : "tag-warn"}">${c.matched ? `发现「${esc(c.keyword)}」` : "未发现预设关键词"}</span>${c.matched ? `<div class="de coverage-quote">${esc(c.sentence)}</div>` : ""}</div>`).join("")}</div>` : ""}
           ${compareHtml}
-          ${(r.strengths || []).length ? `<div class="report-sec"><h2>表现亮点</h2>${r.strengths.map(s => `<p>· ${s}</p>`).join("")}</div>` : ""}
+          ${(r.strengths || []).length ? `<div class="report-sec"><h2>表现亮点</h2>${r.strengths.map(s => `<p>· ${esc(s)}</p>`).join("")}</div>` : ""}
           ${(r.issues || []).length ? `<div class="report-sec"><h2>${window.LD.icon("pen")} 逐句批注</h2>
             ${r.issues.map(i => `<div class="corr-item" style="margin-top:8px"><div class="row">
               <span class="badge-x">✕</span><div style="flex:1">

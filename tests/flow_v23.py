@@ -9,7 +9,7 @@ import json
 
 from conftest import goto
 
-ROUTES = ["home", "vocab", "grammar", "chat", "speech", "listening", "drill", "notebook",
+ROUTES = ["home", "vocab", "grammar", "chat", "speech", "listening", "special", "notebook",
           "analytics", "plan", "writing", "reading", "mockexam"]
 
 

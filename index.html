@@ -67,6 +67,13 @@
     <main data-page-node-id="pwF4atjCea12TlEn1pLHpl" class="content" id="view" tabindex="-1"></main>
   </div>
 
+  <!-- 本地存储写满的持久横幅（H6）：save() 失败时由 ui.js 显示，导出后自动消失 -->
+  <div class="save-fail-banner" id="saveFailBanner" role="alert" hidden>
+    <span>浏览器本地存储已写满，新的学习记录没能保存。</span>
+    <button type="button" class="btn btn-sm" id="saveFailExport">立即导出备份</button>
+    <button type="button" class="btn btn-sm btn-ghost" id="saveFailClose" aria-label="关闭提示">✕</button>
+  </div>
+
   <div data-page-node-id="qTASCYDJ3GC1U05NKpADmp" class="toast-wrap" id="toastWrap" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <!-- 移动端导航遮罩（配合侧栏抽屉化，桌面端隐藏） -->
@@ -90,9 +97,9 @@
 
   <!--pnid:77AyBZwNfqqjt7azGzv5M9--><!-- 设置抽屉 -->
   <div data-page-node-id="aTlV5ErYSvGPGB7DeIgQYk" class="drawer-mask" id="drawerMask"></div>
-  <aside data-page-node-id="V2YSdBFlLrqAwnZL5qqFDy" class="drawer" id="settingsDrawer">
+  <aside data-page-node-id="V2YSdBFlLrqAwnZL5qqFDy" class="drawer" id="settingsDrawer" role="dialog" aria-modal="true" aria-label="设置">
     <div data-page-node-id="SnRVupiUGsWRGhRltoNNip" class="drawer-head">
-      <h3 data-page-node-id="FGZcX7OtHEGpK31K8dLOCd"><!--pnid:QrQJvcmJYgvsrhoiLmyObB-->设置</h3>
+      <h3 data-page-node-id="FGZcX7OtHEGpK31K8dLOCd" id="settingsTitle"><!--pnid:QrQJvcmJYgvsrhoiLmyObB-->设置</h3>
       <button data-page-node-id="m2kUM4ayBvvLY7u0eipn7k" class="icon-btn" id="closeDrawer" aria-label="关闭设置" title="关闭"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
     <div data-page-node-id="aTgVPoKN3yP9KplJryr7cF" class="drawer-body">
@@ -238,6 +245,10 @@
         <label for="cfgNotify" style="margin:0;font-size:12.5px;color:var(--text-2)">学习提醒（浏览器通知：隔日未复习时提醒我）</label>
       </div>
       <div class="form-row" style="display:flex;align-items:center;gap:8px">
+        <input id="cfgSyncContent" type="checkbox" style="width:auto">
+        <label for="cfgSyncContent" style="margin:0;font-size:12.5px;color:var(--text-2)">同步学习内容到云端（默认关：对话全文、作文正文与草稿属敏感内容，默认只留在本机；打开后才会随快照上云）</label>
+      </div>
+      <div class="form-row" style="display:flex;align-items:center;gap:8px">
         <input id="cfgGamify" type="checkbox" style="width:auto">
         <label for="cfgGamify" style="margin:0;font-size:12.5px;color:var(--text-2)">显示游戏化元素（XP / 连胜 / 每日任务）</label>
       </div>
@@ -280,6 +291,7 @@
 <script src="src/data/grammar-exam.js"></script><!-- 语法速查 A1–C2（german_exam.db grammar_points） -->
 <script src="src/data/placement-grammar.js"></script><!-- C1 定级测评：语法题库（A1–C1 各 6 题，手写） -->
 <script src="src/data/exam-plan.js"></script><!-- 考试结构速查（Goethe / telc / TestDaF） -->
+<script src="src/data/exam-resources.js"></script><!-- 官方真题资料：全真模考页「官方真题与练习资源」折叠区读取（2026-11-18 核验） -->
 <script data-page-node-id="Gd0U7GWHAWYnVTEdv41OOs" src="src/data/corpus.js"></script>
 <script src="src/data/grammar-aeg.js"></script><!-- AEG 规则注错产物（tools/aeg_rules.py 生成） -->
 <script data-page-node-id="Wz6W2UPMVuWycLRqqqS5aN" src="src/data/rules.js"></script>
@@ -321,16 +333,14 @@
 <script src="src/modules/chat.js"></script>
 <script src="src/modules/speech.js"></script>
 <script src="src/modules/listening.js"></script>
-<script src="src/modules/drill.js"></script>
+<script src="src/modules/special.js"></script>
 <script src="src/modules/weak.js"></script>
 <script src="src/modules/notebook.js"></script>
 <script src="src/modules/analytics.js"></script>
 <script src="src/modules/plan.js"></script>
 <script src="src/modules/syntax.js"></script>
 <script src="src/modules/writing.js"></script>
-<script src="src/modules/german.js"></script>
 <script src="src/modules/reading.js"></script>
-<script src="src/modules/aipractice.js"></script>
 <script src="src/modules/sandbox.js"></script>
 <script src="src/modules/interview.js"></script>
 <script src="src/modules/mockexam.js"></script>

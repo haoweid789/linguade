@@ -56,14 +56,21 @@ class Settings(BaseSettings):
     kt_channel: str = "bkt"
     kt_base_url: str = ""
     kt_timeout: int = 20
-    # 跨域
-    cors_origins: str = "*"
-    # 账号体系：邀请码为空则关闭注册；admin_user 指定的用户名注册后自动成为管理员
+    # 跨域（2026-11-18 修复 H1）：默认空 = 不启用 CORS。
+    # 默认部署是 nginx 同源反代 /api，本就不需要 CORS；只有前后端分域部署时才需要显式配置。
+    # 特殊值 "*" 会强制关闭 allow_credentials（通配 + 凭据 = 任意站点可读登录态数据）。
+    cors_origins: str = ""
+    # 账号体系：邀请码为空则关闭注册（只能登录已有账号）。
+    # admin_user 自 2026-11-18 起**不再自动授予管理员**，仅作为"提示哪个用户名是管理员"，
+    # 真正的管理员由 backend/scripts/create_admin.py 显式创建。
     invite_code: str = ""
     admin_user: str = ""
     session_days: int = 7
     # HTTPS 部署时置 1：会话 Cookie 带 Secure，浏览器不会在明文 HTTP 上发送
     cookie_secure: bool = False
+    # 可信反代网段（2026-11-18 修复 M6）：只有当 TCP 对端落在这个网段时，才信任
+    # X-Real-IP / X-Forwarded-For。逗号分隔 CIDR；留空 = 一律不信任代理头（直连场景）。
+    trusted_proxies: str = ""
     # AI 配额：按账号滚动 24 小时 / 每分钟；单进程内存计数
     ai_daily_limit: int = 200
     ai_minute_limit: int = 12

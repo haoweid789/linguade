@@ -117,8 +117,18 @@ def to_phones(text):
     return seq
 
 
+# 音素序列长度上限与 DP 规模上限（2026-11-18 修复 H3）：
+# 对齐是 O(m×n) 的时间与内存，没有上限时 2 万字符就能打爆进程。
+MAX_PHONEME_LEN = 2000
+MAX_ALIGN_CELLS = 4_000_000
+
+
 def _align(a, b):
     m, n = len(a), len(b)
+    if m > MAX_PHONEME_LEN or n > MAX_PHONEME_LEN:
+        raise RuntimeError("输入过长（上限 %d）" % MAX_PHONEME_LEN)
+    if m * n > MAX_ALIGN_CELLS:
+        raise RuntimeError("输入组合过大，无法对齐")
     d = [[0] * (n + 1) for _ in range(m + 1)]
     for i in range(m + 1):
         d[i][0] = i
@@ -240,9 +250,13 @@ async def phoneme_assess(payload: dict):
         raise HTTPException(422, "open_id 为必填（设备标识，>=6 字符）")
     if not ref.strip() or not hyp.strip():
         raise HTTPException(422, "ref 与 hyp 均为必填且不能为空")
+    # 长度上限（2026-11-18）：schemas.py 里的 PhonemeAssessReq 定义了 max_length=2000，
+    # 但本端点收的是裸 dict，绕过了 Pydantic，所以在这里显式拦一次。
+    if len(ref) > MAX_PHONEME_LEN or len(hyp) > MAX_PHONEME_LEN:
+        raise HTTPException(422, "ref / hyp 长度超过 %d" % MAX_PHONEME_LEN)
     try:
         return await __import__("asyncio").to_thread(assess, ref, hyp, payload.get("meta") or {})
     except RuntimeError as e:
         raise HTTPException(501, str(e))
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(502, "音素评估失败：%s" % e)
+        raise HTTPException(*http_detail(e, "音素评估失败"))

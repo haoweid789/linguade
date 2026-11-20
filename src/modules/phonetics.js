@@ -5,6 +5,21 @@
 (function () {
   const S = () => window.LD.Store.s, E = () => window.LD.Engine;
 
+  /* 易混字符（原「德语特色 · 易混字符」，2026-11-18 并入）：ä/ö/ü/ß 的替代写法与读音 */
+  const CHAR_GROUPS = [
+    { big: "ä", alt: "ae", rule: "ä 读 [ɛː]（长）或 [ɛ]（短）；ae 是 ä 的替代写法（无法输入变元音时）", words: ["Mädchen", "Bär", "Äpfel"] },
+    { big: "ö", alt: "oe", rule: "ö 读 [øː]（长）或 [œ]（短）；oe 是替代写法", words: ["schön", "Öl", "Löwe"] },
+    { big: "ü", alt: "ue", rule: "ü 读 [yː]（长）或 [ʏ]（短）；ue 是替代写法", words: ["über", "grün", "Bücher"] },
+    { big: "ß", alt: "ss", rule: "ß 读清音 [s]（元音后）；ss 同为清音，瑞士德语完全不用 ß", words: ["Straße", "Fuß", "heiß"] }
+  ];
+
+  /* 对立对小测：选项为「含目标音的词」，答案与 hint 同源 */
+  const MIN_PAIRS = [
+    { t: "a", a: "ä", q: "哪个词含长 [aː]？（对照 [ɛː]）", hint: "Bär 的 ä 是 [ɛː]；Bahn 的 a 是 [aː]", left: "Bahn（a）", right: "Bär（ä）" },
+    { t: "o", a: "ö", q: "哪个词含 [oː]？（对照 [øː]）", hint: "Ofen 的 o 是 [oː]；Öl 的 ö 是 [øː]", left: "Ofen（o）", right: "Öl（ö）" },
+    { t: "u", a: "ü", q: "哪个词含 [uː]？（对照 [yː]）", hint: "Buch 的 u 是 [uː]；Bücher 的 ü 是 [yː]", left: "Buch（u）", right: "Bücher（ü）" }
+  ];
+
   /* 最小对立对：只差一个音位，意思完全不同 —— 听辨与口型训练的核心素材 */
   const PAIRS = [
     { cat: "ü / u", a: "über", b: "Uhr", zh: "关于 / 钟点", tip: "ü：前舌位 + 圆唇（先摆 i 的口型再圆唇）；u：后舌位圆唇。" },
@@ -54,13 +69,51 @@
             <span style="font-size:12px;color:var(--text-3)">模式</span>
             <div class="scene-chip ${mode === "pairs" ? "active" : ""}" data-mode="pairs">最小对立对</div>
             <div class="scene-chip ${mode === "dialect" ? "active" : ""}" data-mode="dialect">方言口音</div>
+            <div class="scene-chip ${mode === "chars" ? "active" : ""}" data-mode="chars">易混字符</div>
           </div>
         </div>
         <div id="body"></div>`;
       host.querySelectorAll("[data-mode]").forEach(c => c.onclick = () => { mode = c.dataset.mode; ctx.go("phonetics"); });
-      if (mode === "pairs") renderPairs(host, ctx); else renderDialects(host);
+      if (mode === "pairs") renderPairs(host, ctx);
+      else if (mode === "chars") renderChars(host);
+      else renderDialects(host);
     }
   };
+
+  /* 易混字符：ä/ö/ü/ß 与 ae/oe/ue/ss 的对照 + 三个听辨小测 */
+  function renderChars(host) {
+    const body = host.querySelector("#body");
+    if (!body) return;
+    body.innerHTML = CHAR_GROUPS.map(g => `
+      <div class="card card-pad" style="margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+          <div style="font-size:34px;font-weight:700;min-width:74px">${g.big} <span style="color:var(--text-3);font-size:20px">/ ${g.alt}</span></div>
+          <div style="font-size:13px;color:var(--text-2);flex:1;min-width:220px">${g.rule}</div>
+        </div>
+        <div style="margin-top:8px;font-size:13px;color:var(--text-3)">例词：${g.words.join(" · ")}</div>
+      </div>`).join("") + `
+      <div class="card card-pad" style="margin-top:6px">
+        <h2 style="margin:0 0 10px;font-size:13.5px">对立对小测</h2>
+        <div id="mp"></div>
+      </div>`;
+    const mp = body.querySelector("#mp");
+    mp.innerHTML = MIN_PAIRS.map((p, k) => `
+      <div class="corr-item" data-k="${k}" style="margin-bottom:10px">
+        <div style="font-size:13.5px;margin-bottom:6px">${p.q}</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn" data-ans="a" style="flex:1">${p.left}</button>
+          <button class="btn" data-ans="b" style="flex:1">${p.right}</button>
+        </div>
+        <div class="why" style="margin-top:5px;color:var(--text-3);font-size:12px">${p.hint}</div>
+      </div>`).join("");
+    mp.querySelectorAll("button").forEach(b => {
+      b.onclick = () => {
+        const k = +b.closest(".corr-item").dataset.k;
+        const ok = (b.dataset.ans === "a" && MIN_PAIRS[k].t !== MIN_PAIRS[k].a) || b.dataset.ans === "b";
+        b.style.background = ok ? "var(--ok-soft)" : "var(--danger-soft)";
+      };
+    });
+  }
 
   function renderPairs(host, ctx) {
     const p = PAIRS[idx];

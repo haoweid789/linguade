@@ -25,6 +25,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from . import cache, hwcloud
+from .errors import http_detail, public_detail
 from .config import settings
 
 router = APIRouter(prefix="/api", tags=["tts"])
@@ -171,8 +172,10 @@ async def synthesize(text: str, fmt: str = "mp3") -> dict:
         audio, model = await _synthesize_voxcpm(text, fmt)
     else:
         audio, model = await _synthesize_sis(text, fmt)
+    # 2026-11-18 修复 H4：音频 base64 体积大（单句可达数百 KB），不进进程内缓存，
+    # 只在配了 Redis 时缓存。max_entry_bytes 设成 1 KB 即表示"内存里别留"。
     await cache.set(key, {"b64": base64.b64encode(audio).decode(),
-                          "format": fmt, "model": model}, ttl=86400)
+                          "format": fmt, "model": model}, ttl=86400, max_entry_bytes=1024)
     return {"audio": audio, "format": fmt, "model": model, "cached": False}
 
 
@@ -192,7 +195,7 @@ async def tts(req: TtsReq):
     except RuntimeError as e:
         raise HTTPException(501, str(e))
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(502, "合成失败：%s" % e)
+        raise HTTPException(*http_detail(e, "语音合成失败"))
     return Response(content=out["audio"], media_type=MIME.get(out["format"], "application/octet-stream"),
                     headers={"Cache-Control": "public, max-age=86400",
                              "X-TTS-Model": out["model"],

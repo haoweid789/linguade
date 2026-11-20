@@ -40,6 +40,18 @@
 
       const done = v => { try { input.remove(); } catch (e) { } resolve(v); };
 
+      /* 先确认有没有识别通道再让用户选图：明确「没有」时选完图必然失败，
+         不如在入口就说清楚要配什么。state 为 unknown（后端已配置但没探出能力）时放行，
+         让真实请求去给出结论。 */
+      const state = (LD.Backend && LD.Backend.visionState) ? LD.Backend.visionState()
+        : (LD.LLM && LD.LLM.ready && LD.LLM.ready() ? "direct" : "unknown");
+      if (state === "off") {
+        if (LD.UI) {
+          LD.UI.toast("未配置识别通道：请在设置里填直连大模型 Key，或在后端配置 LINGUADE_LLM_* / LINGUADE_OCR_*", "err");
+        }
+        return done(null);
+      }
+
       input.onchange = () => {
         const file = input.files && input.files[0];
         if (!file) return done(null);

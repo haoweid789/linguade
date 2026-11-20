@@ -169,8 +169,8 @@
       /* 合并薄弱表（3.25.0）：分类正确率（实际作答，剔除能力诊断）+ 优先复习知识点（BKT）。
          每行带明确行动：看错题 → 错题本对应筛选；art/verb/aux/prep → 专项训练明确题型。 */
       const EXCLUDE_TYPE = { diagnose: true };   // 能力诊断是一次性测试，不进分类正确率
-      const SKILL_CAT = { v: "vocab", g: "grammar", g2: "grammar", art: "drill", verb: "drill", aux: "drill", prep: "drill", chat: "chat", speak: "speech", pron: "phonetics", hear: "listening", read: "reading", write: "writing", mx: "mockexam" };
-      const NB_MODULE = { vocab: "单词", grammar: "句法纠错", listening: "听力训练", drill: "专项训练", reading: "阅读理解", writing: "写作批改", speech: "口语测评", phonetics: "发音专项", chat: "德语对话室" };
+      const SKILL_CAT = { v: "vocab", g: "grammar", g2: "grammar", art: "special", verb: "special", aux: "special", prep: "special", chat: "chat", speak: "speech", pron: "phonetics", hear: "listening", read: "reading", write: "writing", mx: "mockexam" };
+      const NB_MODULE = { vocab: "单词", grammar: "句法纠错", listening: "听力训练", special: "专项训练", drill: "专项训练", reading: "阅读理解", writing: "写作批改", speech: "口语测评", phonetics: "发音专项", chat: "德语对话室" };
       const DRILL_OF = { art: ["art", "冠词性别"], verb: ["verb", "动词变位"], aux: ["verb", "动词变位"], prep: ["prep", "介词支配格"] };
       const bkt = s.bkt || {}, bktN = s.bktN || {};
       const catBkt = {};
@@ -186,7 +186,7 @@
       const nbBtn = attr => `<button type="button" class="btn btn-sm" ${attr}>看错题</button>`;
       const catRows = cats.map(t => {
         const b = catBkt[t.key], mod = NB_MODULE[t.key];
-        return `<tr><td>${typeLabel(t.key)}</td><td>${t.total} 题</td><td>${t.acc}% ${accTag(t.acc)}</td>
+        return `<tr><td>${esc(typeLabel(t.key))}</td><td>${t.total} 题</td><td>${t.acc}% ${accTag(t.acc)}</td>
           <td>${b ? Math.round(b.sum / b.n * 100) + "%" : "—"}</td>
           <td>${mod ? nbBtn(`data-nb="${esc(mod)}"`) : '<span class="hint" style="margin:0">—</span>'}</td></tr>`;
       }).join("");
@@ -198,7 +198,7 @@
           : pre === "v" || pre === "hear" ? nbBtn(`data-nb="${pre === "v" ? "单词" : "听力训练"}"`)
           : pre === "g" || pre === "g2" ? nbBtn(`data-nbtype="${esc(val)}"`)
           : nbBtn(`data-nbq="${esc(val)}"`);
-        return `<tr><td>${skillName(w.k)}</td><td>${bktN[w.k] || 0} 次</td><td>${E().bktPredict(w.k)}% <span class="tag">预测</span></td><td>${Math.round(w.v * 100)}%</td><td>${action}</td></tr>`;
+        return `<tr><td>${esc(skillName(w.k))}</td><td>${bktN[w.k] || 0} 次</td><td>${E().bktPredict(w.k)}% <span class="tag">预测</span></td><td>${Math.round(w.v * 100)}%</td><td>${action}</td></tr>`;
       }).join("");
       const mergedHead = `<thead><tr><th>分类 / 知识点</th><th>作答</th><th>正确率</th><th>掌握概率</th><th>行动</th></tr></thead>`;
       const groupRow = t => `<tr><th colspan="5" style="text-align:left;background:var(--panel-2);color:var(--text-2);font-size:12px">${t}</th></tr>`;
@@ -211,7 +211,7 @@
       [...host.querySelectorAll("[data-nb]")].forEach(b => b.onclick = () => window.LD.router.go("notebook", { module: b.dataset.nb }));
       [...host.querySelectorAll("[data-nbtype]")].forEach(b => b.onclick = () => window.LD.router.go("notebook", { type: b.dataset.nbtype }));
       [...host.querySelectorAll("[data-nbq]")].forEach(b => b.onclick = () => window.LD.router.go("notebook", { q: b.dataset.nbq }));
-      [...host.querySelectorAll("[data-drill]")].forEach(b => b.onclick = () => window.LD.router.go("drill", { type: b.dataset.drill }));
+      [...host.querySelectorAll("[data-drill]")].forEach(b => b.onclick = () => window.LD.router.go("special", { tab: "translate", sub: "grammar", g: b.dataset.drill }));
       [...host.querySelectorAll("[data-pl-go]")].forEach(b => b.onclick = () => window.LD.router.go("placement",
         b.dataset.plGo === "restart" ? { restart: true } : undefined));
       const repBtn = host.querySelector("#reportExport");
@@ -244,7 +244,7 @@
   const heatColor = l => ["var(--line-soft)", "#e4e8ee", "#c3ccd9", "#8b9bb3", "#5b6f90"][l];
   const nameOf = k => ({ vocab: "词汇", grammar: "语法", reading: "阅读", listening: "听力", speaking: "口语", writing: "写作" }[k] || k);
   /* 题型/模块 key 的中文名（分类正确率表用） */
-  const typeLabel = k => ({ vocab: "单词", grammar: "句法纠错", chat: "对话室", speaking: "口语", listening: "听力", reading: "阅读", writing: "写作", speech: "口语测评", drill: "专项训练", phonetics: "发音", diagnose: "能力诊断", notebook: "错题本", sandbox: "算法沙盘", ocrgrade: "拍照批改", mockexam: "全真模考", interview: "AI 面试", weak: "弱点突破" }[k] || k);
+  const typeLabel = k => ({ vocab: "单词", grammar: "句法纠错", chat: "对话室", speaking: "口语", listening: "听力", reading: "阅读", writing: "写作", speech: "口语测评", special: "专项训练", "special.grammar": "语法专项", drill: "专项训练", phonetics: "发音", diagnose: "能力诊断", notebook: "错题本", sandbox: "算法沙盘", ocrgrade: "拍照批改", mockexam: "全真模考", interview: "AI 面试", weak: "弱点突破" }[k] || k);
   const skillName = k => {
     const [pre, valRaw] = k.split(":");
     const val = String(valRaw || "").replace(/^[a-z]{2,4}$/, s => s.toUpperCase());   // aps → APS

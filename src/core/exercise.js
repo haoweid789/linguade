@@ -1,7 +1,7 @@
 /* LinguaDE · B3 题型本体（src/core/exercise.js）
  * 德语题型注册表：对齐 Duolingo Challenge$SpecificType 的德语子集（20 项），
  * 每项声明能力域 / 判分方式 / B2 复习粒度 / 内容需求。
- * 纯目录（不依赖 store/engine）；现有 drill/listening 题型以「包装」方式登记，
+ * 纯目录（不依赖 store/engine）；现有 special/listening 题型以「包装」方式登记，
  * 运行时行为不变；「新增」题型渲染器随 B4/B5/B7 分批实现。
  * 加载序：srs.js 之后、store.js 之前（index.html）。 */
 (function () {
@@ -10,12 +10,12 @@
   /* judge: choice 选择 / typing 键入 / match 匹配 / speech 语音评测 / self 自评 / trace 描红 / reference 静态参考 / mixed 混合 / llm 大模型批改
      srsKind: 对齐 B2 REVIEWTYPE 7 粒度（word/sentence/character/grammar/item/group/quick）
      needs: 渲染所需内容字段（B1 words.yaml lint 对齐用）
-     impl: "drill"|"listening"|"vocab"|"new"（new = 注册待实现） */
+     impl: "special"|"listening"|"vocab"|"new"（new = 注册待实现） */
   const EXERCISES = [
-    /* ---- 语法专项（drill 包装） ---- */
-    { id: "select_genus", n: "冠词性别选择", ability: "grammar", judge: "choice", srsKind: "item", needs: ["de", "genus"], impl: "drill", ref: "drill.art" },
-    { id: "conjugate", n: "动词变位填空", ability: "grammar", judge: "choice", srsKind: "item", needs: ["de", "formOf"], impl: "drill", ref: "drill.verb" },
-    { id: "select_case", n: "介词支配格", ability: "grammar", judge: "choice", srsKind: "item", needs: ["de", "pos"], impl: "drill", ref: "drill.prep" },
+    /* ---- 语法专项（special 包装） ---- */
+    { id: "select_genus", n: "冠词性别选择", ability: "grammar", judge: "choice", srsKind: "item", needs: ["de", "genus"], impl: "special", ref: "special.translate.art" },
+    { id: "conjugate", n: "动词变位填空", ability: "grammar", judge: "choice", srsKind: "item", needs: ["de", "formOf"], impl: "special", ref: "special.translate.verb" },
+    { id: "select_case", n: "介词支配格", ability: "grammar", judge: "choice", srsKind: "item", needs: ["de", "pos"], impl: "special", ref: "special.translate.prep" },
     /* ---- 翻译（新增，词典数据） ---- */
     { id: "translate_de_zh", n: "德译中", ability: "vocab", judge: "typing", srsKind: "word", needs: ["de", "zh"], impl: "new" },
     { id: "translate_zh_de", n: "中译德", ability: "vocab", judge: "typing", srsKind: "word", needs: ["zh", "de"], impl: "new" },

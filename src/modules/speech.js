@@ -1,6 +1,9 @@
 /* 模块 4 · 口语测评：跟读录音 → Whisper/SpeechRecognition 转写 → 重音·语调·流利度三维评分 */
 (function () {
   const S = () => window.LD.Store.s, E = () => window.LD.Engine;
+  /* 识别文本与模型文本都是不可信输入，进 HTML 前统一转义（2026-11-18 修复 H9） */
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
 
   const LINES = [
     { de: "Guten Tag, ich möchte mich kurz vorstellen.", zh: "您好，我想简短地介绍一下自己。", lv: "A2", tag: "面试开场" },
@@ -140,7 +143,11 @@
           </div>
         </div>`;
 
-      LD.UI.moduleTabs(host, [{ route: "speech", label: "口语测评" }, { route: "phonetics", label: "发音专项", note: "最小对立对" }], "speech");
+      /* 被「专项训练」嵌入时不再渲染模块页签：那里已经有一层技能页签，
+         再套一层会指向模块自己的路由、把用户带出专项页。 */
+      if (!(ctx && ctx.embedded)) {
+        LD.UI.moduleTabs(host, [{ route: "speech", label: "口语测评" }, { route: "phonetics", label: "发音专项", note: "最小对立对" }], "speech");
+      }
       const linesEl = host.querySelector("#lineList");
       const shown = pool().slice(0, 160);
       linesEl.innerHTML = shown.map((l, i) => `
@@ -264,7 +271,7 @@
   function useText(host, text, ms, pauseN, channel) {
     const t = (text || "").trim();
     if (!t) { toast("未识别到有效文本，本次不计分", "err"); return; }
-    host.querySelector("#trans").innerHTML = `<div>${t}</div>`;
+    host.querySelector("#trans").innerHTML = `<div>${esc(t)}</div>`;
     scoreIt(host, t, ms, pauseN, channel || "unknown");
   }
 
@@ -282,7 +289,7 @@
         const t = ev.results[i][0].transcript;
         if (ev.results[i].isFinal) { finalTxt += t + " "; pauses++; } else interim += t;
       }
-      host.querySelector("#trans").innerHTML = `<div>${finalTxt}<span style="color:var(--text-3)">${interim}</span></div>`;
+      host.querySelector("#trans").innerHTML = `<div>${esc(finalTxt)}<span style="color:var(--text-3)">${esc(interim)}</span></div>`;
     };
     rec.onerror = ev => { stopUI(host); toast("识别失败：" + ev.error, "err"); host.querySelector("#manualWrap").style.display = "block"; };
     rec.onend = () => { stopUI(host); const txt = finalTxt.trim(); if (txt) scoreIt(host, txt, Date.now() - startTime, pauses, "browser"); else toast("未识别到有效文本，本次不计分", "err"); };
@@ -310,7 +317,7 @@
       host.querySelector("#detail").innerHTML = `
         <div class="card card-pad" style="margin-top:14px;border-color:var(--warn);background:var(--warn-soft)">
           <b>未识别到与原文匹配的内容，本次不计分</b>
-          <div class="hint" style="margin:6px 0 0">识别文本：${hyp}</div>
+          <div class="hint" style="margin:6px 0 0">识别文本：${esc(hyp)}</div>
           <div class="hint" style="margin:4px 0 0">可以换个安静环境重录，或把你说的话手动转写后再评（手动只评内容）。</div>
         </div>`;
       toast("识别内容与原文不匹配，本次不计分", "err");

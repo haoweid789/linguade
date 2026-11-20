@@ -104,4 +104,4 @@ async def kt_predict(payload: dict):
     except RuntimeError as e:
         raise HTTPException(501, str(e))
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(502, "知识追踪预测失败：%s" % e)
+        raise HTTPException(*http_detail(e, "知识追踪预测失败"))

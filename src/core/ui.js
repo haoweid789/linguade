@@ -6,6 +6,17 @@
   const S = () => LD.Store.s;
   const fmtTime = t => t ? new Date(+t).toLocaleString("zh-CN") : "未知";
 
+  /* URL 协议白名单（2026-11-18 修复 M20）。
+     外部链接来自内容包 / 后端 / 资料库，可能是 javascript: 伪协议；esc() 只转义 &<>"，
+     拦不住协议本身，所以统一走这里。只放行 http / https 与 data:image/。 */
+  function safeUrl(u) {
+    const s = String(u == null ? "" : u).trim();
+    if (!s) return "about:blank";
+    if (/^https?:\/\//i.test(s)) return s;
+    if (/^data:image\//i.test(s)) return s;
+    return "about:blank";
+  }
+
   /* 网络错误 → 白话（学习者界面永不出现裸 HTTP 状态码；管理员诊断页另有原始细节） */
   function netErr(e) {
     const m = String((e && e.message) || e || "");
@@ -19,6 +30,9 @@
       if (n === 422) return "请求被后端拒绝（格式不对）";
       if (n === 400) return "请求被后端拒绝";
       if (n === 401 || n === 403) return "没有通过后端的身份验证";
+      if (n === 429) return "请求太频繁，请等几秒再试";
+      if (n === 408) return "请求超时，请重试";
+      if (n === 409) return "数据冲突，请刷新后重试";
       if (n >= 500) return "后端服务出错了，稍后再试";
       return "请求没有成功";
     }
@@ -250,14 +264,36 @@
       if (nf) nf.checked = !!c.notify;
       const gf = document.getElementById("cfgGamify");
       if (gf) gf.checked = c.gamify !== false;
+      const sc = document.getElementById("cfgSyncContent");
+      if (sc) sc.checked = c.syncContent === true;
       paintContentReports();
       paintBackupStatus();
       paintHealth();
       drawer.classList.add("show");
       mask.classList.add("show");
     };
-    const close = () => { drawer.classList.remove("show"); mask.classList.remove("show"); };
-    document.getElementById("settingsBtn").onclick = open;
+    const close = () => {
+      drawer.classList.remove("show"); mask.classList.remove("show");
+      drawer.removeAttribute("aria-hidden");
+      /* M25：归还焦点 */
+      if (drawer._lastFocus) { try { drawer._lastFocus.focus(); } catch (e) { } drawer._lastFocus = null; }
+    };
+    /* M25：Esc 关闭 + Tab 焦点陷阱 */
+    drawer.addEventListener("keydown", e => {
+      if (e.key === "Escape") { close(); return; }
+      if (e.key !== "Tab") return;
+      const focusables = drawer.querySelectorAll("button, input, select, textarea, a[href], [tabindex]:not([tabindex='-1'])");
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    document.getElementById("settingsBtn").onclick = () => {
+      drawer._lastFocus = document.activeElement;
+      open();
+      const first = drawer.querySelector("button, input, select, a[href]");
+      if (first) { try { first.focus(); } catch (e) { } }
+    };
     document.getElementById("closeDrawer").onclick = close;
     mask.onclick = close;
 
@@ -300,6 +336,18 @@
           if (p === "granted") { S().cfg.notify = true; LD.Store.save(); toast("提醒已开启", "ok"); }
           else { notifyEl.checked = false; toast("通知权限被拒绝，未开启提醒", "err"); }
         });
+      });
+    }
+
+    /* 云同步内容开关（H8）：默认不上传对话/作文，打开后才随快照上云 */
+    const syncContentEl = document.getElementById("cfgSyncContent");
+    if (syncContentEl) {
+      syncContentEl.addEventListener("change", () => {
+        S().cfg.syncContent = syncContentEl.checked;
+        LD.Store.save();
+        toast(syncContentEl.checked
+          ? "已开启：下次同步会把对话与作文一起上传（可在云同步中查看）"
+          : "已关闭：对话与作文只留在本机，不再上传", syncContentEl.checked ? "ok" : "ok");
       });
     }
 
@@ -413,6 +461,27 @@
 
   /* 外壳事件：导航（事件委托，兼容注册表动态渲染）/ 品牌 / 主题 / 同步 / 快捷键 */
   function bindShell() {
+    /* 本地存储写满横幅（2026-11-18 修复 H6）：save() 失败时显示，点导出后消失。
+       旧实现只在配额满时弹一次 toast，之后界面一切正常但数据悄悄不再增长。 */
+    const saveBanner = document.getElementById("saveFailBanner");
+    if (saveBanner) {
+      const refreshBanner = () => {
+        const failed = !!(LD.Store && LD.Store.saveFailed && LD.Store.saveFailed());
+        saveBanner.hidden = !failed;
+      };
+      window.addEventListener("ld:saved", refreshBanner);
+      document.getElementById("saveFailClose").onclick = () => { saveBanner.hidden = true; };
+      document.getElementById("saveFailExport").onclick = () => {
+        const blob = new Blob([LD.Store.exportData()], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "linguade-rescue-" + new Date().toISOString().slice(0, 10) + ".json";
+        a.click();
+        toast("备份已导出到下载目录，请保存到浏览器数据目录之外", "ok");
+      };
+      refreshBanner();
+    }
+
     const sidebar = document.getElementById("sidebar");
     if (sidebar) {
       sidebar.addEventListener("click", e => {
@@ -468,7 +537,7 @@
     };
 
     document.addEventListener("keydown", e => {
-      if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+      if (/^(TEXTAREA|INPUT|SELECT|BUTTON|A)$/.test(e.target.tagName) || e.target.isContentEditable) return;
       if (LD.router.current() !== "vocab" || e.ctrlKey || e.metaKey || e.altKey) return;
       const view = document.getElementById("view");
       if (e.code === "Space") {
@@ -873,6 +942,7 @@
     evidenceLabel: fwEvidenceLabel, attempt: c => c && c.attemptId
   };
   LD.UI = { toast, updateChips, bindSettings, bindShell, moduleTabs, netErr, bindReadingSerif,
-             registerAudio, unregisterAudio, registerSpeech, unregisterSpeech, pauseAllAudio };
+             registerAudio, unregisterAudio, registerSpeech, unregisterSpeech, pauseAllAudio,
+             safeUrl };
   LD.icon = icon;
 })();
