@@ -20,6 +20,7 @@ from .auth import router as auth_router
 from .config import settings
 from .core import router as core_router
 from .content import router as content_router
+from .examtext import router as examtext_router
 from .kt import router as kt_router
 from .models import SessionLocal, init_db
 from .ocr import router as ocr_router
@@ -117,6 +118,7 @@ app.include_router(auth_router)
 app.include_router(admin_router)
 app.include_router(core_router)
 app.include_router(content_router)
+app.include_router(examtext_router)
 app.include_router(ai_router)
 app.include_router(ocr_router)
 app.include_router(phoneme_router)

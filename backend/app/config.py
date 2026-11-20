@@ -68,6 +68,8 @@ class Settings(BaseSettings):
     session_days: int = 7
     # HTTPS 部署时置 1：会话 Cookie 带 Secure，浏览器不会在明文 HTTP 上发送
     cookie_secure: bool = False
+    # 考试题目文本库目录（2026-11-20）：默认 backend/data/exam-text，挂卷时可覆盖
+    exam_text_dir: str = ""
     # 可信反代网段（2026-11-18 修复 M6）：只有当 TCP 对端落在这个网段时，才信任
     # X-Real-IP / X-Forwarded-For。逗号分隔 CIDR；留空 = 一律不信任代理头（直连场景）。
     trusted_proxies: str = ""
