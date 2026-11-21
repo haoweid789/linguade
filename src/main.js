@@ -106,6 +106,11 @@
       if (LD.Backend && LD.Backend.probeHealth) {
         LD.Backend.probeHealth(1800).catch(() => {});
       }
+      /* 云端轮次（3.30.0 接线）：启动稍等探测完成后拉一次；未配置后端时是静默 no-op */
+      setTimeout(() => {
+        try { if (LD.Store.pullRoundFromCloud) LD.Store.pullRoundFromCloud("vocab").catch(() => {}); }
+        catch (e2) { /* 静默 */ }
+      }, 3000);
     } catch (e) { /* 探测失败不影响启动 */ }
 
     const check = LD.validateModules();

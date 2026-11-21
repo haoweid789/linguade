@@ -162,6 +162,16 @@ def _mock_backend(page):
     page.route("**/api/**", handler)
 
 
+def test_index_html_includes_examparse_outside_module_block():
+    """构建器会重写 index.html 的 modules:start/end 块：examparse.js 必须在块外，
+    否则任何一次 build 都会把它抹掉（3.30.0 曾因这个把切题器从页面里抹掉）。"""
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    tag = "src/core/examparse.js"
+    assert tag in html, "index.html 缺少 examparse.js"
+    end = html.index("<!--modules:end-->")
+    assert html.index(tag) > end, "examparse.js 必须在 modules:end 之后（块外），否则会被构建器抹掉"
+
+
 def test_examtext_honest_gradable_stat(page):
     """「可自动判分」只数有答案键的题：2 题里只有 1 题有键。"""
     _mock_backend(page)

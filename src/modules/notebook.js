@@ -17,7 +17,7 @@
   const abilityOf = w => ABILITY_OF[w.module] || (w.type && /词|词汇/.test(w.type) ? "vocab" : "grammar");
   const typeOf = w => w.type || "综合";
   /* 内部 type 字段（vocab / grammar …）只在数据层用，界面一律显示中文 */
-  const TYPE_LABEL = { vocab: "词汇", grammar: "语法", listening: "听力", reading: "阅读", speech: "口语", speaking: "口语", writing: "写作", diagnose: "诊断", chat: "对话", dictation: "听写", drill: "专项", "special.grammar": "语法专项", mockexam: "模考" };
+  const TYPE_LABEL = { vocab: "词汇", grammar: "语法", listening: "听力", reading: "阅读", speech: "口语", speaking: "口语", writing: "写作", diagnose: "诊断", chat: "对话", dictation: "听写", drill: "专项", "special.grammar": "语法专项", mockexam: "模考", examtext: "真题" };
   const typeLabel = t => TYPE_LABEL[String(t || "").toLowerCase()] || t || "综合";
   /* 模块名与类型说的是同一件事时（单词 / 词汇）只留一个标签 */
   const sameKind = (mod, t) => { const l = typeLabel(t); return l === mod || (mod === "单词" && l === "词汇") || ((mod === "句法纠错" || mod === "句法") && l === "语法"); };

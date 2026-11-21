@@ -349,6 +349,8 @@
 <script src="src/modules/ocrgrade.js"></script>
 <script src="src/modules/phonetics.js"></script>
 <!--modules:end-->
+<!-- core 库（非模块，构建器不改 modules 块）：examtext 的切题器依赖，必须在 examtext.js 之前加载 -->
+<script src="src/core/examparse.js"></script>
 <script src="src/auth.js"></script><!-- 账号门禁 + 管理员配置（仅在可连到同源 /api 时生效） -->
 <!--content-packs:start--><!--content-packs:end-->
 <script data-page-node-id="eIY3V17paihye2VI1lql68" src="src/main.js"></script>

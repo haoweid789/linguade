@@ -307,6 +307,21 @@
     const record = ok => {
       graded[q.n] = ok;
       window.LD.Store.logAnswer({ type: "examtext", ability: q.type === "mcq" ? "grammar" : "vocab", ok, ms: 3000, item: q.n, skill: "exam:" + (cur.id || "") });
+      /* 错题闭环（2026-11-21）：有答案键的题答错才进错题本；开放题 / 无键题无从判定，不进 */
+      if (!ok && q.answer) {
+        const stem = String(q.text || "").replace(/\s+/g, " ").trim().slice(0, 80);
+        const ansText = q.type === "mcq" && q.options && "abcde".indexOf(String(q.answer).charAt(0)) >= 0
+          ? q.options["abcde".indexOf(String(q.answer).charAt(0))]
+          : q.answer;
+        window.LD.Store.addWrong({
+          module: "真题库",
+          type: "examtext",
+          wrong: "第 " + q.n + " 题 · " + stem,
+          right: "答案：" + ansText,
+          why: "真题 " + (cur.exam || cur.id || "") + " · 启发式切题，复习时以原文页签为准",
+          sourceExam: cur.id || ""
+        });
+      }
     };
 
     if (isChoice) {

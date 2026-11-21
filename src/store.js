@@ -61,12 +61,50 @@
     contentReports: []  // 用户提交的词条纠错反馈：{de, fields, t}
   };
 
-  /* 设备标识：首次访问生成并立即落盘（后端契约的 open_id 必填字段） */
+  /* 设备标识：首次访问生成并立即落盘（后端契约的 open_id 必填字段）。
+     匿名模式下它就是云桶的 bearer 凭据——用 CSPRNG（crypto.randomUUID，128 位），
+     不再使用 Math.random 的 ~40 位熵。 */
   function ensureOpenId(state) {
     if (!state.open_id || state.open_id.length < 6) {
-      state.open_id = "ld-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+      const c = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : "";
+      state.open_id = c
+        ? "ld-" + c
+        : "ld-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
     }
     return state.open_id;
+  }
+
+  /* ---- 云端轮次的静默推送 / 删除（3.30.0 接线 /api/sync/round）----
+     都是最努力语义：后端未连、未登录、网络失败一律静默跳过，不打断练习主流程。
+     推送去抖 2.5s：每张卡答完都调 roundSave，不去抖会把调度快照打爆。 */
+  let _roundPushTimer = null;
+  function pushRoundDebounced(round) {
+    if (!round || !round.roundId) return;
+    clearTimeout(_roundPushTimer);
+    _roundPushTimer = setTimeout(() => {
+      const B = window.LD && window.LD.Backend;
+      if (!B || !B.ready() || !Store.s.open_id) return;
+      const base = String(B.base()).replace(/\/+$/, "");
+      fetch(base + "/api/sync/round", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          open_id: Store.s.open_id,
+          round_id: String(round.roundId).slice(0, 40),
+          module: String(round.module || "vocab").slice(0, 24),
+          payload: round
+        })
+      }).catch(() => { /* 静默：轮次上云失败不影响本机练习 */ });
+    }, 2500);
+  }
+  function dropRoundRemote(module, roundId) {
+    const B = window.LD && window.LD.Backend;
+    if (!B || !B.ready() || !Store.s.open_id) return;
+    const base = String(B.base()).replace(/\/+$/, "");
+    const q = "open_id=" + encodeURIComponent(Store.s.open_id)
+      + "&module=" + encodeURIComponent(String(module || "vocab").slice(0, 24))
+      + "&round_id=" + encodeURIComponent(String(roundId).slice(0, 40));
+    fetch(base + "/api/sync/round?" + q, { method: "DELETE" }).catch(() => { /* 静默 */ });
   }
 
   let state = null;
@@ -960,9 +998,33 @@
       if (patch && typeof patch === "object") Object.assign(cur, patch);
       cur.at = Date.now();
       save();
+      pushRoundDebounced(cur);          /* 云端轮次：保存后去抖推送（失败静默） */
       return cur;
     },
-    roundClear() { Store.s.vocabRound = null; save(); },
+    roundClear() {
+      const cur = Store.s.vocabRound;
+      Store.s.vocabRound = null;
+      save();
+      if (cur && cur.roundId) dropRoundRemote(cur.module, cur.roundId);   /* 放弃即清云端轮次（失败静默） */
+    },
+    /* ---- 云端轮次接线（2026-11-21）：/api/sync/round 推 / 拉 ----
+       触发点：roundSave 去抖推送；auth 登录回填 open_id 后 + 启动 3s 后各拉一次。
+       冲突口径：服务端 payload.at 比本机新才采纳（换设备续做场景），否则保留本机。 */
+    pullRoundFromCloud(module) {
+      const mod = String(module || "vocab");
+      const B = window.LD && window.LD.Backend;
+      if (!B || !B.ready() || !Store.s.open_id) return Promise.resolve(null);
+      const url = B.base().replace(/\/+$/, "") + "/api/sync/round?open_id="
+        + encodeURIComponent(Store.s.open_id) + "&module=" + encodeURIComponent(mod);
+      return fetch(url).then(r => (r.ok ? r.json() : null)).then(j => {
+        if (!j || !j.ok || !j.payload || typeof j.payload !== "object") return null;
+        const remote = j.payload, local = Store.s.vocabRound;
+        if (local && Number(local.at || 0) >= Number(remote.at || 0)) return local;
+        Store.s.vocabRound = remote;
+        save();
+        return remote;
+      }).catch(() => null);
+    },
     /* 回滚时剔除本轮写入的作答流水；ability/bkt/hlr 由 engine.rollbackRound 整份还原 */
     dropRoundLog(roundId) {
       if (!roundId) return 0;

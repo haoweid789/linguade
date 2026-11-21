@@ -1,6 +1,46 @@
 # CHANGELOG
 
-## [3.30.0] — 切题器大升级：3,614 题 / 可判分 +28% / 页面集成 bug 修复 / 全量测试首次全绿
+## [3.30.1] — 安全对抗自测 11 项 + 功能闭环（错题本 / 轮次云同步）
+
+来源：用户「不用做 3 做 12」——安全对抗套件 + 功能闭环接线。
+
+### 安全（对抗视角验证，全部通过）
+
+- 新增 `tests/test_security_adversarial.py` 11 项：从攻击者视角复跑 P0/P1/P2 防线——
+  IDOR 越权（声称他人 open_id 推/拉轮次与快照，服务端一律按登录者归属）、
+  exam-text 编码穿越变体（..%2F / %2e%2e / 双写 / 空字节）全部 404、
+  伪造 X-Real-IP / X-Forwarded-For 绕不过限速桶（对端非可信代理）、
+  会话 Cookie HttpOnly+SameSite=Lax（HTTPS 反代下自动 Secure）、
+  外部 Origin 拿不到 ACAO、SQL 风格用户名 / 超长密码（>1024）/ 错误邀请码全部拒绝。
+- **新增防线**：`main.py` 请求体上限中间件（Content-Length > 25MB → 413）——
+  uvicorn 默认不限 JSON body，一次超大 POST 可打满内存；25MB 覆盖最大合法载荷（音频 20MB）。
+- **open_id 熵修复**：`store.js` 设备标识改用 `crypto.randomUUID()`（128 位 CSPRNG），
+  匿名模式下它就是云桶的 bearer 凭据，不再用 Math.random 的 ~40 位。
+
+### 功能闭环
+
+- **真题库错题进错题本**：有答案键的题答错 → `Store.addWrong`（module=真题库 / type=examtext，
+  带题干、答案、出处）；无键题 / 开放题不进（无从判定）。错题本题型标签新增「真题」。
+- **轮次云同步接线**：`/api/sync/round` 前端接通——
+  `roundSave` 后去抖 2.5s 推送（失败静默，不打断练习）；
+  `roundClear` 尽力删除云端轮次；
+  登录回填 open_id 后与启动 3s 后各拉一次，**服务端 at 比本机新才采纳**（换设备续做），否则保留本机。
+
+### 修复（过程中发现）
+
+- **build.py 抹掉 core 脚本**：构建器会重写 index.html 的 `modules:start/end` 块，
+  examparse.js 的 script 标签放在块内被最后一次 build 抹掉（切题器再次从页面消失）。
+  已移到块外并加注释；`flow_v54` 新增静态守卫断言「examparse.js 必须在 modules:end 之后」。
+- `test_sync_api` 的轮次 upsert 断言原来数**全表** round_progress（隐含空表假设），
+  与新增对抗测试共用引擎库后误报；改为按 open_id 过滤。
+
+### 测试
+
+- 新增 `tests/flow_v55.py` 3 项：错题闭环（有键进/无键不进）、roundSave 去抖推送载荷、
+  pullRoundFromCloud 新旧裁决。
+- 全量回归 **424 passed / 0 failed / 0 error**（此前 409）。
+
+## [3.30.0] — 切题器大升级：3,614 题 / 可判分 +28% / 页面集成 bug 修复 / 全量测试首次全绿 — 切题器大升级：3,614 题 / 可判分 +28% / 页面集成 bug 修复 / 全量测试首次全绿
 
 来源：用户「尽量提高到 9 分」。
 

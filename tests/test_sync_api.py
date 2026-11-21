@@ -211,7 +211,8 @@ def test_round_progress_upsert_pull_and_drop():
             assert r.status_code == 200
             async with SessionLocal() as s:
                 n = (await s.execute(text(
-                    "SELECT COUNT(*) FROM round_progress WHERE module='vocab'"))).scalar()
+                    "SELECT COUNT(*) FROM round_progress WHERE module='vocab' AND open_id=:o"),
+                    {"o": oid})).scalar()
             assert n == 1, "同轮次 upsert 应覆盖而不是新增：%r" % n
 
             # 拉回应是最新一份

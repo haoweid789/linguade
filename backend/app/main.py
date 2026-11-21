@@ -114,6 +114,19 @@ if _origins:
     logging.getLogger("linguade.cors").info(
         "CORS origins=%s credentials=%s", _origins, _allow_credentials)
 
+
+@app.middleware("http")
+async def body_size_guard(request, call_next):
+    """请求体上限（2026-11-21 对抗自测补充）：FastAPI/uvicorn 默认不限制 JSON body 大小，
+    一次 1GB 的 POST 就能把进程内存打满。25MB 覆盖最大的合法载荷
+    （/api/ai/transcribe 音频 20MB + 开销）；分块上传（无 Content-Length）不受此检查，
+    各端点的 MAX_BYTES 兜底仍生效。"""
+    raw = request.headers.get("content-length") or ""
+    if raw.isdigit() and int(raw) > 25 * 1024 * 1024:
+        return JSONResponse({"detail": "请求体超过 25MB 上限"}, status_code=413)
+    return await call_next(request)
+
+
 app.include_router(auth_router)
 app.include_router(admin_router)
 app.include_router(core_router)

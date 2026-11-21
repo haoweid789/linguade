@@ -75,6 +75,8 @@
           LD.Store.s.diagnosed = !!me.diagnosed;               // 诊断状态以服务端为准
           LD.Store.save();
           localStorage.setItem("linguade.acct", me.open_id);
+          /* 云端轮次（3.30.0 接线）：登录后拉一次，比本机新才采纳（换设备续做） */
+          if (LD.Store.pullRoundFromCloud) LD.Store.pullRoundFromCloud("vocab").catch(() => {});
         }
         syncAccountUI();
         return true;
