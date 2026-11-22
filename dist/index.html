@@ -1284,6 +1284,40 @@ body.learn-sheet-open{overflow:hidden}
         <div class="hint" style="margin:0">目标越高，HLR 越早提醒复习、队列越密；仅调整提示阈值，不改变已有间隔记录。</div>
       </div>
 
+      <div class="cfg-group">
+        <div class="cfg-title">语音转写（本机直连，可选）</div>
+        <p class="hint">填 OpenAI 兼容的转写服务（OpenAI / Groq / SiliconFlow 等的 <code>/audio/transcriptions</code>）。录音由浏览器直接发到该服务，不经过本站后端；留空则依次回退到后端 Whisper → 浏览器识别 → 手动输入。</p>
+        <div class="form-row">
+          <label>服务地址</label>
+          <input id="cfgAsrApiBase" placeholder="https://api.openai.com/v1" type="text">
+        </div>
+        <div class="form-row">
+          <label>API Key</label>
+          <input id="cfgAsrApiKey" placeholder="sk-…（只存本机，导出文件不含）" type="password">
+        </div>
+        <div class="form-row">
+          <label>模型</label>
+          <input id="cfgAsrApiModel" placeholder="whisper-1" type="text">
+        </div>
+      </div>
+
+      <div class="cfg-group">
+        <div class="cfg-title">视觉模型（拍照批改 / 图片识别，本机直连）</div>
+        <p class="hint">填支持图片输入的 OpenAI 兼容模型（如 gpt-4o-mini / qwen-vl-max）。图片仅在点「开始识别」时从浏览器直发该模型，服务端不落盘；留空则只走后端通道。</p>
+        <div class="form-row">
+          <label>服务地址</label>
+          <input id="cfgDirectBase" placeholder="https://api.openai.com/v1" type="text">
+        </div>
+        <div class="form-row">
+          <label>API Key</label>
+          <input id="cfgDirectKey" placeholder="sk-…（只存本机，导出文件不含）" type="password">
+        </div>
+        <div class="form-row">
+          <label>模型</label>
+          <input id="cfgDirectModel" placeholder="gpt-4o-mini（需支持图片输入）" type="text">
+        </div>
+      </div>
+
       <div id="adminBox" hidden>
       <div class="divider"><span>AI 配置（仅管理员）</span></div>
       <p class="hint">保存到服务器，全站立即生效、无需重启；密钥以打码形式回显，浏览器拿不到原文。</p>
@@ -10424,7 +10458,7 @@ window.LD_PATH = [
       createdAt: Date.now()
     },
     open_id: "",          // 设备标识：后端契约必填字段（chat / interview / sync）
-    cfg: { apiBase: "", apiKey: "", model: "", backend: "", theme: "light", llmOn: false, notify: false, retention: 0.9, gamify: true, serifReading: false,
+    cfg: { apiBase: "", apiKey: "", model: "", asrBase: "", asrKey: "", asrModel: "whisper-1", backend: "", theme: "light", llmOn: false, notify: false, retention: 0.9, gamify: true, serifReading: false,
            /* 云同步隐私（2026-11-18 修复 H8）：默认**不上传**对话全文与作文正文 */
            syncContent: false },
     cards: {},          // 旧 SM-2 档案（v4 起只读，保留给沙盘/兼容；调度走 fsrs）
@@ -11298,7 +11332,7 @@ window.LD_PATH = [
       const copy = JSON.parse(JSON.stringify(Store.s));
       delete copy._export;
       /* 2026-11-18 修复 M21：导出文件会被用户分享/存盘，cfg.apiKey 是凭据，不能带出去 */
-      if (copy.cfg) { delete copy.cfg.apiKey; delete copy.cfg.apiBase; }
+      if (copy.cfg) { delete copy.cfg.apiKey; delete copy.cfg.apiBase; delete copy.cfg.asrKey; }
       const body = JSON.stringify(copy);
       copy._export = {
         app: "LinguaDE", version: copy.version || 3, exportedAt: Date.now(),
@@ -13915,6 +13949,14 @@ window.LD_PATH = [
       if (gf) gf.checked = c.gamify !== false;
       const sc = document.getElementById("cfgSyncContent");
       if (sc) sc.checked = c.syncContent === true;
+      /* 本机直连通道：语音转写 / 视觉模型（普通用户可填，不回显到日志） */
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v == null ? "" : String(v); };
+      setVal("cfgAsrApiBase", c.asrBase);
+      setVal("cfgAsrApiKey", c.asrKey);
+      setVal("cfgAsrApiModel", c.asrModel || "whisper-1");
+      setVal("cfgDirectBase", c.apiBase);
+      setVal("cfgDirectKey", c.apiKey);
+      setVal("cfgDirectModel", c.model);
       paintContentReports();
       paintBackupStatus();
       paintHealth();
@@ -13966,6 +14008,13 @@ window.LD_PATH = [
     bind("cfgDaily", "dailyMin", "profile");
     bind("cfgLang", "lang", "profile");
     bind("cfgExamDate", "examDate", "profile");
+    /* 本机直连：ASR（语音转写）与视觉模型（拍照批改）。Key 只存本机，导出/云同步都不带 */
+    bind("cfgAsrApiBase", "asrBase", "cfg");
+    bind("cfgAsrApiKey", "asrKey", "cfg");
+    bind("cfgAsrApiModel", "asrModel", "cfg");
+    bind("cfgDirectBase", "apiBase", "cfg");
+    bind("cfgDirectKey", "apiKey", "cfg");
+    bind("cfgDirectModel", "model", "cfg");
 
     const retention = document.getElementById("cfgRetention");
     if (retention) retention.addEventListener("input", () => {
@@ -16135,7 +16184,7 @@ window.LD_PATH = [
   }
   function routeFromHash() {
     const r = decodeURIComponent((location.hash || "").slice(1));
-    return r && (r === "home" || LD.Modules[r]) ? r : "";
+    return r && (r === "home" || LD.Modules[r] || LEGACY_ROUTE[r]) ? r : "";
   }
   window.addEventListener("hashchange", () => {
     const r = routeFromHash();
@@ -16478,8 +16527,16 @@ window.LD_PATH = [
   const secureContext = () => location.protocol !== "file:";
   const canCapture = () => mediaSupported() && secureContext();
 
-  /* 是否可以走后端录音转写 */
-  const canRecord = () => backendReady() && mediaSupported() && secureContext();
+  /* 本机直连转写（OpenAI 兼容 /audio/transcriptions）：设置里填了地址+Key 就能用，
+     不依赖本站后端。Key 只存本机，导出与云同步都不带。 */
+  const cfg = () => (window.LD.Store && LD.Store.s && LD.Store.s.cfg) || {};
+  const directReady = () => {
+    const c = cfg();
+    return !!(c.asrBase && c.asrKey);
+  };
+
+  /* 是否可以录音转写：后端 Whisper 或本机直连，任一可用即可 */
+  const canRecord = () => (backendReady() || directReady()) && mediaSupported() && secureContext();
 
   function pickMime() {
     const cands = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
@@ -16499,13 +16556,42 @@ window.LD_PATH = [
     });
   }
 
-  /* 停止录制并上传转写；返回 { text, confidence, source:"asr" } */
+  /* 本机直连转写：multipart POST {asrBase}/audio/transcriptions（OpenAI 兼容）。
+     30s 超时；失败由调用方决定回退后端还是转手动。 */
+  function transcribeDirect(blob, filename) {
+    const c = cfg();
+    const base = String(c.asrBase || "").replace(/\/+$/, "");
+    const fd = new FormData();
+    fd.append("file", blob, filename || "speech.webm");
+    fd.append("model", c.asrModel || "whisper-1");
+    fd.append("language", "de");
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 30000);
+    return fetch(base + "/audio/transcriptions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + c.asrKey },
+      body: fd,
+      signal: ctrl.signal
+    }).then(r => {
+      if (!r.ok) throw new Error("转写服务 HTTP " + r.status);
+      return r.json();
+    }).then(j => ({ text: String((j && j.text) || "").trim(), confidence: null, source: "asr-direct" }))
+      .finally(() => clearTimeout(timer));
+  }
+
+  /* 停止录制并转写：本机直连优先，失败回退后端 Whisper；返回 { text, confidence, source } */
   function stopAndTranscribe(handle) {
     return stopCapture(handle).then(blob => {
       const mime = handle.mime || "audio/webm";
-        const fmt = mime.indexOf("ogg") >= 0 ? "ogg" : mime.indexOf("mp4") >= 0 ? "mp4" : "webm";
-      return LD.Backend.transcribe(blob, "speech." + fmt)
+      const fmt = mime.indexOf("ogg") >= 0 ? "ogg" : mime.indexOf("mp4") >= 0 ? "mp4" : "webm";
+      const name = "speech." + fmt;
+      const viaBackend = () => LD.Backend.transcribe(blob, name)
         .then(j => ({ text: (j && j.text) || "", confidence: j && j.confidence, source: "asr" }));
+      if (directReady()) {
+        return transcribeDirect(blob, name)
+          .catch(() => (backendReady() ? viaBackend() : Promise.reject(new Error("本机转写失败，且未配置后端 Whisper"))));
+      }
+      return viaBackend();
     });
   }
 
@@ -16520,7 +16606,7 @@ window.LD_PATH = [
     });
   }
 
-  LD.ASR = { canRecord, canCapture, createRecorder, stopCapture, stopAndTranscribe, backendReady, mediaSupported, secureContext, pickMime };
+  LD.ASR = { canRecord, canCapture, createRecorder, stopCapture, stopAndTranscribe, transcribeDirect, directReady, backendReady, mediaSupported, secureContext, pickMime };
 })();
 
 </script>
@@ -18835,12 +18921,18 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       }
       const browserAsr = !!(window.SpeechRecognition || window.webkitSpeechRecognition) && /^https?:$/.test(location.protocol);
       const asrReady = !!(window.LD.ASR && LD.ASR.canRecord());
+      const directAsr = !!(window.LD.ASR && LD.ASR.directReady && LD.ASR.directReady());
       const localCapture = !!(window.LD.ASR && LD.ASR.canCapture && LD.ASR.canCapture());
       const hs = (window.LD.Backend && LD.Backend.healthState) ? LD.Backend.healthState() : "off";
-      const mode = hs === "unknown" ? "checking" : asrReady ? "auto" : browserAsr ? "browser" : localCapture ? "record" : "manual";
+      /* 本机直连配了就立即算就绪，不再等后端探测（没配后端时旧逻辑会停在「检测中」） */
+      const mode = directAsr || (hs !== "unknown" && asrReady) ? "auto"
+        : hs === "unknown" ? "checking"
+        : browserAsr ? "browser" : localCapture ? "record" : "manual";
       const modeText = {
         checking: "正在检测后端通道…（若后端已部署，几秒后这里会变成「就绪」）",
-        auto: "华为云/后端 Whisper 转写已就绪：录音 → 转写 → 内容分 + 音素近似发音分。",
+        auto: directAsr
+          ? "本机直连转写已就绪：录音 → 直发你配置的转写服务 → 内容分 + 音素近似发音分。"
+          : "华为云/后端 Whisper 转写已就绪：录音 → 转写 → 内容分 + 音素近似发音分。",
         browser: "浏览器语音识别：识别文本后评分；识别依赖云端时断网会失效。",
         record: "当前环境只能本地录音回放：请先录音回听，再手动转写文本评分；不声称自动评估发音。",
         manual: "当前环境无法录音：只能手动输入文本，评分为内容分，不评你的实际发音。"
@@ -19016,7 +19108,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     mrec = null;
     host.querySelector("#micHint").textContent = "正在转写……";
     window.LD.ASR.stopAndTranscribe(h)
-      .then(r => { stopUI(host); useText(host, r.text, Date.now() - startTime, 2, "whisper"); })
+      .then(r => { stopUI(host); useText(host, r.text, Date.now() - startTime, 2, r.source === "asr-direct" ? "asr-direct" : "whisper"); })
       .catch(e => {
         stopUI(host);
         toast("转写失败：" + e.message, "err");
@@ -24513,6 +24605,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           </div>
         </div>
 
+        ${(window.LD.Backend && LD.Backend.visionState && LD.Backend.visionState() === "off") ? NO_CHANNEL_TPL : ""}
         <div id="ocrOut"></div>
 
         <div class="card card-pad" style="background:var(--panel-2)">
@@ -24577,7 +24670,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <div class="hint" style="margin:0 0 10px">手写/印刷体识别需要 AI 通道：下面任意一条配置都可以。识别本身是本地无依赖的，缺的只是「读图」这一步。</div>
         <div class="hint" style="margin:0 0 6px"><b>① 后端视觉大模型</b>：设置 <code>LINGUADE_LLM_BASE_URL</code> + <code>LINGUADE_LLM_API_KEY</code>，模型需支持图片输入</div>
         <div class="hint" style="margin:0 0 6px"><b>② 华为云手写 OCR</b>：<code>LINGUADE_OCR_BASE_URL</code> / <code>OCR_PROJECT_ID</code> / <code>OCR_AK</code> / <code>OCR_SK</code> 四项填齐</div>
-        <div class="hint" style="margin:0"><b>③ 浏览器直连</b>：在「设置 → 大模型」里填 API 地址与 Key</div>
+        <div class="hint" style="margin:0"><b>③ 本机直连（推荐个人使用）</b>：设置 → <b>视觉模型（拍照批改 / 图片识别，本机直连）</b>，填 API 地址 + Key + 支持图片的模型名</div>
       </div>`;
 
   function run(host, ctx) {

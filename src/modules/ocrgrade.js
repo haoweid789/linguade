@@ -55,6 +55,7 @@
           </div>
         </div>
 
+        ${(window.LD.Backend && LD.Backend.visionState && LD.Backend.visionState() === "off") ? NO_CHANNEL_TPL : ""}
         <div id="ocrOut"></div>
 
         <div class="card card-pad" style="background:var(--panel-2)">
@@ -119,7 +120,7 @@
         <div class="hint" style="margin:0 0 10px">手写/印刷体识别需要 AI 通道：下面任意一条配置都可以。识别本身是本地无依赖的，缺的只是「读图」这一步。</div>
         <div class="hint" style="margin:0 0 6px"><b>① 后端视觉大模型</b>：设置 <code>LINGUADE_LLM_BASE_URL</code> + <code>LINGUADE_LLM_API_KEY</code>，模型需支持图片输入</div>
         <div class="hint" style="margin:0 0 6px"><b>② 华为云手写 OCR</b>：<code>LINGUADE_OCR_BASE_URL</code> / <code>OCR_PROJECT_ID</code> / <code>OCR_AK</code> / <code>OCR_SK</code> 四项填齐</div>
-        <div class="hint" style="margin:0"><b>③ 浏览器直连</b>：在「设置 → 大模型」里填 API 地址与 Key</div>
+        <div class="hint" style="margin:0"><b>③ 本机直连（推荐个人使用）</b>：设置 → <b>视觉模型（拍照批改 / 图片识别，本机直连）</b>，填 API 地址 + Key + 支持图片的模型名</div>
       </div>`;
 
   function run(host, ctx) {

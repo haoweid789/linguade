@@ -16,7 +16,7 @@
       createdAt: Date.now()
     },
     open_id: "",          // 设备标识：后端契约必填字段（chat / interview / sync）
-    cfg: { apiBase: "", apiKey: "", model: "", backend: "", theme: "light", llmOn: false, notify: false, retention: 0.9, gamify: true, serifReading: false,
+    cfg: { apiBase: "", apiKey: "", model: "", asrBase: "", asrKey: "", asrModel: "whisper-1", backend: "", theme: "light", llmOn: false, notify: false, retention: 0.9, gamify: true, serifReading: false,
            /* 云同步隐私（2026-11-18 修复 H8）：默认**不上传**对话全文与作文正文 */
            syncContent: false },
     cards: {},          // 旧 SM-2 档案（v4 起只读，保留给沙盘/兼容；调度走 fsrs）
@@ -890,7 +890,7 @@
       const copy = JSON.parse(JSON.stringify(Store.s));
       delete copy._export;
       /* 2026-11-18 修复 M21：导出文件会被用户分享/存盘，cfg.apiKey 是凭据，不能带出去 */
-      if (copy.cfg) { delete copy.cfg.apiKey; delete copy.cfg.apiBase; }
+      if (copy.cfg) { delete copy.cfg.apiKey; delete copy.cfg.apiBase; delete copy.cfg.asrKey; }
       const body = JSON.stringify(copy);
       copy._export = {
         app: "LinguaDE", version: copy.version || 3, exportedAt: Date.now(),

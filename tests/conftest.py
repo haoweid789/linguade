@@ -136,7 +136,7 @@ def page(browser, site_url, errors):
 
     pg.on("console", _on_console)
     pg.goto(site_url + "/index.html")
-    pg.wait_for_selector(".nav-item", timeout=10000)
+    pg.wait_for_selector(".nav-item", timeout=20000)   # 全量跑几百个用例后浏览器变慢，10s 偶尔不够（setup 抖动）
     yield pg
     ctx.close()
 

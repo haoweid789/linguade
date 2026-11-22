@@ -86,12 +86,18 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       }
       const browserAsr = !!(window.SpeechRecognition || window.webkitSpeechRecognition) && /^https?:$/.test(location.protocol);
       const asrReady = !!(window.LD.ASR && LD.ASR.canRecord());
+      const directAsr = !!(window.LD.ASR && LD.ASR.directReady && LD.ASR.directReady());
       const localCapture = !!(window.LD.ASR && LD.ASR.canCapture && LD.ASR.canCapture());
       const hs = (window.LD.Backend && LD.Backend.healthState) ? LD.Backend.healthState() : "off";
-      const mode = hs === "unknown" ? "checking" : asrReady ? "auto" : browserAsr ? "browser" : localCapture ? "record" : "manual";
+      /* 本机直连配了就立即算就绪，不再等后端探测（没配后端时旧逻辑会停在「检测中」） */
+      const mode = directAsr || (hs !== "unknown" && asrReady) ? "auto"
+        : hs === "unknown" ? "checking"
+        : browserAsr ? "browser" : localCapture ? "record" : "manual";
       const modeText = {
         checking: "正在检测后端通道…（若后端已部署，几秒后这里会变成「就绪」）",
-        auto: "华为云/后端 Whisper 转写已就绪：录音 → 转写 → 内容分 + 音素近似发音分。",
+        auto: directAsr
+          ? "本机直连转写已就绪：录音 → 直发你配置的转写服务 → 内容分 + 音素近似发音分。"
+          : "华为云/后端 Whisper 转写已就绪：录音 → 转写 → 内容分 + 音素近似发音分。",
         browser: "浏览器语音识别：识别文本后评分；识别依赖云端时断网会失效。",
         record: "当前环境只能本地录音回放：请先录音回听，再手动转写文本评分；不声称自动评估发音。",
         manual: "当前环境无法录音：只能手动输入文本，评分为内容分，不评你的实际发音。"
@@ -267,7 +273,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     mrec = null;
     host.querySelector("#micHint").textContent = "正在转写……";
     window.LD.ASR.stopAndTranscribe(h)
-      .then(r => { stopUI(host); useText(host, r.text, Date.now() - startTime, 2, "whisper"); })
+      .then(r => { stopUI(host); useText(host, r.text, Date.now() - startTime, 2, r.source === "asr-direct" ? "asr-direct" : "whisper"); })
       .catch(e => {
         stopUI(host);
         toast("转写失败：" + e.message, "err");

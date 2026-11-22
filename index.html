@@ -157,6 +157,40 @@
         <div class="hint" style="margin:0">目标越高，HLR 越早提醒复习、队列越密；仅调整提示阈值，不改变已有间隔记录。</div>
       </div>
 
+      <div class="cfg-group">
+        <div class="cfg-title">语音转写（本机直连，可选）</div>
+        <p class="hint">填 OpenAI 兼容的转写服务（OpenAI / Groq / SiliconFlow 等的 <code>/audio/transcriptions</code>）。录音由浏览器直接发到该服务，不经过本站后端；留空则依次回退到后端 Whisper → 浏览器识别 → 手动输入。</p>
+        <div class="form-row">
+          <label>服务地址</label>
+          <input id="cfgAsrApiBase" placeholder="https://api.openai.com/v1" type="text">
+        </div>
+        <div class="form-row">
+          <label>API Key</label>
+          <input id="cfgAsrApiKey" placeholder="sk-…（只存本机，导出文件不含）" type="password">
+        </div>
+        <div class="form-row">
+          <label>模型</label>
+          <input id="cfgAsrApiModel" placeholder="whisper-1" type="text">
+        </div>
+      </div>
+
+      <div class="cfg-group">
+        <div class="cfg-title">视觉模型（拍照批改 / 图片识别，本机直连）</div>
+        <p class="hint">填支持图片输入的 OpenAI 兼容模型（如 gpt-4o-mini / qwen-vl-max）。图片仅在点「开始识别」时从浏览器直发该模型，服务端不落盘；留空则只走后端通道。</p>
+        <div class="form-row">
+          <label>服务地址</label>
+          <input id="cfgDirectBase" placeholder="https://api.openai.com/v1" type="text">
+        </div>
+        <div class="form-row">
+          <label>API Key</label>
+          <input id="cfgDirectKey" placeholder="sk-…（只存本机，导出文件不含）" type="password">
+        </div>
+        <div class="form-row">
+          <label>模型</label>
+          <input id="cfgDirectModel" placeholder="gpt-4o-mini（需支持图片输入）" type="text">
+        </div>
+      </div>
+
       <div id="adminBox" hidden>
       <div class="divider"><span>AI 配置（仅管理员）</span></div>
       <p class="hint">保存到服务器，全站立即生效、无需重启；密钥以打码形式回显，浏览器拿不到原文。</p>

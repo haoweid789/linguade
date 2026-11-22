@@ -266,6 +266,14 @@
       if (gf) gf.checked = c.gamify !== false;
       const sc = document.getElementById("cfgSyncContent");
       if (sc) sc.checked = c.syncContent === true;
+      /* 本机直连通道：语音转写 / 视觉模型（普通用户可填，不回显到日志） */
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v == null ? "" : String(v); };
+      setVal("cfgAsrApiBase", c.asrBase);
+      setVal("cfgAsrApiKey", c.asrKey);
+      setVal("cfgAsrApiModel", c.asrModel || "whisper-1");
+      setVal("cfgDirectBase", c.apiBase);
+      setVal("cfgDirectKey", c.apiKey);
+      setVal("cfgDirectModel", c.model);
       paintContentReports();
       paintBackupStatus();
       paintHealth();
@@ -317,6 +325,13 @@
     bind("cfgDaily", "dailyMin", "profile");
     bind("cfgLang", "lang", "profile");
     bind("cfgExamDate", "examDate", "profile");
+    /* 本机直连：ASR（语音转写）与视觉模型（拍照批改）。Key 只存本机，导出/云同步都不带 */
+    bind("cfgAsrApiBase", "asrBase", "cfg");
+    bind("cfgAsrApiKey", "asrKey", "cfg");
+    bind("cfgAsrApiModel", "asrModel", "cfg");
+    bind("cfgDirectBase", "apiBase", "cfg");
+    bind("cfgDirectKey", "apiKey", "cfg");
+    bind("cfgDirectModel", "model", "cfg");
 
     const retention = document.getElementById("cfgRetention");
     if (retention) retention.addEventListener("input", () => {

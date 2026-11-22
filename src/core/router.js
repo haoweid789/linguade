@@ -710,7 +710,7 @@
   }
   function routeFromHash() {
     const r = decodeURIComponent((location.hash || "").slice(1));
-    return r && (r === "home" || LD.Modules[r]) ? r : "";
+    return r && (r === "home" || LD.Modules[r] || LEGACY_ROUTE[r]) ? r : "";
   }
   window.addEventListener("hashchange", () => {
     const r = routeFromHash();

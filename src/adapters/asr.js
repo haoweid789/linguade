@@ -14,8 +14,16 @@
   const secureContext = () => location.protocol !== "file:";
   const canCapture = () => mediaSupported() && secureContext();
 
-  /* 是否可以走后端录音转写 */
-  const canRecord = () => backendReady() && mediaSupported() && secureContext();
+  /* 本机直连转写（OpenAI 兼容 /audio/transcriptions）：设置里填了地址+Key 就能用，
+     不依赖本站后端。Key 只存本机，导出与云同步都不带。 */
+  const cfg = () => (window.LD.Store && LD.Store.s && LD.Store.s.cfg) || {};
+  const directReady = () => {
+    const c = cfg();
+    return !!(c.asrBase && c.asrKey);
+  };
+
+  /* 是否可以录音转写：后端 Whisper 或本机直连，任一可用即可 */
+  const canRecord = () => (backendReady() || directReady()) && mediaSupported() && secureContext();
 
   function pickMime() {
     const cands = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
@@ -35,13 +43,42 @@
     });
   }
 
-  /* 停止录制并上传转写；返回 { text, confidence, source:"asr" } */
+  /* 本机直连转写：multipart POST {asrBase}/audio/transcriptions（OpenAI 兼容）。
+     30s 超时；失败由调用方决定回退后端还是转手动。 */
+  function transcribeDirect(blob, filename) {
+    const c = cfg();
+    const base = String(c.asrBase || "").replace(/\/+$/, "");
+    const fd = new FormData();
+    fd.append("file", blob, filename || "speech.webm");
+    fd.append("model", c.asrModel || "whisper-1");
+    fd.append("language", "de");
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 30000);
+    return fetch(base + "/audio/transcriptions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + c.asrKey },
+      body: fd,
+      signal: ctrl.signal
+    }).then(r => {
+      if (!r.ok) throw new Error("转写服务 HTTP " + r.status);
+      return r.json();
+    }).then(j => ({ text: String((j && j.text) || "").trim(), confidence: null, source: "asr-direct" }))
+      .finally(() => clearTimeout(timer));
+  }
+
+  /* 停止录制并转写：本机直连优先，失败回退后端 Whisper；返回 { text, confidence, source } */
   function stopAndTranscribe(handle) {
     return stopCapture(handle).then(blob => {
       const mime = handle.mime || "audio/webm";
-        const fmt = mime.indexOf("ogg") >= 0 ? "ogg" : mime.indexOf("mp4") >= 0 ? "mp4" : "webm";
-      return LD.Backend.transcribe(blob, "speech." + fmt)
+      const fmt = mime.indexOf("ogg") >= 0 ? "ogg" : mime.indexOf("mp4") >= 0 ? "mp4" : "webm";
+      const name = "speech." + fmt;
+      const viaBackend = () => LD.Backend.transcribe(blob, name)
         .then(j => ({ text: (j && j.text) || "", confidence: j && j.confidence, source: "asr" }));
+      if (directReady()) {
+        return transcribeDirect(blob, name)
+          .catch(() => (backendReady() ? viaBackend() : Promise.reject(new Error("本机转写失败，且未配置后端 Whisper"))));
+      }
+      return viaBackend();
     });
   }
 
@@ -56,5 +93,5 @@
     });
   }
 
-  LD.ASR = { canRecord, canCapture, createRecorder, stopCapture, stopAndTranscribe, backendReady, mediaSupported, secureContext, pickMime };
+  LD.ASR = { canRecord, canCapture, createRecorder, stopCapture, stopAndTranscribe, transcribeDirect, directReady, backendReady, mediaSupported, secureContext, pickMime };
 })();

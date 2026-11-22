@@ -158,8 +158,9 @@ def test_examtext_legacy_route_redirects_to_mockexam(page):
     """旧 #examtext 路由（书签/旧链接）重定向到全真模考的真题演练，不白屏。"""
     _mock_backend(page)
     _use_mock_backend(page)
-    goto(page, "mockexam")
-    page.wait_for_timeout(1000)
+    goto(page, "home")
+    page.evaluate("() => { location.hash = '#examtext'; }")
+    page.wait_for_timeout(1200)
     assert page.evaluate("() => window.LD.router.current()") == "mockexam"
     assert page.locator("#mxExamTextCard").count() == 1, "重定向后应落在真题演练卡片"
 
