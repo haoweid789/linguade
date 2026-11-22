@@ -33,7 +33,8 @@
   const LEGACY_ROUTE = {
     drill: { route: "special", payload: { tab: "translate", sub: "grammar" } },
     german: { route: "vocab" },
-    aipractice: { route: "home" }
+    aipractice: { route: "home" },
+    examtext: { route: "mockexam", payload: { tab: "examtext" } }
   };
   function iconOf(m) {
     const p = ICON_PATHS[m.route];

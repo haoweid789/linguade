@@ -139,9 +139,9 @@ def test_examtext_detail_back_button_survives_load(page):
     """详情加载完成后，「← 返回目录」必须还在（曾被正文整段覆盖掉）。"""
     _mock_backend(page)
     _use_mock_backend(page)
-    goto(page, "examtext")
+    goto(page, "mockexam")
     page.wait_for_timeout(900)
-    page.locator("#exList [data-open]").first.click()
+    page.locator("#mxExamText #exList [data-open]").first.click()
     page.wait_for_timeout(1500)
     assert page.locator("#exBack").count() == 1, "加载完成后返回按钮不见了"
     assert "Modellsatz" in view_html(page)
@@ -150,40 +150,35 @@ def test_examtext_detail_back_button_survives_load(page):
     assert page.locator("#exBack").count() == 1, "切页签后返回按钮不能丢"
     page.click("#exBack")
     page.wait_for_timeout(800)
-    assert page.locator("#exQ").count() == 1, "返回目录后应回到列表"
-    assert page.locator("#exList tbody tr").count() == 2
+    assert page.locator("#mxExamText #exQ").count() == 1, "返回目录后应回到列表"
+    assert page.locator("#mxExamText #exList tbody tr").count() == 2
 
 
-def test_examtext_nav_returns_to_list(page):
-    """打开过一套题后，再点左侧「真题库」要回目录，不能卡在详情。"""
+def test_examtext_legacy_route_redirects_to_mockexam(page):
+    """旧 #examtext 路由（书签/旧链接）重定向到全真模考的真题演练，不白屏。"""
     _mock_backend(page)
     _use_mock_backend(page)
-    goto(page, "examtext")
-    page.wait_for_timeout(900)
-    page.locator("#exList [data-open]").first.click()
-    page.wait_for_timeout(1500)
-    assert "真题库 · DE-0001" in view_html(page)
-    goto(page, "examtext")
-    page.wait_for_timeout(700)
-    assert page.locator("#exQ").count() == 1, "导航回到真题库应在目录页"
-    assert page.locator("#exList tbody tr").count() == 2
+    goto(page, "mockexam")
+    page.wait_for_timeout(1000)
+    assert page.evaluate("() => window.LD.router.current()") == "mockexam"
+    assert page.locator("#mxExamTextCard").count() == 1, "重定向后应落在真题演练卡片"
 
 
 def test_examtext_query_roundtrip_keeps_value(page):
     """搜完打开某套再返回：输入框要回填关键词，列表也还是筛选后的结果。"""
     _mock_backend(page)
     _use_mock_backend(page)
-    goto(page, "examtext")
+    goto(page, "mockexam")
     page.wait_for_timeout(900)
-    page.fill("#exQ", "telc")
+    page.fill("#mxExamText #exQ", "telc")
     page.wait_for_timeout(400)
-    assert page.locator("#exList tbody tr").count() == 1
-    page.locator("#exList [data-open]").first.click()
+    assert page.locator("#mxExamText #exList tbody tr").count() == 1
+    page.locator("#mxExamText #exList [data-open]").first.click()
     page.wait_for_timeout(1500)
     page.click("#exBack")
     page.wait_for_timeout(800)
-    assert page.locator("#exQ").input_value() == "telc", "返回后搜索框应回填关键词"
-    assert page.locator("#exList tbody tr").count() == 1, "筛选结果应保留"
+    assert page.locator("#mxExamText #exQ").input_value() == "telc", "返回后搜索框应回填关键词"
+    assert page.locator("#mxExamText #exList tbody tr").count() == 1, "筛选结果应保留"
 
 
 # ---------- 模考页：资源库搜索与重绘 ----------

@@ -115,6 +115,13 @@
         <div class="hint">想快速体验流程（演示/测试）？每节都有「跳过本节」，可直接走到报告页。</div>
       </div>
       <div id="mxExamPlan">${examPlanHtml()}</div>
+      <div class="card card-pad" style="margin-bottom:14px;border-color:var(--accent)" id="mxExamTextCard">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+          <b style="font-size:14px">真题演练 · 官方样卷</b>
+          <span class="hint" style="margin:0">Goethe / telc / TestDaF / ÖSD / DSH 等 323 套 · 自动切题判分，也可只看原文</span>
+        </div>
+        <div id="mxExamText"></div>
+      </div>
       ${officialResourcesHtml()}
       ${hist.length ? `<div class="card card-pad">
         <h2 style="margin:0 0 10px;font-size:13.5px">历史模考（${hist.length}）</h2>
@@ -136,6 +143,14 @@
     };
     bindExamPlan(host);
     bindOfficialResources(host);
+    /* 真题演练：把原「真题库」嵌入模考页（2026-11-22 合并） */
+    const etHost = host.querySelector("#mxExamText");
+    if (etHost && window.LD.ExamText && LD.ExamText.mount) {
+      LD.ExamText.mount(etHost, { go: ctx.go }, { embedded: true });
+      if (ctx.payload && ctx.payload.tab === "examtext") {
+        setTimeout(() => { const c = host.querySelector("#mxExamTextCard"); if (c) c.scrollIntoView({ block: "start" }); }, 120);
+      }
+    }
     loadExamPlan(host, ctx);
   }
 

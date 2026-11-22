@@ -1,5 +1,6 @@
-/* LinguaDE · 真题库（2026-11-20）
- * 数据源：backend/data/exam-text（325 套官方公开样卷的文字提取，后端懒加载）
+/* LinguaDE · 真题演练（2026-11-20；2026-11-22 并入全真模考）
+ * 数据源：backend/data/exam-text（323 套官方公开样卷的文字提取，后端懒加载）
+ * 本文件是 core 库（不是路由模块）：由全真模考以嵌入方式挂载，LD.ExamText.mount()。
  *
  * 两个页签：
  *   ① 题目练习 —— LD.ExamParse 启发式切题；能识别选项/空格的自动判分，其余标「开放题」自评
@@ -14,20 +15,19 @@
 
   let cat = "", q = "", list = [], loading = false;
   let cur = null, tab = "quiz", questions = [], idx = 0, answers = {}, graded = {};
+  let embedded = false;   /* 嵌入全真模考：不走路由，页内返回列表 */
   /* 只有本模块自己「点开一套题」时才进详情；从左侧导航/路由再进真题库一律回目录。
      否则打开过一套题后，cur 一直挂着，点导航也回不到搜索列表（只能找页内「返回目录」）。 */
   let holdDetail = false;
 
-  const Mod = {
-    title: "真题库",
-    desc: "325 套官方公开样卷文字库：按考试浏览、自动切题判分、原文对照",
-    render(host, ctx) {
-      window.LD.Store.visit("examtext");
-      if (cur && holdDetail) { holdDetail = false; return renderDetail(host, ctx); }
-      cur = null;          /* 导航进入 → 清掉详情态，回到目录 */
-      renderList(host, ctx);
-    }
-  };
+  /* 挂载入口：全真模考把真题演练嵌进自己的页面。
+     opts.embedded=true 时不写路由、不显示大页头，返回按钮回到嵌入列表。 */
+  function mount(host, ctx, opts) {
+    if (!host) return;
+    embedded = !!(opts && opts.embedded);
+    if (cur) return renderDetail(host, ctx);   /* 模考页重绘时保留当前套题 */
+    renderList(host, ctx);
+  }
 
   function api(path) {
     const base = (window.LD.Backend && LD.Backend.base) ? String(LD.Backend.base()).replace(/\/+$/, "") : "";
@@ -40,9 +40,12 @@
   /* ---------------- 列表 ---------------- */
 
   function renderList(host, ctx) {
+    const head = embedded
+      ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="font-size:14px">官方样卷真题</b><span class="hint" style="margin:0">按考试挑选，点开自动切题判分，也可只看原文</span></div>`
+      : `<div class="page-head"><h1>真题库</h1>
+        <p>323 套官方公开样卷的文字全文（Goethe / telc / TestDaF / ÖSD / DSH 等 15 类）。按考试挑选，点开可自动切题判分，也可只看原文。</p></div>`;
     host.innerHTML = `
-      <div class="page-head"><h1>真题库</h1>
-        <p>325 套官方公开样卷的文字全文（Goethe / telc / TestDaF / ÖSD / DSH 等 15 类）。按考试挑选，点开可自动切题判分，也可只看原文。</p></div>
+      ${head}
       <div class="card card-pad" style="margin-bottom:14px;border-color:var(--accent)">
         <div class="hint" style="margin:0"><b>请先读这段</b>：文本由官方公开样卷 PDF 逐页提取，版权归各命题机构，仅供个人备考与教学研究，不得转载或商用。切题是启发式（识别题号/选项/空格），<b>双栏与表格题可能识别不全</b>，作答结果仅供参考，一切以原文为准。</div>
       </div>
@@ -108,6 +111,15 @@
     qEl.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { q = qEl.value.trim(); paint(); }, 150); };
 
     if (list.length) { paint(); return; }
+    /* 后端未就绪就不发请求：离线/静态托管时给明确提示，也不在控制台留 404。
+       就绪探测通过后自动重试一次（生产同源部署首屏可能还没探完）。 */
+    const B = window.LD.Backend;
+    if (!B || !B.ready || !B.ready()) {
+      statEl.textContent = "未连接后端，无法读取题目库";
+      listEl.innerHTML = `<div class="empty"><div class="big">⚠</div><strong>读不到题目库</strong><p>当前没有可用的后端通道。请在设置里配置后端地址，或用 Same-Origin 反代部署；配置后本页会自动重试。</p></div>`;
+      if (B && B.probeHealth) B.probeHealth(1500).then(ok => { if (ok) renderList(host, ctx); }).catch(() => {});
+      return;
+    }
     statEl.textContent = "正在读取目录…";
     api("/api/exam-text").then(j => {
       list = (j && j.items) || [];
@@ -135,23 +147,28 @@
     cur = { id };
     idx = 0; answers = {}; graded = {}; questions = [];
     tab = "quiz";
+    if (embedded) return renderDetail(host, ctx);   /* 嵌入：原地进详情，不动路由 */
     holdDetail = true;   /* 让紧接着的 render 进详情，而不是回目录 */
     window.LD.router.go("examtext");
   }
 
   function pageHead(id) {
-    return `<div class="page-head"><h1>真题库 · ${esc(id)}</h1>
-        <p><button type="button" class="inline-link" id="exBack">← 返回目录</button></p></div>`;
+    return `<div class="page-head"><h1>真题演练 · ${esc(id)}</h1>
+        <p><button type="button" class="inline-link" id="exBack">${embedded ? "← 返回真题列表" : "← 返回目录"}</button></p></div>`;
   }
-  function bindBack(host) {
+  function bindBack(host, ctx) {
     const b = host.querySelector("#exBack");
-    if (b) b.onclick = () => { cur = null; holdDetail = false; window.LD.router.go("examtext"); };
+    if (b) b.onclick = () => {
+      cur = null; holdDetail = false;
+      if (embedded) return renderList(host, ctx);
+      window.LD.router.go("examtext");
+    };
   }
 
   function renderDetail(host, ctx) {
     const id = cur.id;
     host.innerHTML = pageHead(id) + `<div class="card card-pad"><div class="hint">正在加载原文…</div></div>`;
-    bindBack(host);
+    bindBack(host, ctx);
     /* 已加载过就不再请求：切页签/返回都走内存里的正文 */
     if (cur.text != null) return paintDetail(host, ctx, cur);
     api("/api/exam-text/" + encodeURIComponent(id)).then(j => {
@@ -163,7 +180,7 @@
       if (!cur || cur.id !== id) return;
       host.innerHTML = pageHead(id)
         + `<div class="card card-pad" style="background:var(--danger-soft)">加载失败：${esc(e.message)}</div>`;
-      bindBack(host);
+      bindBack(host, ctx);
     });
   }
 
@@ -255,7 +272,7 @@
   }
 
   function bindDetail(host, ctx, j) {
-    bindBack(host);
+    bindBack(host, ctx);
     host.querySelectorAll("[data-tab]").forEach(c => {
       c.onclick = () => {
         tab = c.dataset.tab;
@@ -395,6 +412,5 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   function toast(m, t) { window.LD.UI && LD.UI.toast(m, t); }
 
-  Object.assign(Mod, { label: "真题库", icon: "▤", group: "场景实战", priority: "P0", order: 20, tags: ["考试"], ds: "325 套官方样卷文字库：自动切题判分 + 原文对照" });
-  window.LD.define("examtext", Mod);
+  window.LD.ExamText = { mount };
 })();

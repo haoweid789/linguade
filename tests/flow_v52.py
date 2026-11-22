@@ -144,45 +144,45 @@ def _mock_exam_api(page):
 def test_examtext_list_lazy_loads(page):
     _mock_exam_api(page)
     page.evaluate("() => { window.LD.Store.s.cfg.backend = 'http://127.0.0.1:1'; }")
-    goto(page, "examtext")
+    goto(page, "mockexam")
     page.wait_for_timeout(900)
-    assert page.locator("#exList tbody tr").count() == 2, "目录应懒加载 2 条"
-    assert "共 2 套" in page.locator("#exStat").inner_text()
+    assert page.locator("#mxExamText #exList tbody tr").count() == 2, "目录应懒加载 2 条"
+    assert "共 2 套" in page.locator("#mxExamText #exStat").inner_text()
     assert "不得转载或商用" in view_html(page), "版权与切题边界必须写明"
 
 
 def test_examtext_open_set_and_read_raw(page):
     _mock_exam_api(page)
     page.evaluate("() => { window.LD.Store.s.cfg.backend = 'http://127.0.0.1:1'; }")
-    goto(page, "examtext")
+    goto(page, "mockexam")
     page.wait_for_timeout(900)
-    page.locator("#exList [data-open]").first.click()
+    page.locator("#mxExamText #exList [data-open]").first.click()
     page.wait_for_timeout(1200)
-    assert "Modellsatz" in view_html(page)
-    assert "可自动判分" in view_html(page), "应显示切题统计"
+    assert "Modellsatz" in page.locator("#mxExamText").inner_text()
+    assert "可自动判分" in page.locator("#mxExamText").inner_text(), "应显示切题统计"
     # 原文页签
     page.locator('[data-tab="raw"]').click()
     page.wait_for_timeout(600)
-    assert "Aufgabe 1" in page.locator("#exBody").inner_text(), "原文页签应显示全文"
+    assert "Aufgabe 1" in page.locator("#mxExamText #exBody").inner_text(), "原文页签应显示全文"
 
 
 def test_examtext_search_filters(page):
     _mock_exam_api(page)
     page.evaluate("() => { window.LD.Store.s.cfg.backend = 'http://127.0.0.1:1'; }")
-    goto(page, "examtext")
+    goto(page, "mockexam")
     page.wait_for_timeout(900)
-    page.fill("#exQ", "telc")
+    page.fill("#mxExamText #exQ", "telc")
     page.wait_for_timeout(500)
-    rows = page.locator("#exList tbody tr").count()
+    rows = page.locator("#mxExamText #exList tbody tr").count()
     assert rows == 1, "搜 telc 应只剩 1 条：%d" % rows
-    page.fill("#exQ", "不存在的考试")
+    page.fill("#mxExamText #exQ", "不存在的考试")
     page.wait_for_timeout(500)
-    assert "没有匹配" in page.locator("#exList").inner_text()
+    assert "没有匹配" in page.locator("#mxExamText #exList").inner_text()
 
 
 def test_examtext_offline_shows_hint(page):
     """无后端：页面不白屏，给明确原因。"""
-    goto(page, "examtext")
+    goto(page, "mockexam")
     page.wait_for_timeout(1200)
-    assert "真题库" in view_html(page)
-    assert "读不到题目库" in page.locator("#view").inner_text() or "目录加载失败" in page.locator("#view").inner_text()
+    assert "真题演练" in page.locator("#mxExamTextCard").inner_text(), "嵌入卡片应在"
+    assert "读不到题目库" in page.locator("#mxExamText").inner_text() or "目录加载失败" in page.locator("#mxExamText").inner_text()

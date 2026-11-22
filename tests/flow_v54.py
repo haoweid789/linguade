@@ -115,7 +115,7 @@ def test_broken_text_layer_detection():
     clean = ("## 【试卷】x.pdf\n\nLesen Sie den Text und die Aufgaben 1 bis 6 dazu. Wählen Sie bei jeder Aufgabe "
              "die richtige Lösung a, b oder c. In Deutschland besuchen die Kinder meistens ab der fünften Klasse "
              "eine Ganztagsschule.\n" * 20)
-    body = ("var src=require('fs').readFileSync('src/modules/examtext.js','utf-8');"
+    body = ("var src=require('fs').readFileSync('src/core/examtext.js','utf-8');"
             "var i=src.indexOf('const _DE_ROOTS');var k=src.indexOf('\\n  }',src.indexOf('function textBroken',i));"
             "eval(src.slice(i,k+4).replace(/const _DE_ROOTS/,'var _DE_ROOTS'));"
             "return {broken:textBroken(__MD__),clean:textBroken(__CLEAN__)};"
@@ -176,9 +176,9 @@ def test_examtext_honest_gradable_stat(page):
     """「可自动判分」只数有答案键的题：2 题里只有 1 题有键。"""
     _mock_backend(page)
     page.evaluate("() => { window.LD.Store.s.cfg.backend = 'http://127.0.0.1:1'; }")
-    goto(page, "examtext")
+    goto(page, "mockexam")
     page.wait_for_timeout(800)
-    page.locator("#exList [data-open]").first.click()
+    page.locator("#mxExamText #exList [data-open]").first.click()
     page.wait_for_timeout(1200)
     txt = view_html(page)
     assert "可自动判分 1" in txt, "只有 Aufgabe 1 有答案键：%s" % txt[:400]
