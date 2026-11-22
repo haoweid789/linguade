@@ -267,7 +267,8 @@
     const text = host.querySelector("#wIn").value.trim();
     const out = host.querySelector("#wOut");
     ocrRef = null;
-    if (text.split(/\s+/).length < 12) { toast("请至少写一段完整的德语", "err"); return; }
+    const wc = text.split(/\s+/).filter(Boolean).length;
+    if (wc < 3) { toast("先写至少一句话再批改", "err"); return; }
     out.innerHTML = `<div class="hint">正在批改……</div>`;
     const local = localEvaluate(text, curTask);
     if (!window.LD.LLM.ready()) {
@@ -418,6 +419,8 @@
     return `
       <div class="card" style="margin-top:14px;background:var(--panel-2)">
         <div class="card-pad">
+          ${String(currentText || "").trim().split(/\s+/).filter(Boolean).length < 12
+            ? `<div class="hint" style="margin:0 0 10px">篇幅偏短（不足 12 词）：任务完成度与连贯性会被篇幅拉低，分数仅供参考，建议按题目要求写够长度再交。</div>` : ""}
           <div class="score-ring">
             <div id="wRing"></div>
             <div><div style="font-weight:600;font-size:16px">${r.total} 分 · ${grade(r.total)}${deltaHtml}</div>

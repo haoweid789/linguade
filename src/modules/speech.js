@@ -460,7 +460,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   function toast(m, t) { window.LD.UI && window.LD.UI.toast(m, t); }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "口语测评", icon: "◔", group: "学习闭环", priority: "P0", order: 5, ds: "跟读录音，重音/语调/流利度三维评分报告" });
+  Object.assign(Mod, { label: "口语测评", icon: "◔", group: "学习闭环", priority: "P0", order: 5, nav: "more", ds: "跟读录音，重音/语调/流利度三维评分报告" });
   window.LD.define("speech", Mod);
   /* 跟读句库导出：供「全真模考」口语节复用 */
   window.LD_SPEECH_BANK = LINES;

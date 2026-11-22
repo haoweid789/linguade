@@ -86,7 +86,7 @@ console.log(
 const need = ["define", "bus", "UI", "router", "moduleList", "modulesByGroup", "primaryGroups", "validateModules", "Store", "Engine", "LLM", "Charts", "EVENTS", "Lex", "WordLink", "Timeline", "ContentPacks", "Path", "AIGen"];
 const missing = need.filter(k => !LD[k]);
 if (missing.length) problems.push("缺少核心 API：" + missing.join(", "));
-if (mods.length !== 20) problems.push(`模块数应为 20，实际 ${mods.length}`);
+if (mods.length !== 21) problems.push(`模块数应为 21，实际 ${mods.length}`);
 if ((chk.noRender || []).length) problems.push("有模块缺 render：" + chk.noRender.join(", "));
 if ((chk.noGroup || []).length) problems.push("有模块缺元数据 group：" + chk.noGroup.join(", "));
 if ((chk.noOrder || []).length) problems.push("有模块缺元数据 order：" + chk.noOrder.join(", "));

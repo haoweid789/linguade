@@ -27,7 +27,8 @@
           : ({ huawei: "华为云手写识别已就绪", llm: "后端视觉大模型已就绪", direct: "直连视觉模型已就绪", off: "未配置识别通道", unknown: "正在检测识别通道…" }[st]);
         const cls = (st === "huawei" || st === "llm" || st === "direct") ? "tag-ok"
           : (st === "unknown" ? "" : "tag-warn");
-        return `<span class="tag ${cls}" id="ocrAiTag" style="margin-left:auto">${esc(label)}</span>`;
+        const clickable = (cls === "tag-warn") ? ' role="button" tabindex="0" title="点击打开设置，配置识别通道" style="margin-left:auto;cursor:pointer"' : ' style="margin-left:auto"';
+        return `<span class="tag ${cls}" id="ocrAiTag"${clickable}>${esc(label)}</span>`;
       };
       host.innerHTML = `
         <div class="page-head"><h1>拍照批改</h1>
@@ -69,6 +70,12 @@
       const input = host.querySelector("#ocrFile");
       input.onchange = () => pickImage(host, input.files && input.files[0]);
       host.querySelector("#ocrRun").onclick = () => run(host, ctx);
+      const aiTag = host.querySelector("#ocrAiTag");
+      if (aiTag && aiTag.getAttribute("role") === "button") {
+        const openSettings = () => { const b = document.getElementById("settingsBtn"); if (b) b.click(); };
+        aiTag.onclick = openSettings;
+        aiTag.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSettings(); } };
+      }
       host.querySelector("#ocrClear").onclick = () => { imageDataUrl = ""; lastResult = null; ctx.go("ocrgrade"); };
       /* 探测完成后刷新徽标（用户在全站任一入口进入本页也可能赶上探测竞态） */
       if (window.LD.Backend && LD.Backend.probeHealth) {

@@ -83,5 +83,5 @@ def test_chat_page_has_no_connection_strip(page):
     assert page.locator("#aiCheck").count() == 0
     assert page.locator(".ai-line").count() == 0
     assert page.locator('.nav-item .tag-free', has_text="新增").count() == 0
-    assert page.locator('.nav-item[data-route="reading"]').count() == 1
+    assert page.locator('.nav-item[data-route="reading"]').count() == 0, "阅读理解已移出侧栏（专项训练里可进）"
     assert "德语对话室" in page.locator("#view").inner_text()

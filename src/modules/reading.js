@@ -696,7 +696,7 @@
   }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "阅读理解", icon: "▣", group: "沉淀与复盘", priority: "P0", order: 14, ds: "TestDaF/歌德题型：小标题匹配 / 判断正误 / 细节理解" });
+  Object.assign(Mod, { label: "阅读理解", icon: "▣", group: "沉淀与复盘", priority: "P0", order: 14, nav: "more", ds: "TestDaF/歌德题型：小标题匹配 / 判断正误 / 细节理解" });
   window.LD.define("reading", Mod);
   window.LD_READING_PASSAGES = pool();
   window.LD.ReadingPool = pool;

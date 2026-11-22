@@ -793,7 +793,7 @@
   function toast(m, t) { window.LD.UI && window.LD.UI.toast(m, t); }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "听力训练", icon: "♪", group: "学习闭环", priority: "P0", order: 6, ds: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读" });
+  Object.assign(Mod, { label: "听力训练", icon: "♪", group: "学习闭环", priority: "P0", order: 6, nav: "more", ds: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读" });
   window.LD.define("listening", Mod);
   /* 题库导出：供「全真模考」听力节复用 */
   window.LD_LISTEN_BANK = DIALOG;

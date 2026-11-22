@@ -193,7 +193,9 @@
 
   /* 场景对话（流式 SSE）：onDelta(delta, full) 增量回调；resolve 为完整文本 */
   function chatStream(sceneId, history, text, onDelta, persona) {
-    const t = withTimeout(60000);
+    /* 20s 上限：后端可达但未配 LLM 时会在 20s 内落回本地规则，
+       不让用户对着「…」干等一分钟（60s 对慢模型仍够首个增量） */
+    const t = withTimeout(20000);
     return fetch(base() + "/api/ai/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

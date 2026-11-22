@@ -16343,7 +16343,9 @@ window.LD_PATH = [
 
   /* 场景对话（流式 SSE）：onDelta(delta, full) 增量回调；resolve 为完整文本 */
   function chatStream(sceneId, history, text, onDelta, persona) {
-    const t = withTimeout(60000);
+    /* 20s 上限：后端可达但未配 LLM 时会在 20s 内落回本地规则，
+       不让用户对着「…」干等一分钟（60s 对慢模型仍够首个增量） */
+    const t = withTimeout(20000);
     return fetch(base() + "/api/ai/chat/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -19206,7 +19208,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   function toast(m, t) { window.LD.UI && window.LD.UI.toast(m, t); }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "口语测评", icon: "◔", group: "学习闭环", priority: "P0", order: 5, ds: "跟读录音，重音/语调/流利度三维评分报告" });
+  Object.assign(Mod, { label: "口语测评", icon: "◔", group: "学习闭环", priority: "P0", order: 5, nav: "more", ds: "跟读录音，重音/语调/流利度三维评分报告" });
   window.LD.define("speech", Mod);
   /* 跟读句库导出：供「全真模考」口语节复用 */
   window.LD_SPEECH_BANK = LINES;
@@ -20011,7 +20013,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   function toast(m, t) { window.LD.UI && window.LD.UI.toast(m, t); }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "听力训练", icon: "♪", group: "学习闭环", priority: "P0", order: 6, ds: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读" });
+  Object.assign(Mod, { label: "听力训练", icon: "♪", group: "学习闭环", priority: "P0", order: 6, nav: "more", ds: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读" });
   window.LD.define("listening", Mod);
   /* 题库导出：供「全真模考」听力节复用 */
   window.LD_LISTEN_BANK = DIALOG;
@@ -22090,7 +22092,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     const text = host.querySelector("#wIn").value.trim();
     const out = host.querySelector("#wOut");
     ocrRef = null;
-    if (text.split(/\s+/).length < 12) { toast("请至少写一段完整的德语", "err"); return; }
+    const wc = text.split(/\s+/).filter(Boolean).length;
+    if (wc < 3) { toast("先写至少一句话再批改", "err"); return; }
     out.innerHTML = `<div class="hint">正在批改……</div>`;
     const local = localEvaluate(text, curTask);
     if (!window.LD.LLM.ready()) {
@@ -22241,6 +22244,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     return `
       <div class="card" style="margin-top:14px;background:var(--panel-2)">
         <div class="card-pad">
+          ${String(currentText || "").trim().split(/\s+/).filter(Boolean).length < 12
+            ? `<div class="hint" style="margin:0 0 10px">篇幅偏短（不足 12 词）：任务完成度与连贯性会被篇幅拉低，分数仅供参考，建议按题目要求写够长度再交。</div>` : ""}
           <div class="score-ring">
             <div id="wRing"></div>
             <div><div style="font-weight:600;font-size:16px">${r.total} 分 · ${grade(r.total)}${deltaHtml}</div>
@@ -23031,7 +23036,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "阅读理解", icon: "▣", group: "沉淀与复盘", priority: "P0", order: 14, ds: "TestDaF/歌德题型：小标题匹配 / 判断正误 / 细节理解" });
+  Object.assign(Mod, { label: "阅读理解", icon: "▣", group: "沉淀与复盘", priority: "P0", order: 14, nav: "more", ds: "TestDaF/歌德题型：小标题匹配 / 判断正误 / 细节理解" });
   window.LD.define("reading", Mod);
   window.LD_READING_PASSAGES = pool();
   window.LD.ReadingPool = pool;
@@ -24260,6 +24265,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     if (cur.text != null) return paintDetail(host, ctx, cur);
     api("/api/exam-text/" + encodeURIComponent(id)).then(j => {
       if (!cur || cur.id !== id) return;          /* 期间用户已经走掉 */
+      j.text = cleanText(j.text || "");           /* 去控制符 / PUA / 替换符 */
       cur = Object.assign(cur, j);
       paintDetail(host, ctx, cur);
     }).catch(e => {
@@ -24276,6 +24282,22 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     questions = parsed.questions || [];
     host.innerHTML = detailHtml(j, parsed);      /* host 就是 #view，不要再往里找 #view */
     bindDetail(host, ctx, j);
+  }
+
+  /* 文本清洗（2026-11-22）：pdftotext 产物混有控制符 / 私有区图标 / 替换符，
+     直接渲染会出现豆腐块或不可见字符。统一清洗后再切题与展示。 */
+  function cleanText(s) {
+    let out = "";
+    for (const ch of String(s == null ? "" : s)) {
+      const c = ch.codePointAt(0);
+      if (c === 9 || c === 10) { out += ch; continue; }              /* 保留制表与换行 */
+      if (c === 12) { out += "\n"; continue; }                     /* 分页符 → 换行 */
+      if (c < 32 || (c >= 127 && c <= 159)) continue;                /* C0/C1 控制符 */
+      if (c >= 0xE000 && c <= 0xF8FF) { out += "□"; continue; }      /* PUA 图标 → 方框 */
+      if (c === 0xFFFD) { out += "□"; continue; }                    /* 替换符 → 方框 */
+      out += ch;
+    }
+    return out;
   }
 
   /* PDF 文字层损坏检测：子集字体缺 ToUnicode 表时，pdftotext 输出整体错位的假文本
@@ -24849,7 +24871,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           : ({ huawei: "华为云手写识别已就绪", llm: "后端视觉大模型已就绪", direct: "直连视觉模型已就绪", off: "未配置识别通道", unknown: "正在检测识别通道…" }[st]);
         const cls = (st === "huawei" || st === "llm" || st === "direct") ? "tag-ok"
           : (st === "unknown" ? "" : "tag-warn");
-        return `<span class="tag ${cls}" id="ocrAiTag" style="margin-left:auto">${esc(label)}</span>`;
+        const clickable = (cls === "tag-warn") ? ' role="button" tabindex="0" title="点击打开设置，配置识别通道" style="margin-left:auto;cursor:pointer"' : ' style="margin-left:auto"';
+        return `<span class="tag ${cls}" id="ocrAiTag"${clickable}>${esc(label)}</span>`;
       };
       host.innerHTML = `
         <div class="page-head"><h1>拍照批改</h1>
@@ -24891,6 +24914,12 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       const input = host.querySelector("#ocrFile");
       input.onchange = () => pickImage(host, input.files && input.files[0]);
       host.querySelector("#ocrRun").onclick = () => run(host, ctx);
+      const aiTag = host.querySelector("#ocrAiTag");
+      if (aiTag && aiTag.getAttribute("role") === "button") {
+        const openSettings = () => { const b = document.getElementById("settingsBtn"); if (b) b.click(); };
+        aiTag.onclick = openSettings;
+        aiTag.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSettings(); } };
+      }
       host.querySelector("#ocrClear").onclick = () => { imageDataUrl = ""; lastResult = null; ctx.go("ocrgrade"); };
       /* 探测完成后刷新徽标（用户在全站任一入口进入本页也可能赶上探测竞态） */
       if (window.LD.Backend && LD.Backend.probeHealth) {
@@ -25153,6 +25182,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           </div>
         </div>
         <div id="body"></div>`;
+      /* 与口语测评互跳：从口语测评点进来后，这里也要能回去（此前没有页签，等于单向跳走） */
+      if (window.LD.UI && LD.UI.moduleTabs) {
+        LD.UI.moduleTabs(host, [
+          { route: "speech", label: "口语测评" },
+          { route: "phonetics", label: "发音专项", note: "最小对立对" }
+        ], "phonetics");
+      }
       host.querySelectorAll("[data-mode]").forEach(c => c.onclick = () => { mode = c.dataset.mode; ctx.go("phonetics"); });
       if (mode === "pairs") renderPairs(host, ctx);
       else if (mode === "chars") renderChars(host);

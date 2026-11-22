@@ -156,6 +156,7 @@
     if (cur.text != null) return paintDetail(host, ctx, cur);
     api("/api/exam-text/" + encodeURIComponent(id)).then(j => {
       if (!cur || cur.id !== id) return;          /* 期间用户已经走掉 */
+      j.text = cleanText(j.text || "");           /* 去控制符 / PUA / 替换符 */
       cur = Object.assign(cur, j);
       paintDetail(host, ctx, cur);
     }).catch(e => {
@@ -172,6 +173,22 @@
     questions = parsed.questions || [];
     host.innerHTML = detailHtml(j, parsed);      /* host 就是 #view，不要再往里找 #view */
     bindDetail(host, ctx, j);
+  }
+
+  /* 文本清洗（2026-11-22）：pdftotext 产物混有控制符 / 私有区图标 / 替换符，
+     直接渲染会出现豆腐块或不可见字符。统一清洗后再切题与展示。 */
+  function cleanText(s) {
+    let out = "";
+    for (const ch of String(s == null ? "" : s)) {
+      const c = ch.codePointAt(0);
+      if (c === 9 || c === 10) { out += ch; continue; }              /* 保留制表与换行 */
+      if (c === 12) { out += "\n"; continue; }                     /* 分页符 → 换行 */
+      if (c < 32 || (c >= 127 && c <= 159)) continue;                /* C0/C1 控制符 */
+      if (c >= 0xE000 && c <= 0xF8FF) { out += "□"; continue; }      /* PUA 图标 → 方框 */
+      if (c === 0xFFFD) { out += "□"; continue; }                    /* 替换符 → 方框 */
+      out += ch;
+    }
+    return out;
   }
 
   /* PDF 文字层损坏检测：子集字体缺 ToUnicode 表时，pdftotext 输出整体错位的假文本

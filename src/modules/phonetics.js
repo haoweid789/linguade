@@ -73,6 +73,13 @@
           </div>
         </div>
         <div id="body"></div>`;
+      /* 与口语测评互跳：从口语测评点进来后，这里也要能回去（此前没有页签，等于单向跳走） */
+      if (window.LD.UI && LD.UI.moduleTabs) {
+        LD.UI.moduleTabs(host, [
+          { route: "speech", label: "口语测评" },
+          { route: "phonetics", label: "发音专项", note: "最小对立对" }
+        ], "phonetics");
+      }
       host.querySelectorAll("[data-mode]").forEach(c => c.onclick = () => { mode = c.dataset.mode; ctx.go("phonetics"); });
       if (mode === "pairs") renderPairs(host, ctx);
       else if (mode === "chars") renderChars(host);
