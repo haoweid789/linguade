@@ -2,7 +2,9 @@
 通过环境变量切换华为云资源：
   DATABASE_URL = postgresql+asyncpg://user:pass@rds-host:5432/linguade   # 华为云 RDS
   REDIS_URL    = redis://:pass@redis-host:6379/0                        # 华为云 Redis
-  LLM_BASE_URL / LLM_API_KEY / LLM_MODEL                               # 大模型（OpenAI 兼容，含华为云 MaaS）
+  LLM_BASE_URL / LLM_API_KEY / LLM_MODEL                               # 文本大模型（OpenAI 兼容，含华为云 MaaS）
+  VISION_BASE_URL / VISION_API_KEY / VISION_MODEL                      # 视觉模型（图片识别，需支持 image_url）
+  VISION_API_STYLE / VISION_API_VERSION                                # 视觉接口类型与 Azure 版本
   ASR_BASE_URL = http://<昇腾推理服务>/v1/asr                           # Whisper 推理服务
   ASR_API_KEY                                                            # 自建服务的可选访问 Key
   OCR_BASE_URL / OCR_PROJECT_ID / OCR_AK / OCR_SK                       # 华为云 OCR（可选）
@@ -19,13 +21,22 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./linguade.db"
     # 缓存层：默认关闭，配置后走华为云 Redis
     redis_url: str = ""
-    # 大模型
+    # 文本大模型（对话 / 纠错 / 面试 / 翻译）
     llm_base_url: str = ""
     llm_api_key: str = ""
     llm_model: str = "gpt-4o-mini"
     # 接口类型：openai（Bearer，自动补 /chat/completions）/ azure（api-key + deployment + api-version）/ custom（完整地址原样请求）
     llm_api_style: str = "openai"
     llm_api_version: str = "2024-02-15-preview"
+    # 视觉模型（图片识别 / 拍照批改专用，2026-11-22 新增）。
+    # 与 llm_* 分开的原因：文本模型（deepseek-chat 等）不接受 image_url，混用会让拍照批改必然失败，
+    # 而错误只提示「未配置视觉大模型」，用户无法分辨是没配还是模型不支持图片。
+    # 留空 = 回落到 llm_*（既有部署零改动可用）。
+    vision_base_url: str = ""
+    vision_api_key: str = ""
+    vision_model: str = ""
+    vision_api_style: str = "openai"
+    vision_api_version: str = "2024-02-15-preview"
     # 语音：自建 Whisper 推理服务（德语唯一可用通道）；访问 Key 可选
     asr_base_url: str = ""
     asr_api_key: str = ""
@@ -73,6 +84,8 @@ class Settings(BaseSettings):
     # 可信反代网段（2026-11-18 修复 M6）：只有当 TCP 对端落在这个网段时，才信任
     # X-Real-IP / X-Forwarded-For。逗号分隔 CIDR；留空 = 一律不信任代理头（直连场景）。
     trusted_proxies: str = ""
+    # 仅本地开发/e2e 显式开启；生产空库也不得匿名访问业务接口。
+    allow_anonymous_sync: bool = False
     # AI 配额：按账号滚动 24 小时 / 每分钟；单进程内存计数
     ai_daily_limit: int = 200
     ai_minute_limit: int = 12

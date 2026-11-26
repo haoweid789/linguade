@@ -154,6 +154,17 @@ def test_examtext_detail_back_button_survives_load(page):
     assert page.locator("#mxExamText #exList tbody tr").count() == 2
 
 
+def test_mockexam_exam_list_no_desktop_overflow(page):
+    """真题演练表格在桌面不能把页面横向撑破（#exList 网格子项 min-width:auto）。"""
+    _mock_backend(page)
+    _use_mock_backend(page)
+    page.set_viewport_size({"width": 1280, "height": 900})
+    goto(page, "mockexam")
+    page.wait_for_timeout(1200)
+    overflow = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 1, "桌面宽度下横向溢出 %spx" % overflow
+
+
 def test_examtext_legacy_route_redirects_to_mockexam(page):
     """旧 #examtext 路由（书签/旧链接）重定向到全真模考的真题演练，不白屏。"""
     _mock_backend(page)

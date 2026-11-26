@@ -1,18 +1,33 @@
 """业务路由：同步 / 队列 / 作答 / 错题 / 统计"""
+import hashlib
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import cache
-from .models import (AnswerLog, ExamPaper, ExamTask, RoundProgress, StudySession,
+from .models import (Account, AnswerLog, ExamPaper, ExamTask, RoundProgress, StudySession,
                      SyncSnapshot, User, WrongItem)
 from .schemas import AnswerIn, RoundSyncIn, SyncPayload
 from .security import account_from_request
 
 router = APIRouter(prefix="/api", tags=["core"])
+
+
+def _legacy_event_key(rec: dict) -> str:
+    raw = "|".join(str(rec.get(k, "")) for k in ("t", "type", "item", "roundId", "ms", "ok"))
+    return "legacy:" + hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _snapshot_revision(snap: SyncSnapshot) -> str:
+    if isinstance(snap.data, dict) and snap.data.get("_cloudRev"):
+        return str(snap.data["_cloudRev"])
+    return "legacy:" + snap.updated_at.isoformat() if snap.updated_at else ""
 
 
 async def get_db():
@@ -57,38 +72,46 @@ async def get_or_create_user(db: AsyncSession, open_id: str, profile: dict | Non
 async def sync(payload: SyncPayload, request: Request, db: AsyncSession = Depends(get_db)):
     open_id = await owner_open_id(request, payload.open_id, db)
     user = await get_or_create_user(db, open_id, payload.profile)
+    insert = sqlite_insert if db.bind.dialect.name == "sqlite" else pg_insert
     n = 0
     for rec in payload.log[-500:]:
-        db.add(AnswerLog(user_id=user.id, module=str(rec.get("type", "unknown"))[:24],
-                         item=str(rec.get("item", ""))[:120], ok=bool(rec.get("ok")),
-                         ms=_safe_ms(rec.get("ms")), detail=rec,
-                         round_id=str(rec.get("roundId", ""))[:40],
-                         ability=str(rec.get("ability", ""))[:16]))
-        n += 1
-    # 全量快照 upsert：供换设备时 GET /api/sync 恢复（每设备仅保留最新一份）
+        event_id = str(rec.get("eventId") or _legacy_event_key(rec))[:80]
+        stmt = insert(AnswerLog).values(
+            user_id=user.id, event_id=event_id,
+            module=str(rec.get("type", "unknown"))[:24],
+            item=str(rec.get("item", ""))[:120], ok=bool(rec.get("ok")),
+            ms=_safe_ms(rec.get("ms")), detail=rec,
+            round_id=str(rec.get("roundId", ""))[:40],
+            ability=str(rec.get("ability", ""))[:16],
+        ).on_conflict_do_nothing()
+        result = await db.execute(stmt)
+        if result.rowcount:
+            n += 1
+    revision = ""
     if payload.snapshot:
         snap = (await db.execute(
             select(SyncSnapshot).where(SyncSnapshot.open_id == open_id))).scalar_one_or_none()
         if snap:
-            # 防御：空档推送不得覆盖云端已有丰富快照（设备清数据后误触发的“真空同步”）
-            # 真正的重置走 DELETE /api/sync 显式清空
-            incoming = payload.snapshot if isinstance(payload.snapshot, dict) else {}
+            expected = payload.base_revision.strip()
+            current = _snapshot_revision(snap)
+            if expected and current and expected != current:
+                await db.rollback()
+                raise HTTPException(409, "云端快照已更新，请重新合并后同步")
+            incoming = dict(payload.snapshot)
             existing = snap.data if isinstance(snap.data, dict) else {}
 
-            def _has_progress(d: dict) -> bool:
-                if not d:
+            def _has_progress(data: dict) -> bool:
+                if not data:
                     return False
-                if d.get("diagnosed"):
+                if data.get("diagnosed") or int(data.get("xp") or 0) > 0:
                     return True
-                if int(d.get("xp") or 0) > 0:
+                if isinstance(data.get("cards"), dict) and data["cards"]:
                     return True
-                if isinstance(d.get("cards"), dict) and d["cards"]:
+                if isinstance(data.get("log"), list) and data["log"]:
                     return True
-                if isinstance(d.get("log"), list) and d["log"]:
+                if isinstance(data.get("wordbank"), list) and data["wordbank"]:
                     return True
-                if isinstance(d.get("wordbank"), list) and d["wordbank"]:
-                    return True
-                if isinstance(d.get("wrong"), list) and d["wrong"]:
+                if isinstance(data.get("wrong"), list) and data["wrong"]:
                     return True
                 return False
 
@@ -99,13 +122,19 @@ async def sync(payload: SyncPayload, request: Request, db: AsyncSession = Depend
                     "detail": "已拒绝空快照覆盖云端学习进度：请先在新设备上用「从云端恢复」拉取，再同步。",
                     "open_id": open_id,
                 }
-            snap.data = payload.snapshot
+            revision = secrets.token_hex(16)
+            incoming["_cloudRev"] = revision
+            snap.data = incoming
         else:
-            db.add(SyncSnapshot(open_id=open_id, data=payload.snapshot))
+            revision = secrets.token_hex(16)
+            incoming = dict(payload.snapshot)
+            incoming["_cloudRev"] = revision
+            db.add(SyncSnapshot(open_id=open_id, data=incoming))
     await db.commit()
     await cache.set(f"profile:{open_id}",
                     {"ability": payload.ability, "profile": payload.profile}, 86400)
-    return {"ok": True, "user_id": user.id, "imported": n, "open_id": open_id}
+    return {"ok": True, "user_id": user.id, "imported": n, "open_id": open_id,
+            "revision": revision}
 
 
 @router.get("/sync")
@@ -117,7 +146,10 @@ async def pull_sync(request: Request, open_id: str = Query(min_length=6, max_len
         select(SyncSnapshot).where(SyncSnapshot.open_id == open_id))).scalar_one_or_none()
     if not snap:
         raise HTTPException(404, "云端暂无该设备的学习快照，请先在其他设备执行同步")
-    return {"ok": True, "open_id": open_id, "snapshot": snap.data,
+    revision = _snapshot_revision(snap)
+    data = dict(snap.data) if isinstance(snap.data, dict) else {}
+    data["_cloudRev"] = revision
+    return {"ok": True, "open_id": open_id, "snapshot": data, "revision": revision,
             "updated_at": snap.updated_at.isoformat() if snap.updated_at else None}
 
 
@@ -208,6 +240,9 @@ async def drop_sync(request: Request, open_id: str = Query(min_length=6, max_len
                     db: AsyncSession = Depends(get_db)):
     """清空该账号的云端档案（前端「清空重置」调用），使入学诊断可以重新进行"""
     open_id = await owner_open_id(request, open_id, db)
+    account = (await db.execute(select(Account).where(Account.open_id == open_id))).scalar_one_or_none()
+    if account:
+        account.diagnosed = False
     user = (await db.execute(select(User).where(User.open_id == open_id))).scalar_one_or_none()
     if user:
         for model in (AnswerLog, WrongItem, StudySession):

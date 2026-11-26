@@ -129,9 +129,25 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/api/health"):
             self._json({"ok": True, "database": "sqlite", "redis": False, "llm": True, "asr": True, "ocr": True,
+                        "vision": True, "vision_model": "qwen-vl-max", "ocr_huawei": False, "ocr_fallback": False,
                         "phoneme": {"channel": "rule", "external_ready": False, "effective": "rule"},
                         "kt": {"channel": "bkt", "external_ready": False, "effective": "bkt"},
                         "tts": {"channel": "siliconflow", "ready": True}})
+        elif self.path.startswith("/api/admin/settings"):
+            # 管理端配置的确定性回显（Key 只给掩码，与真实后端同口径）
+            self._json({
+                "llm_base_url": "https://api.example.com/v1", "llm_api_key": "••••••••9876",
+                "llm_key_set": True, "llm_model": "deepseek-chat",
+                "llm_api_style": "openai", "llm_api_version": "2024-02-15-preview",
+                "vision_base_url": "", "vision_api_key": "", "vision_key_set": False,
+                "vision_model": "", "vision_api_style": "openai",
+                "vision_api_version": "2024-02-15-preview",
+                "asr_base_url": "", "asr_api_key": "", "asr_key_set": False,
+                "ocr_base_url": "", "ocr_project_id": "", "ocr_ak": "", "ocr_sk": "",
+                "ocr_keys_set": False,
+                "active": {"llm": True, "llm_style": "openai", "vision": False,
+                           "asr": False, "ocr_hw": False},
+            })
         elif self.path.startswith("/api/sync"):
             # 契约：open_id 必填（与真实后端 Query(min_length=6) 一致）
             from urllib.parse import urlparse, parse_qs
@@ -159,7 +175,21 @@ class Handler(BaseHTTPRequestHandler):
         if not self._check_contract(p, body):
             return
 
-        if p.startswith("/api/ai/correct"):
+        if p.startswith("/api/admin/settings"):
+            # 记录最近一次保存的载荷，供 e2e 断言「视觉 Key 确实提交了」
+            self.server.last_admin_payload = body
+            self._json({"ok": True, "saved": sorted(body.keys()),
+                        "active": {"llm": True, "llm_style": "openai", "vision": True,
+                                   "asr": False, "ocr_hw": False}})
+        elif p.startswith("/api/admin/vision-test"):
+            self._json({"ok": True, "stage": "ok", "style": "openai",
+                        "model": "qwen-vl-max", "latency_ms": 320,
+                        "reply": "OK", "hint": "OpenAI 兼容：地址填到 /v1 即可，系统自动补 /chat/completions"})
+        elif p.startswith("/api/admin/llm-test"):
+            self._json({"ok": True, "stage": "ok", "style": "openai",
+                        "model": "deepseek-chat", "latency_ms": 210,
+                        "reply": "OK", "hint": "OpenAI 兼容：地址填到 /v1 即可，系统自动补 /chat/completions"})
+        elif p.startswith("/api/ai/correct"):
             self._json({"source": "llm", "issues": [
                 {"type": "语序", "wrong": "Ich habe nach Deutschland gegangen",
                  "fix": "Ich bin nach Deutschland gegangen", "why": "表示移动的完成时用 sein 作助动词"}

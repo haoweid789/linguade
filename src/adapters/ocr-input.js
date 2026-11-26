@@ -47,7 +47,7 @@
         : (LD.LLM && LD.LLM.ready && LD.LLM.ready() ? "direct" : "unknown");
       if (state === "off") {
         if (LD.UI) {
-          LD.UI.toast("未配置识别通道：请在设置里填直连大模型 Key，或在后端配置 LINGUADE_LLM_* / LINGUADE_OCR_*", "err");
+          LD.UI.toast("未配置识别通道：请在管理端「视觉模型」填 API Key，或设置 LINGUADE_VISION_* / LINGUADE_OCR_*", "err");
         }
         return done(null);
       }

@@ -49,13 +49,13 @@
       <div class="card card-pad" style="margin-bottom:14px;border-color:var(--accent)">
         <div class="hint" style="margin:0"><b>请先读这段</b>：文本由官方公开样卷 PDF 逐页提取，版权归各命题机构，仅供个人备考与教学研究，不得转载或商用。切题是启发式（识别题号/选项/空格），<b>双栏与表格题可能识别不全</b>，作答结果仅供参考，一切以原文为准。</div>
       </div>
-      <div class="grid" style="grid-template-columns:1fr 300px">
+      <div class="grid ex-grid">
         <div class="card card-pad" id="exList"></div>
-        <div class="card card-pad" style="align-self:flex-start">
+        <div class="card card-pad" id="exFilter" style="align-self:flex-start">
           <h2 style="margin:0 0 8px;font-size:13.5px">按考试筛选</h2>
           <div id="exCats" class="er-chips"></div>
           <div class="divider"><span>搜索</span></div>
-          <input type="search" id="exQ" class="er-input" placeholder="考试 / 编号 / 机构…" style="width:100%" value="${esc(q)}">
+          <input type="search" id="exQ" aria-label="搜索考试、编号或机构" class="er-input" placeholder="考试 / 编号 / 机构…" style="width:100%" value="${esc(q)}">
           <div class="hint" style="margin-top:8px" id="exStat"></div>
         </div>
       </div>`;

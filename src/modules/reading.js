@@ -365,8 +365,8 @@
             <b style="font-size:14px">AI 生成阅读题</b>
             <div class="hint" style="margin:2px 0 0">题库做完时按等级与主题生成原创短文 + 题目；生成内容标注「AI 生成 · 未人工审校」。</div>
           </div>
-          <select id="aiReadLevel" style="width:auto">${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B2" ? "selected" : ""}>${l}</option>`).join("")}</select>
-          <input id="aiReadTopic" type="text" placeholder="主题（可选）" style="width:180px">
+          <select id="aiReadLevel" aria-label="阅读等级" style="width:auto">${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B2" ? "selected" : ""}>${l}</option>`).join("")}</select>
+          <input id="aiReadTopic" type="text" aria-label="阅读主题" placeholder="主题（可选）" style="width:180px">
           <button class="btn btn-primary" id="aiReadGen">生成 1 套</button>
         </div>
         <div id="aiReadOut" class="hint" style="margin-top:6px"></div>

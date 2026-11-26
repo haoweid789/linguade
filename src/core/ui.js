@@ -266,7 +266,7 @@
       if (gf) gf.checked = c.gamify !== false;
       const sc = document.getElementById("cfgSyncContent");
       if (sc) sc.checked = c.syncContent === true;
-      /* 本机直连通道：语音转写 / 视觉模型（普通用户可填，不回显到日志） */
+      /* 本机直连通道：语音转写 / 视觉模型（仅管理员可填，不回显到日志） */
       const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v == null ? "" : String(v); };
       setVal("cfgAsrApiBase", c.asrBase);
       setVal("cfgAsrApiKey", c.asrKey);
@@ -462,14 +462,20 @@
       if (await LD.Store.restoreLocalBackup()) { toast("本地快照已恢复，正在刷新……", "ok"); setTimeout(() => location.reload(), 500); }
       else toast("没有可恢复的本地快照", "err");
     };
-    document.getElementById("resetBtn").onclick = () => {
-      if (confirm("确定清空全部学习数据？该操作不可恢复。")) {
-        const oid = LD.Store.s.open_id;
-        const cloud = (LD.Backend && LD.Backend.ready())
-          ? LD.Store.resetCloud(oid).catch(() => {})
-          : Promise.resolve();
+    document.getElementById("resetBtn").onclick = async () => {
+      if (!confirm("确定清空全部学习数据？该操作不可恢复。")) return;
+      const btn = document.getElementById("resetBtn");
+      btn.disabled = true;
+      try {
+        if (LD.Auth && LD.Auth.resetDiagnosed && !(await LD.Auth.resetDiagnosed())) {
+          throw new Error("服务端诊断状态重置失败");
+        }
+        if (LD.Backend && LD.Backend.ready()) await LD.Store.resetCloud(LD.Store.s.open_id);
         LD.Store.reset();
-        cloud.then(() => location.reload());
+        location.reload();
+      } catch (e) {
+        toast("清空失败，尚未清除本地数据：" + netErr(e), "err");
+        btn.disabled = false;
       }
     };
   }
@@ -540,6 +546,12 @@
       if (navMask) navMask.classList.remove("show");
       if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
     }
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || !sidebar || !sidebar.classList.contains("open")) return;
+      e.preventDefault();
+      closeNav();
+      if (menuBtn) menuBtn.focus();
+    });
 
     const themeBtn = document.getElementById("themeBtn");
     if (themeBtn) themeBtn.onclick = () => {

@@ -109,7 +109,7 @@ async def register(payload: dict, request: Request, resp: Response, db: AsyncSes
     username = str(payload.get("username", "")).strip()
     password = str(payload.get("password", ""))
     invite = str(payload.get("invite", "")).strip()
-    check_rate_limit(_client_ip(request))          # 注册与登录共用限速桶（M6）
+    check_rate_limit(_client_ip(request), username)  # 注册与登录共用 IP + 账号限速桶
     if not USERNAME_RE.match(username):
         raise HTTPException(400, "用户名需 3–32 位，仅限中英文、数字、下划线")
     if len(password) < 8:
@@ -147,16 +147,16 @@ async def register(payload: dict, request: Request, resp: Response, db: AsyncSes
 @router.post("/login")
 async def login(payload: dict, request: Request, resp: Response, db: AsyncSession = Depends(get_db)):
     ip = _client_ip(request)
-    check_rate_limit(ip)
     username = str(payload.get("username", "")).strip()
     password = str(payload.get("password", ""))
+    check_rate_limit(ip, username)
     acc = (await db.execute(select(Account).where(Account.username == username))).scalar_one_or_none()
     # L1：用户名不存在时也执行一次同参数哈希，抹平响应时间差（防枚举）
     if acc is None:
         verify_password(password, _DUMMY_HASH)
     if not acc or not verify_password(password, acc.password_hash):
         raise HTTPException(401, "用户名或密码不正确")
-    clear_rate_limit(ip)
+    clear_rate_limit(ip, username)
     _set_cookie(resp, await create_session(db, acc), request)
     return {"ok": True, **_acc(acc)}
 

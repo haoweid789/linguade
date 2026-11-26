@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""flow_v57 · 语音转写 / 视觉模型「本机直连」配置（2026-11-22）
+"""flow_v57 · 语音转写 / 视觉模型「本机直连」配置（2026-11-22；2026-11-25 改为管理员专属）
 
-用户要求：语音转写要能自己填 API Key；图片识别提示要能真的照做。
+管理员要能给本站直连填 API Key；普通学习者只看到「联系管理员」提示。
 覆盖：
-  1. 设置抽屉新增「语音转写（本机直连）」与「视觉模型（本机直连）」字段
+  1. 本机直连字段对非管理员隐藏、对管理员可见并可回显
   2. 填写后写进 cfg，重开设置能回显
   3. 导出 JSON 不含 asrKey / apiKey（只留非敏感的服务地址）
   4. LD.ASR.transcribeDirect：multipart POST {asrBase}/audio/transcriptions
@@ -16,12 +16,22 @@ import json
 from conftest import goto, view_html
 
 
-def test_settings_has_direct_asr_and_vision_fields(page):
+def test_direct_fields_are_admin_only(page):
+    """本机直连属于管理员配置：普通学习者不可见，管理员可见可填。"""
     page.click("#settingsBtn")
     page.wait_for_timeout(500)
     for sel in ("#cfgAsrApiBase", "#cfgAsrApiKey", "#cfgAsrApiModel",
                 "#cfgDirectBase", "#cfgDirectKey", "#cfgDirectModel"):
         assert page.locator(sel).count() == 1, "缺少设置项 %s" % sel
+    assert page.locator("#adminBox").is_hidden(), "非管理员不应看到管理员区"
+    assert not page.locator("#cfgAsrApiBase").is_visible(), "非管理员不应看到本机直连字段"
+    assert page.evaluate(
+        "() => document.getElementById('adminBox').contains(document.getElementById('cfgAsrApiBase'))")
+
+    # 模拟管理员登录态（syncAccountUI 支持显式传 me）
+    page.evaluate("() => LD.Auth.syncAccountUI({ username: 'admin', is_admin: true })")
+    page.wait_for_timeout(200)
+    assert page.locator("#cfgAsrApiBase").is_visible(), "管理员应能看到本机直连字段"
     # 填写并触发 change（失焦）
     page.fill("#cfgAsrApiBase", "https://asr.example.com/v1")
     page.locator("#cfgAsrApiKey").fill("sk-asr-test")
@@ -36,6 +46,10 @@ def test_settings_has_direct_asr_and_vision_fields(page):
     page.wait_for_timeout(500)
     assert page.locator("#cfgAsrApiBase").input_value() == "https://asr.example.com/v1"
     assert page.locator("#cfgAsrApiKey").input_value() == "sk-asr-test"
+    # 换回普通学习者：管理员区再次隐藏
+    page.evaluate("() => LD.Auth.syncAccountUI(null)")
+    page.wait_for_timeout(150)
+    assert page.locator("#adminBox").is_hidden()
 
 
 def test_export_excludes_asr_key(page):
@@ -47,7 +61,7 @@ def test_export_excludes_asr_key(page):
     out = page.evaluate("() => LD.Store.exportData()")
     assert "sk-asr-secret" not in out, "导出文件不得包含语音 Key"
     assert "sk-llm-secret" not in out, "导出文件不得包含大模型 Key"
-    assert "asr.example.com" in out, "服务地址不是凭据，可保留以便换机恢复"
+    assert "asr.example.com" not in out, "本机服务地址与设备配置不随导出分享"
 
 
 def test_asr_direct_transcribe_posts_multipart(page):
@@ -95,5 +109,6 @@ def test_ocr_no_channel_points_to_settings(page):
     goto(page, "ocrgrade")
     page.wait_for_timeout(700)
     html = view_html(page)
-    assert "本机直连" in html, "无通道提示应指向设置里的「视觉模型（本机直连）」"
+    assert "由管理员配置" in html, "无通道提示应说明需管理员配置"
     assert "视觉模型（拍照批改 / 图片识别，本机直连）" in html
+    assert "普通学习者请联系管理员" in html

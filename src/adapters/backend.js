@@ -39,8 +39,10 @@
           caps = {
             tts: !!(j && j.tts && j.tts.ready),
             asr: !!(j && j.asr),
-            ocr: !!(j && j.ocr),                  // 后端有视觉通道：华为云 OCR 或视觉大模型
+            ocr: !!(j && j.ocr),                  // 已验证的华为 OCR 或视觉模型
             ocrHuawei: !!(j && j.ocr_huawei),
+            vision: !!(j && j.vision),            // 独立的视觉模型通道（2026-11-22）
+            ocrFallback: !!(j && j.ocr_fallback), // 通用文本 LLM 回退，未验证图片能力
             llm: !!(j && j.llm)
           };
           return true;
@@ -59,10 +61,13 @@
   /* 视觉识别通道：huawei（华为云 OCR 转录）| llm（后端视觉大模型）| direct（浏览器直连 key）
      | off（都没有）| unknown（后端尚未探测出结果，不下结论）。
      拍照批改的徽标与前置拦截都以此为准，绝不在没探测到时乐观报「已就绪」。 */
+  /* 语音转写通道：true/false 来自后端 health 的 asr；null = 尚未探测，不下结论。
+     旧行为只看后端可达就报「Whisper 已就绪」，未配置 ASR 时会误导用户。 */
+  const asrState = () => (caps ? !!caps.asr : null);
   const visionState = () => {
     if (caps) {
       if (caps.ocrHuawei) return "huawei";
-      if (caps.ocr) return "llm";
+      if (caps.vision) return "llm";
       return (window.LD.LLM && LD.LLM.ready && LD.LLM.ready()) ? "direct" : "off";
     }
     if (window.LD.LLM && LD.LLM.ready && LD.LLM.ready()) return "direct";
@@ -306,5 +311,5 @@
     } catch (e) { return null; }
   }
 
-  LD.Backend = { ready, base, health, healthState, visionState, visionLabel, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
+  LD.Backend = { ready, base, health, healthState, asrState, visionState, visionLabel, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
 })();

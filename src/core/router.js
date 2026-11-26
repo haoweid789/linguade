@@ -4,6 +4,8 @@
 (function () {
   const LD = (window.LD = window.LD || {});
   const S = () => LD.Store.s;
+  const esc = value => String(value == null ? "" : value).replace(/[&<>"]/g, ch =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
   let curRoute = "home";
 
   /* 模块图标：统一线性 SVG（Lucide 风格路径）。未映射的路由回退到模块自带的字符图标。 */
@@ -355,7 +357,7 @@
         [String((window.LD_LEX || []).length), "词库词条"],
         [String(totalModules), "功能模块"],
         [(m.n ? m.avg : 0) + "%", "BKT 平均掌握度"],
-        [daysLeft === null ? "未设置" : daysLeft + " 天", `距 ${s.profile.exam}`]
+        [daysLeft === null ? "未设置" : daysLeft + " 天", `距 ${esc(s.profile.exam)}`]
       ];
       const away = returnMode();
       const vocabTask = planEntry ? planEntry.tasks.find(t => t.mod === "vocab" && !LD.FirstWeek.isDone(t.id)) : null;
@@ -378,7 +380,7 @@
       host.innerHTML = `
         <section class="home-hero card${away ? " home-hero-return" : ""}" aria-labelledby="homeTitle">
           <div class="home-hero-main">
-            <div class="home-kicker">${todayLabel} · 目标 ${s.profile.exam}${daysLeft !== null ? ` · 距考试 ${daysLeft} 天` : ""}${examDate ? "" : ' · <button type="button" class="inline-link" id="openExamSetting">设置考试日期</button>'}</div>
+            <div class="home-kicker">${todayLabel} · 目标 ${esc(s.profile.exam)}${daysLeft !== null ? ` · 距考试 ${daysLeft} 天` : ""}${examDate ? "" : ' · <button type="button" class="inline-link" id="openExamSetting">设置考试日期</button>'}</div>
             <h1 id="homeTitle">${away ? "欢迎回来" : "今天学什么"}</h1>
             <p>${heroText}</p>
             ${reviveLine}
@@ -411,7 +413,7 @@
         ${examDate ? `<div class="home-exam card">
           <div class="home-exam-days">${daysLeft}<small>天</small></div>
           <div style="flex:1;min-width:200px">
-            <b>距 ${s.profile.exam} 考试还有 ${daysLeft} 天</b>
+            <b>距 ${esc(s.profile.exam)} 考试还有 ${daysLeft} 天</b>
             <div class="hint" style="margin:2px 0 0">越临近考试，复习间隔越短，考后才会到期的词会提前复习。按每天 ${back.budget} 张，剩下 ${daysLeft} 天约能过 ${Math.min(100, Math.round(back.budget * daysLeft / Math.max(1, (window.LD_LEX || []).length) * 100))}% 的词库。<button type="button" class="inline-link" id="openExamSetting">调整考试日期</button></div>
             ${examTierHint(daysLeft)}
             ${daysLeft <= 30 ? `<div class="home-exam-acts"><button type="button" class="inline-link" data-home-route="mockexam">做一套全真模考</button><button type="button" class="inline-link" data-home-route="notebook">清错题本</button></div>` : ""}

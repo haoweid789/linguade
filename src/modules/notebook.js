@@ -70,7 +70,7 @@
           <div class="card-pad" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-bottom:12px">
             <button class="btn btn-primary" id="trainBtn">${typeFilter === "all" ? "开始错题重练" : `只练「${esc(typeFilter)}」`}（${trainSet.length}）</button>
             <button class="btn" id="clearMastered">清理已掌握</button>
-            <input type="text" id="nbSearch" placeholder="搜索错题 / 正确答案 / 原因" value="${esc(query)}" style="flex:1;min-width:180px">
+            <input type="text" id="nbSearch" aria-label="搜索错题、答案或原因" placeholder="搜索错题 / 正确答案 / 原因" value="${esc(query)}" style="flex:1;min-width:180px">
             <span class="hint" style="margin:0"><span id="nbHit">${q ? `搜索到 ${view.length} 条 · ` : ""}</span>${typeFilter === "all" ? "重练时答对即计入一次，答错则重新计数。" : `已按类型组卷：本轮只出「${esc(typeFilter)}」的错题。`}</span>
           </div>
           <div id="list"></div>
@@ -85,7 +85,7 @@
           </div>
           <div class="card-pad" style="padding-top:0;padding-bottom:10px">
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <input type="text" id="wbIn" placeholder="输入德语单词：查询释义 / 添加到生词本" style="flex:1;min-width:200px">
+              <input type="text" id="wbIn" aria-label="查询或添加德语生词" placeholder="输入德语单词：查询释义 / 添加到生词本" style="flex:1;min-width:200px">
               <button class="btn btn-sm" id="wbLookup">${window.LD.icon("search")} 查词典</button>
               <button class="btn btn-sm btn-primary" id="wbAdd">＋ 加生词</button>
             </div>
@@ -95,10 +95,10 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
               <b style="font-size:13px">AI 扩展词汇</b>
               <span class="hint" style="margin:0">B2 / C1 / C2 / 专业词</span>
-              <select id="aiVocabLevel" style="width:auto">
+              <select id="aiVocabLevel" aria-label="生词等级" style="width:auto">
                 ${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B2" ? "selected" : ""}>${l}</option>`).join("")}
               </select>
-              <select id="aiVocabDomain" style="width:auto">
+              <select id="aiVocabDomain" aria-label="生词领域" style="width:auto">
                 ${(window.LD.AIGen ? LD.AIGen.DOMAINS : ["留学事务"]).map(d => `<option value="${d}">${d}</option>`).join("")}
               </select>
               <button class="btn btn-sm btn-primary" id="aiVocabGen">生成 5 个</button>

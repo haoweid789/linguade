@@ -77,34 +77,53 @@
   /* ---- 云端轮次的静默推送 / 删除（3.30.0 接线 /api/sync/round）----
      都是最努力语义：后端未连、未登录、网络失败一律静默跳过，不打断练习主流程。
      推送去抖 2.5s：每张卡答完都调 roundSave，不去抖会把调度快照打爆。 */
-  let _roundPushTimer = null;
+  const roundTimers = new Map(), roundWrites = new Map();
+  function roundWrite(module, task) {
+    const key = String(module || "vocab");
+    const previous = roundWrites.get(key) || Promise.resolve();
+    const next = previous.catch(() => {}).then(task);
+    roundWrites.set(key, next);
+    next.finally(() => { if (roundWrites.get(key) === next) roundWrites.delete(key); });
+    return next;
+  }
+  function postRound(round) {
+    const B = window.LD && window.LD.Backend;
+    if (!B || !B.ready() || !Store.s.open_id) return Promise.resolve();
+    const base = String(B.base()).replace(/\/+$/, "");
+    return fetch(base + "/api/sync/round", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        open_id: Store.s.open_id,
+        round_id: String(round.roundId).slice(0, 40),
+        module: String(round.module || "vocab").slice(0, 24),
+        payload: round
+      })
+    }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); }).catch(() => {});
+  }
   function pushRoundDebounced(round) {
     if (!round || !round.roundId) return;
-    clearTimeout(_roundPushTimer);
-    _roundPushTimer = setTimeout(() => {
+    const module = String(round.module || "vocab");
+    clearTimeout(roundTimers.get(module));
+    const timer = setTimeout(() => {
+      roundTimers.delete(module);
+      roundWrite(module, () => postRound(round));
+    }, 2500);
+    roundTimers.set(module, timer);
+  }
+  function dropRoundRemote(module, roundId) {
+    const key = String(module || "vocab");
+    clearTimeout(roundTimers.get(key));
+    roundTimers.delete(key);
+    return roundWrite(key, async () => {
       const B = window.LD && window.LD.Backend;
       if (!B || !B.ready() || !Store.s.open_id) return;
       const base = String(B.base()).replace(/\/+$/, "");
-      fetch(base + "/api/sync/round", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          open_id: Store.s.open_id,
-          round_id: String(round.roundId).slice(0, 40),
-          module: String(round.module || "vocab").slice(0, 24),
-          payload: round
-        })
-      }).catch(() => { /* 静默：轮次上云失败不影响本机练习 */ });
-    }, 2500);
-  }
-  function dropRoundRemote(module, roundId) {
-    const B = window.LD && window.LD.Backend;
-    if (!B || !B.ready() || !Store.s.open_id) return;
-    const base = String(B.base()).replace(/\/+$/, "");
-    const q = "open_id=" + encodeURIComponent(Store.s.open_id)
-      + "&module=" + encodeURIComponent(String(module || "vocab").slice(0, 24))
-      + "&round_id=" + encodeURIComponent(String(roundId).slice(0, 40));
-    fetch(base + "/api/sync/round?" + q, { method: "DELETE" }).catch(() => { /* 静默 */ });
+      const q = "open_id=" + encodeURIComponent(Store.s.open_id)
+        + "&module=" + encodeURIComponent(key.slice(0, 24))
+        + "&round_id=" + encodeURIComponent(String(roundId).slice(0, 40));
+      await fetch(base + "/api/sync/round?" + q, { method: "DELETE" }).catch(() => {});
+    });
   }
 
   let state = null;
@@ -204,6 +223,9 @@
       data[k] = data[k].filter(x => x && typeof x === "object" && !Array.isArray(x));
     });
     data.log = data.log.filter(x => Number.isFinite(+x.t));
+    data.log.forEach(x => {
+      if (!x.eventId) x.eventId = "legacy:" + fnv1a(JSON.stringify(x));
+    });
     /* 单词轮次进度：只接受带 queue 数组的对象，其余一律丢弃。
        旧快照、云端恢复、手工改过 localStorage 都可能留下坏形状——宁可从第 1 张开始，
        也不让一页坏数据把单词页卡死。 */
@@ -399,10 +421,9 @@
   };
   const today = () => dayKey();
 
-  /* 3.21.0 云端自动同步：作答后 debounce 推送本设备快照（pagehide 兜底）。
-     只推不拉：不打断当前学习；两台设备即便短暂互相覆盖快照，
-     下次启动的 sync() 会做字段级并集合并，任何一侧的记录都不会丢。 */
+  /* 作答后 debounce 同步：先拉取合并再带版本推送，避免多设备互相覆盖。 */
   let pushTimer = null, pushDirty = false;
+  let cloudRevision = "", syncGeneration = 0, autoSyncPromise = null;
 
   /* 记录最近一次云端同步时间（设置 → 数据管理 展示；不入快照、不参与合并） */
   function markSynced() {
@@ -657,6 +678,7 @@
   logAnswer(rec) {
     const s = Store.s;
     rec.t = rec.t || Date.now();
+    if (!rec.eventId) rec.eventId = "e" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
     s._lastHour = new Date(rec.t).getHours();
     s.log.push(rec);
     if (s.log.length > 6000) s.log = s.log.slice(-4000);
@@ -889,8 +911,11 @@
     exportData() {
       const copy = JSON.parse(JSON.stringify(Store.s));
       delete copy._export;
-      /* 2026-11-18 修复 M21：导出文件会被用户分享/存盘，cfg.apiKey 是凭据，不能带出去 */
-      if (copy.cfg) { delete copy.cfg.apiKey; delete copy.cfg.apiBase; delete copy.cfg.asrKey; }
+      /* 导出文件会被用户分享/存盘：设备标识、服务地址和全部本机凭据都不能带出去。 */
+      delete copy.open_id;
+      delete copy.cfg;
+      delete copy._snapAt;
+      delete copy._cloudRev;
       const body = JSON.stringify(copy);
       copy._export = {
         app: "LinguaDE", version: copy.version || 3, exportedAt: Date.now(),
@@ -1005,7 +1030,8 @@
       const cur = Store.s.vocabRound;
       Store.s.vocabRound = null;
       save();
-      if (cur && cur.roundId) dropRoundRemote(cur.module, cur.roundId);   /* 放弃即清云端轮次（失败静默） */
+      if (cur && cur.roundId) return dropRoundRemote(cur.module, cur.roundId);   /* 放弃即清云端轮次（失败静默） */
+      return Promise.resolve();
     },
     /* ---- 云端轮次接线（2026-11-21）：/api/sync/round 推 / 拉 ----
        触发点：roundSave 去抖推送；auth 登录回填 open_id 后 + 启动 3s 后各拉一次。
@@ -1019,6 +1045,12 @@
       return fetch(url).then(r => (r.ok ? r.json() : null)).then(j => {
         if (!j || !j.ok || !j.payload || typeof j.payload !== "object") return null;
         const remote = j.payload, local = Store.s.vocabRound;
+        const validItem = q => (typeof q === "string" && q.trim())
+          || (q && typeof q === "object" && typeof q.de === "string" && q.de.trim());
+        if (!Array.isArray(remote.queue) || !remote.queue.length
+            || !remote.queue.some(validItem)
+            || !Number.isInteger(+remote.idx)
+            || +remote.idx < 0 || +remote.idx > remote.queue.length) return local || null;
         if (local && Number(local.at || 0) >= Number(remote.at || 0)) return local;
         Store.s.vocabRound = remote;
         save();
@@ -1041,6 +1073,7 @@
       const c = JSON.parse(JSON.stringify(Store.s));
       delete c.cfg;                                   // apiBase/apiKey/backend 不上云
       delete c.open_id;                               // 设备标识不上云
+      delete c._cloudRev;                             // 服务端同步版本不进用户快照
       delete c.vocabRound;                            // 轮次走 /api/sync/round，不进全量快照
       if (!state.cfg || state.cfg.syncContent !== true) {
         delete c.chats;            // 对话全文
@@ -1063,8 +1096,10 @@
       const keepProfile = state.profile;           /* M22：本机设置不因恢复被覆盖 */
       const clean = Object.assign({}, data);
       const cloudAt = +data._snapAt || 0;
+      cloudRevision = typeof data._cloudRev === "string" ? data._cloudRev : "";
       delete clean._export;
       delete clean._snapAt;
+      delete clean._cloudRev;
       state = migrate(clean);
       /* M22 keepProfile 暂撤：boot merge 测试显示它干扰了云端 XP 落位。
          保留本机 profile 的需求是真的，但要在 mergeStates 层做选择性合并，不能在 restoreSnapshot 层盲覆盖。 */
@@ -1091,14 +1126,6 @@
       }
       let data = null;
       try { data = JSON.parse(raw); } catch (e) { return { ok: false, error: "JSON 解析失败：" + e.message }; }
-      if (data && data._export && data._export.checksum) {
-        const copy = Object.assign({}, data);
-        delete copy._export;
-        const sum = "fnv1a:" + fnv1a(JSON.stringify(copy));
-        if (sum !== data._export.checksum) {
-          return { ok: false, error: "校验和不匹配：导出文件可能被修改或截断，已拒绝导入" };
-        }
-      }
       /* 内容包（tools/content_pipeline.py 产物）：并入 contentPack，跟读池即时扩容 */
       if (data && data.pack === "speech" && Array.isArray(data.items)) {
         const items = data.items.filter(i => i && i.de && typeof i.de === "string").map(i => Object.assign({}, i, {
@@ -1188,8 +1215,21 @@
         applyContentPack();
         return { ok: true, kind: "pack", imported: items.length };
       }
-      if (!data || typeof data !== "object" || (!data.profile && !data.cards && !data.log)) {
-        return { ok: false, error: "不是有效的 LinguaDE 导出文件（缺少 profile/cards/log）" };
+      if (!data || typeof data !== "object" || Array.isArray(data)
+          || !data._export || data._export.app !== "LinguaDE"
+          || typeof data._export.checksum !== "string") {
+        return { ok: false, error: "缺少有效导出校验和，已拒绝导入" };
+      }
+      const copy = Object.assign({}, data);
+      delete copy._export;
+      const sum = "fnv1a:" + fnv1a(JSON.stringify(copy));
+      if (sum !== data._export.checksum) {
+        return { ok: false, error: "校验和不匹配：导出文件可能被修改或截断，已拒绝导入" };
+      }
+      if (!data.profile || typeof data.profile !== "object" || Array.isArray(data.profile)
+          || !data.cards || typeof data.cards !== "object" || Array.isArray(data.cards)
+          || !Array.isArray(data.log)) {
+        return { ok: false, error: "导出文件结构无效" };
       }
       Store.restoreSnapshot(data);
       return { ok: true, kind: "json", imported: 1 };
@@ -1233,13 +1273,16 @@
         if (!out.notes[id]) { out.notes[id] = b.notes[id]; }
       });
 
-      /* 学习流水：按 (时间, 类型, 题目) 去重后合并 */
+      /* 学习流水：优先按稳定事件 ID 去重；旧记录回退到时间/类型/题目指纹。 */
+      const logKey = x => x.eventId || (x.t + "|" + (x.type || "") + "|" + (x.item || ""));
+      const mineLogKeys = new Set((a.log || []).map(logKey));
       const seenLog = new Set();
       out.log = (a.log || []).concat(b.log || [])
         .filter(x => x && Number.isFinite(+x.t))
         .sort((x, y) => +y.t - +x.t)
-        .filter(x => { const k = x.t + "|" + (x.type || "") + "|" + (x.item || ""); if (seenLog.has(k)) return false; seenLog.add(k); return true; })
+        .filter(x => { const k = logKey(x); if (seenLog.has(k)) return false; seenLog.add(k); return true; })
         .slice(0, 6000);
+      added += out.log.filter(x => !mineLogKeys.has(logKey(x))).length;
 
       /* 错题 / 生词：按语义键取较新，掌握标记取并集 */
       const mergeBy = (key, keyOf, doneFlag) => {
@@ -1338,9 +1381,19 @@
           open_id: Store.s.open_id,
           profile: Store.s.profile, ability: Store.s.ability,
           log: (snapshot.log || []).slice(-200),
-          snapshot
+          snapshot,
+          base_revision: cloudRevision
         })
-      }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json().then(j => Object.assign(j, { merge: stats })); });
+      }).then(async r => {
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) {
+          const error = new Error(j.detail || ("HTTP " + r.status));
+          error.status = r.status;
+          throw error;
+        }
+        if (j.revision) cloudRevision = j.revision;
+        return Object.assign(j, { merge: stats });
+      });
     },
 
     /* 与后端同步（可选）：先拉取云端 → 字段级合并 → 推送合并结果，双设备不再互相覆盖。
@@ -1351,11 +1404,14 @@
       if (!base && !/^https?:$/.test(location.protocol)) {
         return Promise.reject(new Error("单文件版离线运行，未配置后端地址"));
       }
-      /* 先读云端：读到就合并（并集）再推；读不到（首次同步 / 后端不可达）就推本机 */
-      return fetch(base + "/api/sync?open_id=" + encodeURIComponent(Store.s.open_id), {
+      const attempt = retries => fetch(base + "/api/sync?open_id=" + encodeURIComponent(Store.s.open_id), {
         credentials: "same-origin", headers: { "Content-Type": "application/json" }
-      }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
+      }).then(async r => {
+        if (r.status === 404) cloudRevision = "";
+        return r.ok ? r.json() : null;
+      }).catch(() => null).then(j => {
         const cloud = j && j.ok && j.snapshot ? j.snapshot : null;
+        if (cloud) cloudRevision = j.revision || cloud._cloudRev || "";
         let stats = { added: 0, updated: 0 };
         if (cloud) {
           const merged = Store.mergeStates(Store.s, cloud);
@@ -1363,7 +1419,7 @@
           if (stats.added || stats.updated) {
             const keepCfg = state.cfg, keepOid = state.open_id;
             state = merged.state;
-            state.cfg = keepCfg;          // 本机设置与设备标识不上云、也不被云覆盖
+            state.cfg = keepCfg;
             state.open_id = keepOid;
             ensureOpenId(state);
             save();
@@ -1373,26 +1429,44 @@
           markSynced();
           return { ok: true, merge: stats };
         }
-        return Store.pushSnapshot(Store.snapshot(), stats).then(r => { markSynced(); return r; });
+        return Store.pushSnapshot(Store.snapshot(), stats, opts && opts.keepalive === true)
+          .catch(error => {
+            if (error.status === 409 && retries > 0) return attempt(retries - 1);
+            throw error;
+          })
+          .then(r => { markSynced(); return r; });
       });
+      return attempt(2);
     },
 
     /* 作答后调用：20s 静默窗口内的多次作答只推一次 */
     autoPushSchedule() {
       pushDirty = true;
+      syncGeneration++;
       if (pushTimer) return;
       pushTimer = setTimeout(() => { pushTimer = null; Store.autoPushFlush(false); }, 20000);
     },
     /* 立即推送待同步内容（测试 / 切后台 / 页面关闭兜底）。未登录或离线静默跳过。 */
     autoPushFlush(keepalive) {
       if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+      if (autoSyncPromise) return autoSyncPromise;
       if (!pushDirty) return Promise.resolve({ skipped: true });
       let authed = false;
       try { authed = !!localStorage.getItem("linguade.acct"); } catch (e) { }
       if (!authed) return Promise.resolve({ skipped: true });
-      return Store.pushSnapshot(Store.snapshot(), { added: 0, updated: 0 }, keepalive === true)
-        .then(r => { pushDirty = false; markSynced(); return r; })
-        .catch(() => { pushDirty = true; return { skipped: true }; });
+      const generation = syncGeneration;
+      const running = Store.sync({ force: true, keepalive: keepalive === true })
+        .then(r => {
+          if (generation === syncGeneration) {
+            pushDirty = false;
+            markSynced();
+          }
+          return r;
+        })
+        .catch(() => { pushDirty = true; return { skipped: true }; })
+        .finally(() => { autoSyncPromise = null; });
+      autoSyncPromise = running;
+      return running;
     },
   };
 

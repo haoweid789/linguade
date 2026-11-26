@@ -18,11 +18,11 @@ import base64
 import hashlib
 import json
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from . import cache, hwcloud, llm
 from .errors import http_detail, public_detail
-from .config import settings
+from .quotas import ai_quota_guard
 
 router = APIRouter(prefix="/api/ocr", tags=["ocr"])
 
@@ -105,9 +105,15 @@ async def _grade_text(text: str, mode: str, meta: dict | None) -> dict:
 
 
 async def grade(image_bytes: bytes, mime: str, mode: str = "grammar", meta: dict | None = None) -> dict:
-    """图像 → 转录 + 批改（结构化 JSON）"""
-    if not settings.llm_base_url or not settings.llm_api_key:
-        raise RuntimeError("未配置视觉大模型：请设置 LINGUADE_LLM_BASE_URL / LINGUADE_LLM_API_KEY（需支持图片输入）")
+    """图像 → 转录 + 批改（结构化 JSON）
+
+    通道选择：视觉模型（vision_*）→ 文本大模型（llm_*）。两者都没有时给出可执行的配置提示。
+    """
+    if not llm.channel_ready("vision") and not llm.channel_ready("llm"):
+        raise RuntimeError(
+            "未配置图片识别通道：请在管理端「视觉模型」填服务地址 + API Key + 模型名"
+            "（需支持图片输入），或设置环境变量 LINGUADE_VISION_BASE_URL / LINGUADE_VISION_API_KEY / "
+            "LINGUADE_VISION_MODEL；也可退而用支持图片的 LINGUADE_LLM_*。")
     if len(image_bytes) > MAX_BYTES:
         raise RuntimeError("图片过大（%d KB），请压缩后重试" % (len(image_bytes) // 1024))
 
@@ -133,9 +139,11 @@ async def grade(image_bytes: bytes, mime: str, mode: str = "grammar", meta: dict
                 await cache.set(cache_key, parsed, ttl=86400)
                 return parsed
             ocr_note = "华为云 OCR 未识别到文字"
-        except Exception as e:  # OCR 故障不阻塞批改，回落视觉大模型
+        except Exception as e:  # OCR 故障不阻塞批改，回落视觉模型
             ocr_note = "华为云 OCR 失败：%s" % e
 
+    # 视觉通道优先；未配置时 llm.chat 内部自动回落文本通道，行为与 3.32.0 一致。
+    vision = llm.channel_ready("vision")
     data_url = "data:%s;base64,%s" % (mime, base64.b64encode(image_bytes).decode())
     user_text = "请按系统要求处理这张德语图片。"
     if meta:
@@ -152,12 +160,15 @@ async def grade(image_bytes: bytes, mime: str, mode: str = "grammar", meta: dict
         ]},
     ]
 
-    txt = await llm.chat(messages, temperature=0.2)
+    txt = await llm.chat(messages, temperature=0.2, channel="vision")
     parsed = _safe_json(txt)
     if not isinstance(parsed, dict):
         raise RuntimeError("模型未返回可解析的 JSON")
     parsed["mode"] = mode
+    # source 是前端契约（ocrgrade.js 用它显示「后端视觉大模型」标签），保持不变；
+    # channel 另标实际通道，便于排查「是视觉模型还是通用文本模型在处理图片」。
     parsed["source"] = "vision-llm"
+    parsed["channel"] = "vision" if vision else "llm"
     if ocr_note:
         parsed["ocr"] = {"channel": "vision-llm", "note": ocr_note}
     parsed.setdefault("confidence", None)
@@ -165,7 +176,7 @@ async def grade(image_bytes: bytes, mime: str, mode: str = "grammar", meta: dict
     return parsed
 
 
-@router.post("/grade")
+@router.post("/grade", dependencies=[Depends(ai_quota_guard)])
 async def ocr_grade(file: UploadFile = File(...), mode: str = Form("grammar"), meta: str = Form("{}")):
     """拍照/上传 → 识别转录 → 语法纠错 / 练习批改 / 写作批改"""
     # 2026-11-18 修复 H2：先限长读取再校验，避免超大请求先把内存吃满。

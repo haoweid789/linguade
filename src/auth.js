@@ -130,12 +130,15 @@
     } catch (e) { window.LD.UI.toast("无法连接账号服务，暂时不能重置账号诊断状态", "err"); return false; }
   }
 
-  function syncAccountUI() {
+  /* meOverride 仅用于测试/预览：不传时用当前登录态。
+     adminBox 里含「本机直连」与 AI 配置，只对管理员显示。 */
+  function syncAccountUI(meOverride) {
+    const who = arguments.length ? meOverride : me;
     const name = $("acctName"), badge = $("acctBadge"), out = $("logoutBtn"), box = $("adminBox");
-    if (name) name.textContent = me ? me.username : "未登录";
-    if (badge) badge.textContent = me ? (me.is_admin ? "管理员" : "学习者") : "";
-    if (out) out.hidden = !me;
-    if (box) box.hidden = !(me && me.is_admin);
+    if (name) name.textContent = who ? who.username : "未登录";
+    if (badge) badge.textContent = who ? (who.is_admin ? "管理员" : "学习者") : "";
+    if (out) out.hidden = !who;
+    if (box) box.hidden = !(who && who.is_admin);
   }
 
   async function loadAdminSettings() {
@@ -150,13 +153,22 @@
       $("cfgModel").value = s.llm_model || "";
       $("cfgApiStyle").value = s.llm_api_style || "openai";
       $("cfgApiVersion").value = s.llm_api_version || "2024-02-15-preview";
-      syncApiStyleUI();
+      syncApiStyleUI("llm");
       $("cfgApiKey").value = "";
       $("cfgApiKey").placeholder = s.llm_key_set ? "已保存 " + s.llm_api_key + "（留空不修改）" : "只保存到服务器，不回显原文";
       $("cfgOcrBase").value = s.ocr_base_url || "";
       $("cfgOcrProject").value = s.ocr_project_id || "";
       $("cfgOcrAk").value = "";
       $("cfgOcrAk").placeholder = s.ocr_ak ? "已保存 " + s.ocr_ak + "（留空不修改）" : "留空表示不修改";
+      $("cfgVisionBase").value = s.vision_base_url || "";
+      $("cfgVisionModel").value = s.vision_model || "";
+      $("cfgVisionStyle").value = s.vision_api_style || "openai";
+      $("cfgVisionVersion").value = s.vision_api_version || "2024-02-15-preview";
+      syncApiStyleUI("vision");
+      $("cfgVisionKey").value = "";
+      $("cfgVisionKey").placeholder = s.vision_key_set
+        ? "已保存 " + s.vision_api_key + "（留空不修改）"
+        : "只保存到服务器，不回显原文";
       $("cfgOcrSk").value = "";
       $("cfgOcrSk").placeholder = s.ocr_sk ? "已保存 " + s.ocr_sk + "（留空不修改）" : "留空表示不修改";
       $("cfgAsrBase").value = s.asr_base_url || "";
@@ -171,12 +183,17 @@
       llm_model: $("cfgModel").value.trim(),
       llm_api_style: $("cfgApiStyle").value,
       llm_api_version: $("cfgApiVersion").value.trim(),
+      vision_base_url: $("cfgVisionBase").value.trim(),
+      vision_model: $("cfgVisionModel").value.trim(),
+      vision_api_style: $("cfgVisionStyle").value,
+      vision_api_version: $("cfgVisionVersion").value.trim(),
       ocr_base_url: $("cfgOcrBase").value.trim(),
       ocr_project_id: $("cfgOcrProject").value.trim(),
       asr_base_url: $("cfgAsrBase").value.trim()
     };
     const secrets = {
       llm_api_key: $("cfgApiKey").value.trim(),
+      vision_api_key: $("cfgVisionKey").value.trim(),
       ocr_ak: $("cfgOcrAk").value.trim(),
       ocr_sk: $("cfgOcrSk").value.trim(),
       asr_api_key: $("cfgAsrKey").value.trim()
@@ -189,10 +206,13 @@
       const data = await r.json().catch(() => ({}));
       if (!r.ok) { LD.UI.toast(data.detail || "保存失败", "err"); return; }
       const a = data.active || {};
-      const parts = [a.llm ? "大模型配置已保存" : "大模型未填齐"];
+      const parts = [a.llm ? "文本模型已保存" : "文本模型未填齐"];
+      if (a.vision) parts.push("视觉模型已就绪");
       if (a.ocr_hw) parts.push("华为 OCR 已就绪");
       if (a.asr) parts.push("语音转写已配置");
-      LD.UI.toast("已保存：" + parts.join(" · ") + (a.llm ? "；请点「测试连接」验证模型" : ""), "ok");
+      LD.UI.toast("已保存：" + parts.join(" · ")
+        + (a.vision ? "；建议点「检测连接（含图片）」确认模型能看图"
+                    : (a.llm ? "；请点「检测连接」验证模型" : "")), "ok");
       loadAdminSettings();
     } catch (e) {
       LD.UI.toast("网络异常，保存失败", "err");
@@ -201,37 +221,48 @@
     }
   }
 
-  /* 三种接口类型的输入提示与 Azure 版本行 */
-  function syncApiStyleUI() {
-    const sel = $("cfgApiStyle"), base = $("cfgApiBase"), model = $("cfgModel");
+  /* 三种接口类型的输入提示与 Azure 版本行；channel: "llm"（默认）| "vision" */
+  function syncApiStyleUI(channel) {
+    const isVision = channel === "vision";
+    const sel = $(isVision ? "cfgVisionStyle" : "cfgApiStyle");
+    const base = $(isVision ? "cfgVisionBase" : "cfgApiBase");
+    const model = $(isVision ? "cfgVisionModel" : "cfgModel");
     if (!sel || !base || !model) return;
     const style = sel.value || "openai";
-    const row = $("rowApiVersion");
+    const row = $(isVision ? "rowVisionVersion" : "rowApiVersion");
     if (row) row.hidden = style !== "azure";
-    const hint = $("apiStyleHint");
+    const hint = $(isVision ? "visionStyleHint" : "apiStyleHint");
     if (style === "azure") {
       base.placeholder = "https://<resource>.openai.azure.com";
-      model.placeholder = "Azure deployment 名，如 gpt-4o";
+      model.placeholder = "Azure deployment 名" + (isVision ? "，如 gpt-4o" : "，如 gpt-4o");
       if (hint) hint.textContent = "Azure：服务地址填资源 Endpoint；模型名填 deployment 名；API 版本默认 2024-02-15-preview。";
     } else if (style === "custom") {
       base.placeholder = "完整对话地址，如 https://…/v1/chat/completions";
       model.placeholder = "供应商控制台里的模型名 / 部署名";
       if (hint) hint.textContent = "自定义：地址原样请求，不会自动补 /chat/completions；适合华为云 MaaS 部署地址或自建网关。";
     } else {
-      base.placeholder = "https://api.example.com/v1（也可直接填完整 /chat/completions 地址）";
-      model.placeholder = "如 deepseek-chat / qwen-max / gpt-4o-mini";
+      base.placeholder = isVision
+        ? "留空 = 用上面的文本大模型；如 https://dashscope.aliyuncs.com/compatible-mode/v1"
+        : "https://api.example.com/v1（也可直接填完整 /chat/completions 地址）";
+      model.placeholder = isVision
+        ? "需支持图片，如 qwen-vl-max / gpt-4o"
+        : "如 deepseek-chat / qwen-max / gpt-4o-mini";
       if (hint) hint.textContent = "OpenAI 兼容：地址填到 /v1 即可，系统自动补 /chat/completions；已带完整路径也能识别。";
     }
   }
 
-  async function testLlm() {
-    const btn = $("llmTest"), out = $("llmTestOut");
+  async function testLlm(channel) {
+    channel = channel || "llm";
+    const isVision = channel === "vision";
+    const btn = $(isVision ? "visionTest" : "llmTest");
+    const out = $(isVision ? "visionTestOut" : "llmTestOut");
     if (!out) return;
     out.style.color = "var(--text-3)";
-    out.textContent = "正在调用模型…（最多 20 秒）";
+    out.textContent = isVision ? "正在发送测试图片…（最多 20 秒）" : "正在调用模型…（最多 20 秒）";
     if (btn) btn.disabled = true;
     try {
-      const r = await api("/api/admin/llm-test", { method: "POST", body: "{}" });
+      const r = await api(isVision ? "/api/admin/vision-test" : "/api/admin/llm-test",
+                          { method: "POST", body: "{}" });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         out.style.color = "var(--danger)";
@@ -240,12 +271,14 @@
       }
       if (j.ok) {
         out.style.color = "var(--ok)";
-        out.textContent = `连接成功 · ${j.style || "openai"} · ${j.model || "默认模型"} · ${j.latency_ms || 0} ms · 回复：${j.reply || "（空）"}`
+        out.textContent = `${isVision ? "图片识别可用" : "连接成功"} · ${j.style || "openai"} · ${j.model || "默认模型"} · ${j.latency_ms || 0} ms · 回复：${j.reply || "（空）"}`
           + (j.hint ? " ｜ " + j.hint : "");
       } else {
         out.style.color = "var(--danger)";
         const stage = j.stage === "config" ? "配置不完整" : "请求失败";
-        out.textContent = `${stage}：${j.message || "未知错误"}` + (j.hint ? " ｜ " + j.hint : "");
+        out.textContent = `${stage}：${j.message || "未知错误"}`
+          + (isVision && j.stage === "config" ? "（服务地址、API Key、模型名都要填齐）" : "")
+          + (j.hint ? " ｜ " + j.hint : "");
       }
     } catch (e) {
       out.style.color = "var(--danger)";
@@ -265,9 +298,13 @@
     $("logoutBtn").onclick = logout;
     $("admSave").onclick = saveAdminSettings;
     const testBtn = $("llmTest");
-    if (testBtn) testBtn.onclick = testLlm;
+    if (testBtn) testBtn.onclick = () => testLlm("llm");
+    const visionTestBtn = $("visionTest");
+    if (visionTestBtn) visionTestBtn.onclick = () => testLlm("vision");
     const styleSel = $("cfgApiStyle");
-    if (styleSel) { styleSel.onchange = syncApiStyleUI; syncApiStyleUI(); }
+    if (styleSel) { styleSel.onchange = () => syncApiStyleUI("llm"); syncApiStyleUI("llm"); }
+    const visionStyleSel = $("cfgVisionStyle");
+    if (visionStyleSel) { visionStyleSel.onchange = () => syncApiStyleUI("vision"); syncApiStyleUI("vision"); }
   }
 
   window.addEventListener("DOMContentLoaded", bind);

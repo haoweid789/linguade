@@ -21,10 +21,19 @@
     const p = window.LD_EXAM_PLAN;
     return p && Array.isArray(p.exams) ? p.exams.find(e => e.exam_id === id) : null;
   };
+  function currentTasks() {
+    const def = examDef(examId), plan = window.LD_EXAM_PLAN;
+    if (def && Array.isArray(def.tasks)) return def.tasks;
+    return plan && Array.isArray(plan.tasks) ? plan.tasks.filter(t => t.exam_id === examId) : [];
+  }
+  function currentPass() {
+    const def = examDef(examId), plan = window.LD_EXAM_PLAN;
+    if (def && typeof def.pass === "object") return def.pass;
+    return plan && Array.isArray(plan.pass) ? plan.pass.find(p => p.exam_id === examId) || null : null;
+  }
   /* 当前考试的四节：时长/题量来自 exam_tasks；无数据时回退到上面默认四节。 */
   function activeSections() {
-    const p = window.LD_EXAM_PLAN;
-    const tasks = p && Array.isArray(p.tasks) ? p.tasks.filter(t => t.exam_id === examId) : [];
+    const tasks = currentTasks();
     const map = { Lesen: "lesen", Hören: "hoeren", Schreiben: "schreiben", Sprechen: "sprechen" };
     return SECTIONS.map(sec => {
       const t = tasks.find(x => map[x.module] === sec.id);
@@ -58,9 +67,8 @@
   /* 考试结构优先读库（/api/exam-plan，由 scripts/import_exam_plan.py 灌入）；
      后端不可达或库里没数据时保留内置 src/data/exam-plan.js 作为离线回退。
 
-     注意：这里**只重绘「考试结构」这一块**，不再调用 paintIntro()。
-     之前接口回来后整页重绘 → paintIntro 又调本函数 → 无限循环，
-     结果是整页每秒重建一次，资源库搜索框每敲一两个字就被清空、按钮点不中。 */
+     接口返回后先标记 done，再重绘一次首页，使时长、题量和及格标准一起生效。
+     done 状态保证 paintIntro() 不会再次发起请求，避免历史上的无限重绘。 */
   let planState = "idle";   /* idle | loading | done | failed */
 
   function loadExamPlan(host, ctx) {
@@ -75,8 +83,7 @@
         if (!j.exams[0] || !Array.isArray(j.exams[0].tasks) || !j.exams[0].tasks.length) return;
         window.LD_EXAM_PLAN = j;
         planState = "done";
-        const box = host && host.querySelector ? host.querySelector("#mxExamPlan") : null;
-        if (box) { box.innerHTML = examPlanHtml(); bindExamPlan(host); }
+        if (host && host.isConnected) paintIntro(host, ctx);
       })
       .catch(() => { planState = "failed"; /* 保留内置结构 */ });
   }
@@ -263,7 +270,7 @@
     return `<details class="card card-pad" style="margin-bottom:14px">
       <summary style="cursor:pointer;font-weight:600;font-size:13.5px">考试结构速查（Goethe / telc / TestDaF）</summary>
       <div class="hint" style="margin-top:6px">选一个考试查看模块、时长与题量。数据来自公开考试说明，非官方评分细则。</div>
-      <select id="mxPlanExam" style="width:100%;margin:8px 0">
+      <select id="mxPlanExam" aria-label="选择要查看的考试结构" style="width:100%;margin:8px 0">
         ${plan.exams.map(e => `<option value="${esc(e.exam_id)}" ${e.exam_id === def ? "selected" : ""}>${esc(e.name)}（${esc(e.level_code)}）</option>`).join("")}
       </select>
       <div id="mxPlanBody" style="overflow:auto"></div>
@@ -277,8 +284,10 @@
     if (!plan || !sel || !body) return;
     const paint = () => {
       const exam = plan.exams.find(e => e.exam_id === sel.value);
-      const tasks = (plan.tasks || []).filter(t => t.exam_id === sel.value);
-      const pass = (plan.pass || []).find(p => p.exam_id === sel.value);
+      const tasks = Array.isArray(exam.tasks) ? exam.tasks
+        : (Array.isArray(plan.tasks) ? plan.tasks.filter(t => t.exam_id === sel.value) : []);
+      const pass = exam.pass && typeof exam.pass === "object" ? exam.pass
+        : (Array.isArray(plan.pass) ? plan.pass.find(p => p.exam_id === sel.value) || null : null);
       if (!exam) { body.innerHTML = ""; return; }
       body.innerHTML = `
         <div style="font-size:12.5px;line-height:1.8;margin-bottom:8px">
@@ -625,8 +634,7 @@
     const nm = { lesen: "阅读", hoeren: "听力", schreiben: "写作", sprechen: "口语" };
     const weak = secs.slice().sort((a, b) => result.pct[a.id] - result.pct[b.id])[0];
     const weakModule = { lesen: "reading", hoeren: "listening", schreiben: "writing", sprechen: "speech" };
-    const pass = (window.LD_EXAM_PLAN && Array.isArray(window.LD_EXAM_PLAN.pass))
-      ? window.LD_EXAM_PLAN.pass.find(p => p.exam_id === examId) : null;
+    const pass = currentPass();
     host.innerHTML = `
       <div class="page-head"><h1>模考报告 · ${isTdn ? "综合 TDN " + overall : "平均 " + overall + "%"}</h1>
         <p>${isTdn

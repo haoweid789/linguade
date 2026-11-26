@@ -118,9 +118,9 @@
       <div class="card card-pad" style="border-color:var(--accent)">
         <div style="font-weight:600;margin-bottom:6px">当前没有可用的 AI 通道</div>
         <div class="hint" style="margin:0 0 10px">手写/印刷体识别需要 AI 通道：下面任意一条配置都可以。识别本身是本地无依赖的，缺的只是「读图」这一步。</div>
-        <div class="hint" style="margin:0 0 6px"><b>① 后端视觉大模型</b>：设置 <code>LINGUADE_LLM_BASE_URL</code> + <code>LINGUADE_LLM_API_KEY</code>，模型需支持图片输入</div>
+        <div class="hint" style="margin:0 0 6px"><b>① 后端视觉模型（全站统一，管理员配置）</b>：管理端 → <b>AI 配置 → 视觉模型</b>，填服务地址 + API Key + 支持图片的模型名，保存后全站生效。也可用环境变量 <code>LINGUADE_VISION_BASE_URL</code> / <code>LINGUADE_VISION_API_KEY</code> / <code>LINGUADE_VISION_MODEL</code>。<br><span style="color:var(--text-3)">注意：对话用的文本模型（deepseek-chat 等）不能看图，需要单独配一路视觉模型。</span></div>
         <div class="hint" style="margin:0 0 6px"><b>② 华为云手写 OCR</b>：<code>LINGUADE_OCR_BASE_URL</code> / <code>OCR_PROJECT_ID</code> / <code>OCR_AK</code> / <code>OCR_SK</code> 四项填齐</div>
-        <div class="hint" style="margin:0"><b>③ 本机直连（推荐个人使用）</b>：设置 → <b>视觉模型（拍照批改 / 图片识别，本机直连）</b>，填 API 地址 + Key + 支持图片的模型名</div>
+        <div class="hint" style="margin:0"><b>③ 由管理员配置</b>：管理员可在 设置 → <b>视觉模型（拍照批改 / 图片识别，本机直连）</b> 填 API 地址 + Key；普通学习者请联系管理员开通识别通道</div>
       </div>`;
 
   function run(host, ctx) {

@@ -1025,7 +1025,7 @@ body.learn-sheet-open{overflow:hidden}
 .learn-sheet-item.active{border-color:var(--brand);background:var(--brand-soft)}
 .learn-sheet-ic{grid-row:1 / span 2;display:grid;place-items:center;width:32px;height:32px;color:var(--brand)}
 .learn-sheet-name{font-size:13px;font-weight:600}
-.learn-sheet-desc{font-size:11.5px;line-height:1.4;color:var(--text-3);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.learn-sheet-desc{font-size:12px;line-height:1.4;color:var(--text-3);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 @media(min-width:681px){.learn-mask,.learn-sheet{display:none!important}}
 @media(max-width:680px){
   html{scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -1038,7 +1038,7 @@ body.learn-sheet-open{overflow:hidden}
   .home-mobile-glance b{color:var(--text);font-size:13px}
   .first-week{padding:var(--space-4)}
   .first-week .home-section-head{margin-bottom:8px}
-  .first-week .home-section-head p{font-size:11.5px;line-height:1.5}
+  .first-week .home-section-head p{font-size:12px;line-height:1.5}
   .fw-days-desktop{display:none}
   .fw-week-mobile{display:block;margin-bottom:10px;border:1px solid var(--line-soft);border-radius:9px;background:var(--panel-2)}
   .fw-week-mobile summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;font-size:12px;color:var(--text-2);cursor:pointer;min-height:44px}
@@ -1102,6 +1102,22 @@ body.learn-sheet-open{overflow:hidden}
 .er-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
 .er-chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
 .er-scroll{overflow:auto;max-height:70vh}
+/* 网格子项默认 min-width:auto，宽表格会把整页撑破（2026-11-25） */
+#exList{min-width:0}
+#exList .er-scroll{max-width:100%}
+/* 真题列表：宽屏时筛选居右；内容区放不下 300px 侧栏时改为「筛选在上、列表整行」，
+   否则表格会被挤在半栏里裁掉第三列 */
+.ex-grid{grid-template-columns:minmax(0,1fr) 300px}
+.ex-grid>#exList{grid-column:1;grid-row:1}
+.ex-grid>#exFilter{grid-column:2;grid-row:1}
+@media(max-width:1600px){
+  .ex-grid{grid-template-columns:minmax(0,1fr)}
+  .ex-grid>#exFilter{grid-column:1;grid-row:1}
+  .ex-grid>#exList{grid-column:1;grid-row:2}
+}
+#exList .er-tbl td:nth-child(1){min-width:100px}
+#exList .er-tbl td:nth-child(2){min-width:150px}
+#exList .er-tbl td:nth-child(5){min-width:90px}
 .er-tbl{width:100%;font-size:var(--text-sm);border-collapse:collapse}
 .er-tbl th{position:sticky;top:0;background:var(--panel);z-index:1;text-align:left;white-space:nowrap}
 .er-tbl td{vertical-align:top;line-height:1.55}
@@ -1123,3 +1139,4 @@ body.learn-sheet-open{overflow:hidden}
   justify-content:center;flex-wrap:wrap;padding:10px 14px;background:var(--danger-soft);
   color:var(--danger);border-bottom:1px solid var(--danger);font-size:13.5px}
 .save-fail-banner[hidden]{display:none}
+#exList .er-tbl .btn{white-space:nowrap}

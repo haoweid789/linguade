@@ -50,18 +50,36 @@ def _reset_rate_limits():
     """后端限速表是模块级 dict，跨测试共享——不清会让第 6 个起的所有注册/登录全 429。"""
     try:
         sys.path.insert(0, str(ROOT / "backend"))
-        from app.security import reset_rate_limits
+        from app.security import reset_rate_limits, _ai_calls
         reset_rate_limits()
+        _ai_calls.clear()
     except Exception:
         pass
+    try:
+        from app.config import settings
+        old_anonymous = settings.allow_anonymous_sync
+        settings.allow_anonymous_sync = True
+    except Exception:
+        old_anonymous = None
     yield
+    if old_anonymous is not None:
+        settings.allow_anonymous_sync = old_anonymous
+
+
+class _TestHandler(http.server.SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+
+class _TestHTTPServer(http.server.ThreadingHTTPServer):
+    request_queue_size = 128
+    daemon_threads = True
 
 
 @pytest.fixture(scope="session")
 def site_url():
     port = _free_port()
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    handler = functools.partial(_TestHandler, directory=str(ROOT))
+    srv = _TestHTTPServer(("127.0.0.1", port), handler)
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     yield "http://127.0.0.1:%d" % port

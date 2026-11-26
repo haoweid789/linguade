@@ -55,14 +55,20 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
-def check_rate_limit(ip: str) -> None:
-    now = time.time()
-    _prune_fails(now)
-    recent = [t for t in _fails.get(ip, []) if now - t < _FAIL_WINDOW]
+def _record_failure(key: str, now: float) -> None:
+    recent = [t for t in _fails.get(key, []) if now - t < _FAIL_WINDOW]
     if len(recent) >= _FAIL_LIMIT:
         raise HTTPException(429, "尝试过于频繁，请 1 分钟后再试")
     recent.append(now)
-    _fails[ip] = recent
+    _fails[key] = recent
+
+
+def check_rate_limit(ip: str, account: str = "") -> None:
+    now = time.time()
+    _prune_fails(now)
+    _record_failure(ip, now)
+    if account:
+        _record_failure("acct:" + account.strip().casefold(), now)
 
 
 def _prune_fails(now: float) -> None:
@@ -77,8 +83,10 @@ def _prune_fails(now: float) -> None:
         _fails = dict(ordered[len(ordered) // 2:])
 
 
-def clear_rate_limit(ip: str) -> None:
+def clear_rate_limit(ip: str, account: str = "") -> None:
     _fails.pop(ip, None)
+    if account:
+        _fails.pop("acct:" + account.strip().casefold(), None)
 
 
 def reset_rate_limits() -> None:

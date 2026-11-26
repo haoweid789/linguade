@@ -1036,7 +1036,7 @@ body.learn-sheet-open{overflow:hidden}
 .learn-sheet-item.active{border-color:var(--brand);background:var(--brand-soft)}
 .learn-sheet-ic{grid-row:1 / span 2;display:grid;place-items:center;width:32px;height:32px;color:var(--brand)}
 .learn-sheet-name{font-size:13px;font-weight:600}
-.learn-sheet-desc{font-size:11.5px;line-height:1.4;color:var(--text-3);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.learn-sheet-desc{font-size:12px;line-height:1.4;color:var(--text-3);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 @media(min-width:681px){.learn-mask,.learn-sheet{display:none!important}}
 @media(max-width:680px){
   html{scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -1049,7 +1049,7 @@ body.learn-sheet-open{overflow:hidden}
   .home-mobile-glance b{color:var(--text);font-size:13px}
   .first-week{padding:var(--space-4)}
   .first-week .home-section-head{margin-bottom:8px}
-  .first-week .home-section-head p{font-size:11.5px;line-height:1.5}
+  .first-week .home-section-head p{font-size:12px;line-height:1.5}
   .fw-days-desktop{display:none}
   .fw-week-mobile{display:block;margin-bottom:10px;border:1px solid var(--line-soft);border-radius:9px;background:var(--panel-2)}
   .fw-week-mobile summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;font-size:12px;color:var(--text-2);cursor:pointer;min-height:44px}
@@ -1113,6 +1113,22 @@ body.learn-sheet-open{overflow:hidden}
 .er-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
 .er-chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
 .er-scroll{overflow:auto;max-height:70vh}
+/* 网格子项默认 min-width:auto，宽表格会把整页撑破（2026-11-25） */
+#exList{min-width:0}
+#exList .er-scroll{max-width:100%}
+/* 真题列表：宽屏时筛选居右；内容区放不下 300px 侧栏时改为「筛选在上、列表整行」，
+   否则表格会被挤在半栏里裁掉第三列 */
+.ex-grid{grid-template-columns:minmax(0,1fr) 300px}
+.ex-grid>#exList{grid-column:1;grid-row:1}
+.ex-grid>#exFilter{grid-column:2;grid-row:1}
+@media(max-width:1600px){
+  .ex-grid{grid-template-columns:minmax(0,1fr)}
+  .ex-grid>#exFilter{grid-column:1;grid-row:1}
+  .ex-grid>#exList{grid-column:1;grid-row:2}
+}
+#exList .er-tbl td:nth-child(1){min-width:100px}
+#exList .er-tbl td:nth-child(2){min-width:150px}
+#exList .er-tbl td:nth-child(5){min-width:90px}
 .er-tbl{width:100%;font-size:var(--text-sm);border-collapse:collapse}
 .er-tbl th{position:sticky;top:0;background:var(--panel);z-index:1;text-align:left;white-space:nowrap}
 .er-tbl td{vertical-align:top;line-height:1.55}
@@ -1134,6 +1150,7 @@ body.learn-sheet-open{overflow:hidden}
   justify-content:center;flex-wrap:wrap;padding:10px 14px;background:var(--danger-soft);
   color:var(--danger);border-bottom:1px solid var(--danger);font-size:13.5px}
 .save-fail-banner[hidden]{display:none}
+#exList .er-tbl .btn{white-space:nowrap}
 
 </style>
 </head>
@@ -1284,7 +1301,9 @@ body.learn-sheet-open{overflow:hidden}
         <div class="hint" style="margin:0">目标越高，HLR 越早提醒复习、队列越密；仅调整提示阈值，不改变已有间隔记录。</div>
       </div>
 
-      <div class="cfg-group">
+      <div id="adminBox" hidden>
+      <div class="divider"><span>本机直连（仅管理员）</span></div>
+      <div class="cfg-group" id="directBox">
         <div class="cfg-title">语音转写（本机直连，可选）</div>
         <p class="hint">填 OpenAI 兼容的转写服务（OpenAI / Groq / SiliconFlow 等的 <code>/audio/transcriptions</code>）。录音由浏览器直接发到该服务，不经过本站后端；留空则依次回退到后端 Whisper → 浏览器识别 → 手动输入。</p>
         <div class="form-row">
@@ -1318,12 +1337,11 @@ body.learn-sheet-open{overflow:hidden}
         </div>
       </div>
 
-      <div id="adminBox" hidden>
       <div class="divider"><span>AI 配置（仅管理员）</span></div>
       <p class="hint">保存到服务器，全站立即生效、无需重启；密钥以打码形式回显，浏览器拿不到原文。</p>
 
       <div class="cfg-group">
-        <div class="cfg-title">大模型（对话 / 纠错 / 面试 / 拍照批改共用）</div>
+        <div class="cfg-title">文本大模型（对话 / 纠错 / 面试 / 翻译）</div>
         <div class="btn-row" style="margin:6px 0 8px">
           <button class="btn btn-primary btn-sm" id="llmTest" type="button">检测连接</button>
         </div>
@@ -1353,7 +1371,42 @@ body.learn-sheet-open{overflow:hidden}
           <input id="cfgApiVersion" placeholder="2024-02-15-preview" type="text">
         </div>
         <p class="hint" id="apiStyleHint"></p>
-        <p class="hint">拍照批改会直接把图片交给这个模型，因此请选支持图片输入的型号。</p>
+        <p class="hint">负责对话、纠错、模拟面试等纯文本任务。<strong>拍照批改不依赖这里</strong>，见下方「视觉模型」。</p>
+      </div>
+
+      <div class="cfg-group">
+        <div class="cfg-title">视觉模型（拍照批改 / 图片识别）</div>
+        <p class="hint">拍照批改需要能「看图」的模型。若留空，系统会退回上面的文本大模型尝试处理图片——<strong>纯文本模型会失败</strong>，此时请在这里单独填写支持图片输入的模型。</p>
+        <div class="btn-row" style="margin:6px 0 8px">
+          <button class="btn btn-primary btn-sm" id="visionTest" type="button">检测连接（含图片）</button>
+        </div>
+        <div class="hint" id="visionTestOut" style="margin:0 0 10px;line-height:1.6"></div>
+        <div class="form-row">
+          <label>接口类型</label>
+          <select id="cfgVisionStyle">
+            <option value="openai">OpenAI 兼容（Bearer · 自动补 /chat/completions）</option>
+            <option value="azure">Azure OpenAI（api-key · deployment · api-version）</option>
+            <option value="custom">自定义完整地址（原样请求 · 华为云 MaaS / 网关）</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>服务地址</label>
+          <input id="cfgVisionBase" placeholder="留空 = 用上面的文本大模型；如 https://dashscope.aliyuncs.com/compatible-mode/v1" type="text">
+        </div>
+        <div class="form-row">
+          <label>API Key</label>
+          <input id="cfgVisionKey" placeholder="只保存到服务器，不回显原文" type="password">
+        </div>
+        <div class="form-row">
+          <label id="visionModelLabel">模型名称</label>
+          <input id="cfgVisionModel" placeholder="需支持图片，如 qwen-vl-max / gpt-4o" type="text">
+        </div>
+        <div class="form-row" id="rowVisionVersion" hidden>
+          <label>API 版本</label>
+          <input id="cfgVisionVersion" placeholder="2024-02-15-preview" type="text" value="2024-02-15-preview">
+        </div>
+        <p class="hint" id="visionStyleHint"></p>
+        <p class="hint">「检测连接」会真的发一张 1×1 占位图，用来确认这个模型接受图片输入——纯文本模型会在这里失败，而不是等到你拍照时才发现。</p>
       </div>
 
       <div class="cfg-group">
@@ -10519,34 +10572,53 @@ window.LD_PATH = [
   /* ---- 云端轮次的静默推送 / 删除（3.30.0 接线 /api/sync/round）----
      都是最努力语义：后端未连、未登录、网络失败一律静默跳过，不打断练习主流程。
      推送去抖 2.5s：每张卡答完都调 roundSave，不去抖会把调度快照打爆。 */
-  let _roundPushTimer = null;
+  const roundTimers = new Map(), roundWrites = new Map();
+  function roundWrite(module, task) {
+    const key = String(module || "vocab");
+    const previous = roundWrites.get(key) || Promise.resolve();
+    const next = previous.catch(() => {}).then(task);
+    roundWrites.set(key, next);
+    next.finally(() => { if (roundWrites.get(key) === next) roundWrites.delete(key); });
+    return next;
+  }
+  function postRound(round) {
+    const B = window.LD && window.LD.Backend;
+    if (!B || !B.ready() || !Store.s.open_id) return Promise.resolve();
+    const base = String(B.base()).replace(/\/+$/, "");
+    return fetch(base + "/api/sync/round", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        open_id: Store.s.open_id,
+        round_id: String(round.roundId).slice(0, 40),
+        module: String(round.module || "vocab").slice(0, 24),
+        payload: round
+      })
+    }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); }).catch(() => {});
+  }
   function pushRoundDebounced(round) {
     if (!round || !round.roundId) return;
-    clearTimeout(_roundPushTimer);
-    _roundPushTimer = setTimeout(() => {
+    const module = String(round.module || "vocab");
+    clearTimeout(roundTimers.get(module));
+    const timer = setTimeout(() => {
+      roundTimers.delete(module);
+      roundWrite(module, () => postRound(round));
+    }, 2500);
+    roundTimers.set(module, timer);
+  }
+  function dropRoundRemote(module, roundId) {
+    const key = String(module || "vocab");
+    clearTimeout(roundTimers.get(key));
+    roundTimers.delete(key);
+    return roundWrite(key, async () => {
       const B = window.LD && window.LD.Backend;
       if (!B || !B.ready() || !Store.s.open_id) return;
       const base = String(B.base()).replace(/\/+$/, "");
-      fetch(base + "/api/sync/round", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          open_id: Store.s.open_id,
-          round_id: String(round.roundId).slice(0, 40),
-          module: String(round.module || "vocab").slice(0, 24),
-          payload: round
-        })
-      }).catch(() => { /* 静默：轮次上云失败不影响本机练习 */ });
-    }, 2500);
-  }
-  function dropRoundRemote(module, roundId) {
-    const B = window.LD && window.LD.Backend;
-    if (!B || !B.ready() || !Store.s.open_id) return;
-    const base = String(B.base()).replace(/\/+$/, "");
-    const q = "open_id=" + encodeURIComponent(Store.s.open_id)
-      + "&module=" + encodeURIComponent(String(module || "vocab").slice(0, 24))
-      + "&round_id=" + encodeURIComponent(String(roundId).slice(0, 40));
-    fetch(base + "/api/sync/round?" + q, { method: "DELETE" }).catch(() => { /* 静默 */ });
+      const q = "open_id=" + encodeURIComponent(Store.s.open_id)
+        + "&module=" + encodeURIComponent(key.slice(0, 24))
+        + "&round_id=" + encodeURIComponent(String(roundId).slice(0, 40));
+      await fetch(base + "/api/sync/round?" + q, { method: "DELETE" }).catch(() => {});
+    });
   }
 
   let state = null;
@@ -10646,6 +10718,9 @@ window.LD_PATH = [
       data[k] = data[k].filter(x => x && typeof x === "object" && !Array.isArray(x));
     });
     data.log = data.log.filter(x => Number.isFinite(+x.t));
+    data.log.forEach(x => {
+      if (!x.eventId) x.eventId = "legacy:" + fnv1a(JSON.stringify(x));
+    });
     /* 单词轮次进度：只接受带 queue 数组的对象，其余一律丢弃。
        旧快照、云端恢复、手工改过 localStorage 都可能留下坏形状——宁可从第 1 张开始，
        也不让一页坏数据把单词页卡死。 */
@@ -10841,10 +10916,9 @@ window.LD_PATH = [
   };
   const today = () => dayKey();
 
-  /* 3.21.0 云端自动同步：作答后 debounce 推送本设备快照（pagehide 兜底）。
-     只推不拉：不打断当前学习；两台设备即便短暂互相覆盖快照，
-     下次启动的 sync() 会做字段级并集合并，任何一侧的记录都不会丢。 */
+  /* 作答后 debounce 同步：先拉取合并再带版本推送，避免多设备互相覆盖。 */
   let pushTimer = null, pushDirty = false;
+  let cloudRevision = "", syncGeneration = 0, autoSyncPromise = null;
 
   /* 记录最近一次云端同步时间（设置 → 数据管理 展示；不入快照、不参与合并） */
   function markSynced() {
@@ -11099,6 +11173,7 @@ window.LD_PATH = [
   logAnswer(rec) {
     const s = Store.s;
     rec.t = rec.t || Date.now();
+    if (!rec.eventId) rec.eventId = "e" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
     s._lastHour = new Date(rec.t).getHours();
     s.log.push(rec);
     if (s.log.length > 6000) s.log = s.log.slice(-4000);
@@ -11331,8 +11406,11 @@ window.LD_PATH = [
     exportData() {
       const copy = JSON.parse(JSON.stringify(Store.s));
       delete copy._export;
-      /* 2026-11-18 修复 M21：导出文件会被用户分享/存盘，cfg.apiKey 是凭据，不能带出去 */
-      if (copy.cfg) { delete copy.cfg.apiKey; delete copy.cfg.apiBase; delete copy.cfg.asrKey; }
+      /* 导出文件会被用户分享/存盘：设备标识、服务地址和全部本机凭据都不能带出去。 */
+      delete copy.open_id;
+      delete copy.cfg;
+      delete copy._snapAt;
+      delete copy._cloudRev;
       const body = JSON.stringify(copy);
       copy._export = {
         app: "LinguaDE", version: copy.version || 3, exportedAt: Date.now(),
@@ -11447,7 +11525,8 @@ window.LD_PATH = [
       const cur = Store.s.vocabRound;
       Store.s.vocabRound = null;
       save();
-      if (cur && cur.roundId) dropRoundRemote(cur.module, cur.roundId);   /* 放弃即清云端轮次（失败静默） */
+      if (cur && cur.roundId) return dropRoundRemote(cur.module, cur.roundId);   /* 放弃即清云端轮次（失败静默） */
+      return Promise.resolve();
     },
     /* ---- 云端轮次接线（2026-11-21）：/api/sync/round 推 / 拉 ----
        触发点：roundSave 去抖推送；auth 登录回填 open_id 后 + 启动 3s 后各拉一次。
@@ -11461,6 +11540,12 @@ window.LD_PATH = [
       return fetch(url).then(r => (r.ok ? r.json() : null)).then(j => {
         if (!j || !j.ok || !j.payload || typeof j.payload !== "object") return null;
         const remote = j.payload, local = Store.s.vocabRound;
+        const validItem = q => (typeof q === "string" && q.trim())
+          || (q && typeof q === "object" && typeof q.de === "string" && q.de.trim());
+        if (!Array.isArray(remote.queue) || !remote.queue.length
+            || !remote.queue.some(validItem)
+            || !Number.isInteger(+remote.idx)
+            || +remote.idx < 0 || +remote.idx > remote.queue.length) return local || null;
         if (local && Number(local.at || 0) >= Number(remote.at || 0)) return local;
         Store.s.vocabRound = remote;
         save();
@@ -11483,6 +11568,7 @@ window.LD_PATH = [
       const c = JSON.parse(JSON.stringify(Store.s));
       delete c.cfg;                                   // apiBase/apiKey/backend 不上云
       delete c.open_id;                               // 设备标识不上云
+      delete c._cloudRev;                             // 服务端同步版本不进用户快照
       delete c.vocabRound;                            // 轮次走 /api/sync/round，不进全量快照
       if (!state.cfg || state.cfg.syncContent !== true) {
         delete c.chats;            // 对话全文
@@ -11505,8 +11591,10 @@ window.LD_PATH = [
       const keepProfile = state.profile;           /* M22：本机设置不因恢复被覆盖 */
       const clean = Object.assign({}, data);
       const cloudAt = +data._snapAt || 0;
+      cloudRevision = typeof data._cloudRev === "string" ? data._cloudRev : "";
       delete clean._export;
       delete clean._snapAt;
+      delete clean._cloudRev;
       state = migrate(clean);
       /* M22 keepProfile 暂撤：boot merge 测试显示它干扰了云端 XP 落位。
          保留本机 profile 的需求是真的，但要在 mergeStates 层做选择性合并，不能在 restoreSnapshot 层盲覆盖。 */
@@ -11533,14 +11621,6 @@ window.LD_PATH = [
       }
       let data = null;
       try { data = JSON.parse(raw); } catch (e) { return { ok: false, error: "JSON 解析失败：" + e.message }; }
-      if (data && data._export && data._export.checksum) {
-        const copy = Object.assign({}, data);
-        delete copy._export;
-        const sum = "fnv1a:" + fnv1a(JSON.stringify(copy));
-        if (sum !== data._export.checksum) {
-          return { ok: false, error: "校验和不匹配：导出文件可能被修改或截断，已拒绝导入" };
-        }
-      }
       /* 内容包（tools/content_pipeline.py 产物）：并入 contentPack，跟读池即时扩容 */
       if (data && data.pack === "speech" && Array.isArray(data.items)) {
         const items = data.items.filter(i => i && i.de && typeof i.de === "string").map(i => Object.assign({}, i, {
@@ -11630,8 +11710,21 @@ window.LD_PATH = [
         applyContentPack();
         return { ok: true, kind: "pack", imported: items.length };
       }
-      if (!data || typeof data !== "object" || (!data.profile && !data.cards && !data.log)) {
-        return { ok: false, error: "不是有效的 LinguaDE 导出文件（缺少 profile/cards/log）" };
+      if (!data || typeof data !== "object" || Array.isArray(data)
+          || !data._export || data._export.app !== "LinguaDE"
+          || typeof data._export.checksum !== "string") {
+        return { ok: false, error: "缺少有效导出校验和，已拒绝导入" };
+      }
+      const copy = Object.assign({}, data);
+      delete copy._export;
+      const sum = "fnv1a:" + fnv1a(JSON.stringify(copy));
+      if (sum !== data._export.checksum) {
+        return { ok: false, error: "校验和不匹配：导出文件可能被修改或截断，已拒绝导入" };
+      }
+      if (!data.profile || typeof data.profile !== "object" || Array.isArray(data.profile)
+          || !data.cards || typeof data.cards !== "object" || Array.isArray(data.cards)
+          || !Array.isArray(data.log)) {
+        return { ok: false, error: "导出文件结构无效" };
       }
       Store.restoreSnapshot(data);
       return { ok: true, kind: "json", imported: 1 };
@@ -11675,13 +11768,16 @@ window.LD_PATH = [
         if (!out.notes[id]) { out.notes[id] = b.notes[id]; }
       });
 
-      /* 学习流水：按 (时间, 类型, 题目) 去重后合并 */
+      /* 学习流水：优先按稳定事件 ID 去重；旧记录回退到时间/类型/题目指纹。 */
+      const logKey = x => x.eventId || (x.t + "|" + (x.type || "") + "|" + (x.item || ""));
+      const mineLogKeys = new Set((a.log || []).map(logKey));
       const seenLog = new Set();
       out.log = (a.log || []).concat(b.log || [])
         .filter(x => x && Number.isFinite(+x.t))
         .sort((x, y) => +y.t - +x.t)
-        .filter(x => { const k = x.t + "|" + (x.type || "") + "|" + (x.item || ""); if (seenLog.has(k)) return false; seenLog.add(k); return true; })
+        .filter(x => { const k = logKey(x); if (seenLog.has(k)) return false; seenLog.add(k); return true; })
         .slice(0, 6000);
+      added += out.log.filter(x => !mineLogKeys.has(logKey(x))).length;
 
       /* 错题 / 生词：按语义键取较新，掌握标记取并集 */
       const mergeBy = (key, keyOf, doneFlag) => {
@@ -11780,9 +11876,19 @@ window.LD_PATH = [
           open_id: Store.s.open_id,
           profile: Store.s.profile, ability: Store.s.ability,
           log: (snapshot.log || []).slice(-200),
-          snapshot
+          snapshot,
+          base_revision: cloudRevision
         })
-      }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json().then(j => Object.assign(j, { merge: stats })); });
+      }).then(async r => {
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) {
+          const error = new Error(j.detail || ("HTTP " + r.status));
+          error.status = r.status;
+          throw error;
+        }
+        if (j.revision) cloudRevision = j.revision;
+        return Object.assign(j, { merge: stats });
+      });
     },
 
     /* 与后端同步（可选）：先拉取云端 → 字段级合并 → 推送合并结果，双设备不再互相覆盖。
@@ -11793,11 +11899,14 @@ window.LD_PATH = [
       if (!base && !/^https?:$/.test(location.protocol)) {
         return Promise.reject(new Error("单文件版离线运行，未配置后端地址"));
       }
-      /* 先读云端：读到就合并（并集）再推；读不到（首次同步 / 后端不可达）就推本机 */
-      return fetch(base + "/api/sync?open_id=" + encodeURIComponent(Store.s.open_id), {
+      const attempt = retries => fetch(base + "/api/sync?open_id=" + encodeURIComponent(Store.s.open_id), {
         credentials: "same-origin", headers: { "Content-Type": "application/json" }
-      }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
+      }).then(async r => {
+        if (r.status === 404) cloudRevision = "";
+        return r.ok ? r.json() : null;
+      }).catch(() => null).then(j => {
         const cloud = j && j.ok && j.snapshot ? j.snapshot : null;
+        if (cloud) cloudRevision = j.revision || cloud._cloudRev || "";
         let stats = { added: 0, updated: 0 };
         if (cloud) {
           const merged = Store.mergeStates(Store.s, cloud);
@@ -11805,7 +11914,7 @@ window.LD_PATH = [
           if (stats.added || stats.updated) {
             const keepCfg = state.cfg, keepOid = state.open_id;
             state = merged.state;
-            state.cfg = keepCfg;          // 本机设置与设备标识不上云、也不被云覆盖
+            state.cfg = keepCfg;
             state.open_id = keepOid;
             ensureOpenId(state);
             save();
@@ -11815,26 +11924,44 @@ window.LD_PATH = [
           markSynced();
           return { ok: true, merge: stats };
         }
-        return Store.pushSnapshot(Store.snapshot(), stats).then(r => { markSynced(); return r; });
+        return Store.pushSnapshot(Store.snapshot(), stats, opts && opts.keepalive === true)
+          .catch(error => {
+            if (error.status === 409 && retries > 0) return attempt(retries - 1);
+            throw error;
+          })
+          .then(r => { markSynced(); return r; });
       });
+      return attempt(2);
     },
 
     /* 作答后调用：20s 静默窗口内的多次作答只推一次 */
     autoPushSchedule() {
       pushDirty = true;
+      syncGeneration++;
       if (pushTimer) return;
       pushTimer = setTimeout(() => { pushTimer = null; Store.autoPushFlush(false); }, 20000);
     },
     /* 立即推送待同步内容（测试 / 切后台 / 页面关闭兜底）。未登录或离线静默跳过。 */
     autoPushFlush(keepalive) {
       if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+      if (autoSyncPromise) return autoSyncPromise;
       if (!pushDirty) return Promise.resolve({ skipped: true });
       let authed = false;
       try { authed = !!localStorage.getItem("linguade.acct"); } catch (e) { }
       if (!authed) return Promise.resolve({ skipped: true });
-      return Store.pushSnapshot(Store.snapshot(), { added: 0, updated: 0 }, keepalive === true)
-        .then(r => { pushDirty = false; markSynced(); return r; })
-        .catch(() => { pushDirty = true; return { skipped: true }; });
+      const generation = syncGeneration;
+      const running = Store.sync({ force: true, keepalive: keepalive === true })
+        .then(r => {
+          if (generation === syncGeneration) {
+            pushDirty = false;
+            markSynced();
+          }
+          return r;
+        })
+        .catch(() => { pushDirty = true; return { skipped: true }; })
+        .finally(() => { autoSyncPromise = null; });
+      autoSyncPromise = running;
+      return running;
     },
   };
 
@@ -13949,7 +14076,7 @@ window.LD_PATH = [
       if (gf) gf.checked = c.gamify !== false;
       const sc = document.getElementById("cfgSyncContent");
       if (sc) sc.checked = c.syncContent === true;
-      /* 本机直连通道：语音转写 / 视觉模型（普通用户可填，不回显到日志） */
+      /* 本机直连通道：语音转写 / 视觉模型（仅管理员可填，不回显到日志） */
       const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v == null ? "" : String(v); };
       setVal("cfgAsrApiBase", c.asrBase);
       setVal("cfgAsrApiKey", c.asrKey);
@@ -14145,14 +14272,20 @@ window.LD_PATH = [
       if (await LD.Store.restoreLocalBackup()) { toast("本地快照已恢复，正在刷新……", "ok"); setTimeout(() => location.reload(), 500); }
       else toast("没有可恢复的本地快照", "err");
     };
-    document.getElementById("resetBtn").onclick = () => {
-      if (confirm("确定清空全部学习数据？该操作不可恢复。")) {
-        const oid = LD.Store.s.open_id;
-        const cloud = (LD.Backend && LD.Backend.ready())
-          ? LD.Store.resetCloud(oid).catch(() => {})
-          : Promise.resolve();
+    document.getElementById("resetBtn").onclick = async () => {
+      if (!confirm("确定清空全部学习数据？该操作不可恢复。")) return;
+      const btn = document.getElementById("resetBtn");
+      btn.disabled = true;
+      try {
+        if (LD.Auth && LD.Auth.resetDiagnosed && !(await LD.Auth.resetDiagnosed())) {
+          throw new Error("服务端诊断状态重置失败");
+        }
+        if (LD.Backend && LD.Backend.ready()) await LD.Store.resetCloud(LD.Store.s.open_id);
         LD.Store.reset();
-        cloud.then(() => location.reload());
+        location.reload();
+      } catch (e) {
+        toast("清空失败，尚未清除本地数据：" + netErr(e), "err");
+        btn.disabled = false;
       }
     };
   }
@@ -14223,6 +14356,12 @@ window.LD_PATH = [
       if (navMask) navMask.classList.remove("show");
       if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
     }
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || !sidebar || !sidebar.classList.contains("open")) return;
+      e.preventDefault();
+      closeNav();
+      if (menuBtn) menuBtn.focus();
+    });
 
     const themeBtn = document.getElementById("themeBtn");
     if (themeBtn) themeBtn.onclick = () => {
@@ -15478,6 +15617,8 @@ window.LD_PATH = [
 (function () {
   const LD = (window.LD = window.LD || {});
   const S = () => LD.Store.s;
+  const esc = value => String(value == null ? "" : value).replace(/[&<>"]/g, ch =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
   let curRoute = "home";
 
   /* 模块图标：统一线性 SVG（Lucide 风格路径）。未映射的路由回退到模块自带的字符图标。 */
@@ -15829,7 +15970,7 @@ window.LD_PATH = [
         [String((window.LD_LEX || []).length), "词库词条"],
         [String(totalModules), "功能模块"],
         [(m.n ? m.avg : 0) + "%", "BKT 平均掌握度"],
-        [daysLeft === null ? "未设置" : daysLeft + " 天", `距 ${s.profile.exam}`]
+        [daysLeft === null ? "未设置" : daysLeft + " 天", `距 ${esc(s.profile.exam)}`]
       ];
       const away = returnMode();
       const vocabTask = planEntry ? planEntry.tasks.find(t => t.mod === "vocab" && !LD.FirstWeek.isDone(t.id)) : null;
@@ -15852,7 +15993,7 @@ window.LD_PATH = [
       host.innerHTML = `
         <section class="home-hero card${away ? " home-hero-return" : ""}" aria-labelledby="homeTitle">
           <div class="home-hero-main">
-            <div class="home-kicker">${todayLabel} · 目标 ${s.profile.exam}${daysLeft !== null ? ` · 距考试 ${daysLeft} 天` : ""}${examDate ? "" : ' · <button type="button" class="inline-link" id="openExamSetting">设置考试日期</button>'}</div>
+            <div class="home-kicker">${todayLabel} · 目标 ${esc(s.profile.exam)}${daysLeft !== null ? ` · 距考试 ${daysLeft} 天` : ""}${examDate ? "" : ' · <button type="button" class="inline-link" id="openExamSetting">设置考试日期</button>'}</div>
             <h1 id="homeTitle">${away ? "欢迎回来" : "今天学什么"}</h1>
             <p>${heroText}</p>
             ${reviveLine}
@@ -15885,7 +16026,7 @@ window.LD_PATH = [
         ${examDate ? `<div class="home-exam card">
           <div class="home-exam-days">${daysLeft}<small>天</small></div>
           <div style="flex:1;min-width:200px">
-            <b>距 ${s.profile.exam} 考试还有 ${daysLeft} 天</b>
+            <b>距 ${esc(s.profile.exam)} 考试还有 ${daysLeft} 天</b>
             <div class="hint" style="margin:2px 0 0">越临近考试，复习间隔越短，考后才会到期的词会提前复习。按每天 ${back.budget} 张，剩下 ${daysLeft} 天约能过 ${Math.min(100, Math.round(back.budget * daysLeft / Math.max(1, (window.LD_LEX || []).length) * 100))}% 的词库。<button type="button" class="inline-link" id="openExamSetting">调整考试日期</button></div>
             ${examTierHint(daysLeft)}
             ${daysLeft <= 30 ? `<div class="home-exam-acts"><button type="button" class="inline-link" data-home-route="mockexam">做一套全真模考</button><button type="button" class="inline-link" data-home-route="notebook">清错题本</button></div>` : ""}
@@ -16239,8 +16380,10 @@ window.LD_PATH = [
           caps = {
             tts: !!(j && j.tts && j.tts.ready),
             asr: !!(j && j.asr),
-            ocr: !!(j && j.ocr),                  // 后端有视觉通道：华为云 OCR 或视觉大模型
+            ocr: !!(j && j.ocr),                  // 已验证的华为 OCR 或视觉模型
             ocrHuawei: !!(j && j.ocr_huawei),
+            vision: !!(j && j.vision),            // 独立的视觉模型通道（2026-11-22）
+            ocrFallback: !!(j && j.ocr_fallback), // 通用文本 LLM 回退，未验证图片能力
             llm: !!(j && j.llm)
           };
           return true;
@@ -16259,10 +16402,13 @@ window.LD_PATH = [
   /* 视觉识别通道：huawei（华为云 OCR 转录）| llm（后端视觉大模型）| direct（浏览器直连 key）
      | off（都没有）| unknown（后端尚未探测出结果，不下结论）。
      拍照批改的徽标与前置拦截都以此为准，绝不在没探测到时乐观报「已就绪」。 */
+  /* 语音转写通道：true/false 来自后端 health 的 asr；null = 尚未探测，不下结论。
+     旧行为只看后端可达就报「Whisper 已就绪」，未配置 ASR 时会误导用户。 */
+  const asrState = () => (caps ? !!caps.asr : null);
   const visionState = () => {
     if (caps) {
       if (caps.ocrHuawei) return "huawei";
-      if (caps.ocr) return "llm";
+      if (caps.vision) return "llm";
       return (window.LD.LLM && LD.LLM.ready && LD.LLM.ready()) ? "direct" : "off";
     }
     if (window.LD.LLM && LD.LLM.ready && LD.LLM.ready()) return "direct";
@@ -16506,7 +16652,7 @@ window.LD_PATH = [
     } catch (e) { return null; }
   }
 
-  LD.Backend = { ready, base, health, healthState, visionState, visionLabel, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
+  LD.Backend = { ready, base, health, healthState, asrState, visionState, visionLabel, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
 })();
 
 </script>
@@ -16522,7 +16668,10 @@ window.LD_PATH = [
 (function () {
   const LD = (window.LD = window.LD || {});
 
-  const backendReady = () => !!(LD.Backend && LD.Backend.ready());
+  /* 后端转写必须 health 明确报 asr:true；只看「后端可达」会把未配置 ASR 的站点
+     误报成「Whisper 已就绪」（用户录音后才拿到 501）。 */
+  const backendReady = () => !!(LD.Backend && LD.Backend.ready()
+    && LD.Backend.asrState && LD.Backend.asrState() === true);
   const mediaSupported = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   const secureContext = () => location.protocol !== "file:";
   const canCapture = () => mediaSupported() && secureContext();
@@ -16660,7 +16809,7 @@ window.LD_PATH = [
         : (LD.LLM && LD.LLM.ready && LD.LLM.ready() ? "direct" : "unknown");
       if (state === "off") {
         if (LD.UI) {
-          LD.UI.toast("未配置识别通道：请在设置里填直连大模型 Key，或在后端配置 LINGUADE_LLM_* / LINGUADE_OCR_*", "err");
+          LD.UI.toast("未配置识别通道：请在管理端「视觉模型」填 API Key，或设置 LINGUADE_VISION_* / LINGUADE_OCR_*", "err");
         }
         return done(null);
       }
@@ -16986,6 +17135,37 @@ window.LD_PATH = [
   /* 性别反应模式：把 der/die/das 三选一嵌进单词卡片（原「德语特色 · 性别训练器」） */
   let genderMode = false;
 
+  /* 轮次队列兼容两种历史格式：3.30 起保存的是单词字符串（queue.map(q => q.de)），
+     更早的是词卡对象；旧数据里还可能有 null/空 de 的坏条目。续做前统一还原成词卡对象，
+     避免把字符串或 null 直接当 c.de / c.isDue 使用。 */
+  function normalizeRoundQueue(list) {
+    const due = new Set((E().dueList() || []).concat((E().hlrDueList() || []).map(x => x && x.w).filter(Boolean)));
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach(item => {
+      if (typeof item === "string") {
+        const word = item.trim();
+        const entry = word ? E().entryOf(word, due.has(word)) : null;
+        if (entry) out.push(entry);
+      } else if (item && typeof item === "object" && typeof item.de === "string" && item.de.trim()) {
+        out.push(Object.assign({
+          art: "-", zh: "", pos: "", lv: "", ex: "", exzh: "", formOf: "", formKind: "",
+          reg: "", qa: "human", isDue: false, reps: 0, ok: 0, bad: 0, ef: 2.5
+        }, item));
+      }
+    });
+    return out;
+  }
+
+  function ensureRound() {
+    if (roundId) return;
+    roundId = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    snap = E().beginRound(queue.map(q => q.de));
+    window.LD.Store.roundBegin(roundId, "vocab", {
+      taskId: (taskCtx && taskCtx.taskId) || "", queue: queue.map(q => q.de)
+    });
+    window.LD.Store.roundSave({ snapshot: snap });
+  }
+
   const Mod = {
     title: "单词练习",
     desc: "到期复习 + 自适应新词，HLR 半衰期模型 + SM-2 双调度，卡片显示记忆强度",
@@ -17003,16 +17183,33 @@ window.LD_PATH = [
          都没有就从第 1 张开始。 */
       const round = window.LD.Store.roundGet();
       const legacy = taskCtx && taskCtx.data && taskCtx.data.vocab;
-      const saved = (round && Array.isArray(round.queue) && round.queue.length && !round.finished) ? round
+      let saved = (round && Array.isArray(round.queue) && round.queue.length && !round.finished) ? round
         : (legacy && Array.isArray(legacy.queue) && legacy.queue.length && !legacy.finished) ? legacy : null;
       if (saved) {
-        queue = saved.queue.slice();
-        idx = Math.max(0, Math.min(+saved.idx || 0, queue.length));
-        done = Array.isArray(saved.done) ? saved.done : [];
-        roundId = saved.roundId || "";
-        snap = saved.snapshot || null;
-        roundSaved = !!saved.finished;
-      } else {
+        const raw = Array.isArray(saved.queue) ? saved.queue : [];
+        const cleaned = normalizeRoundQueue(raw);
+        if (!cleaned.length) {
+          if (window.LD.Store.s.vocabRound === saved) window.LD.Store.roundClear();
+          saved = null;
+        } else {
+          const kept = raw.map((item, index) => ({ item, index }))
+            .filter(({ item }) => normalizeRoundQueue([item]).length);
+          queue = kept.map(({ item }) => normalizeRoundQueue([item])[0]);
+          idx = Math.max(0, Math.min(kept.filter(({ index }) => index < (+saved.idx || 0)).length, queue.length));
+          done = Array.isArray(saved.done) ? saved.done : [];
+          roundId = saved.roundId || "";
+          snap = saved.snapshot || null;
+          roundSaved = !!saved.finished;
+          if (!queue.length) {
+            if (window.LD.Store.s.vocabRound === saved) window.LD.Store.roundClear();
+            saved = null;
+          } else if (cleaned.length !== raw.length) {
+            saved.queue = queue.map(q => q.de);
+            if (window.LD.Store.s.vocabRound === saved) window.LD.Store.roundSave({ queue: saved.queue, idx: idx });
+          }
+        }
+      }
+      if (!saved) {
         idx = 0; done = []; roundSaved = false;
         roundId = ""; snap = null;
       }
@@ -17031,7 +17228,9 @@ window.LD_PATH = [
         const extraItems = extra.map(w => E().entryOf(w, true)).filter(Boolean);
         examAdvance = extraItems.length;
         const cap = taskCtx && taskCtx.limit ? Math.min(back.budget, taskCtx.limit) : back.budget;
-        queue = extraItems.slice(0, Math.round(cap * 0.5)).concat(queue).slice(0, cap);
+        const inserted = extraItems.slice(0, Math.round(cap * 0.5));
+        if (saved) idx += inserted.length;
+        queue = inserted.concat(queue).slice(0, cap);
       }
       if (!queue.length) {
         host.innerHTML = `<div class="card card-pad empty"><div class="big">▤</div>
@@ -17249,6 +17448,9 @@ window.LD_PATH = [
         toast("本轮没有标注词性的词，性别反应已关闭", "err");
       }
     }
+    while (idx < queue.length && !(queue[idx] && typeof queue[idx].de === "string" && queue[idx].de.trim())) {
+      queue.splice(idx, 1);
+    }
     if (idx >= queue.length) return finishRound(host, ctx);
     const c = queue[idx];
     flipped = false; t0 = Date.now();
@@ -17340,15 +17542,7 @@ window.LD_PATH = [
         const v = +b.dataset.v, ms = Date.now() - t0;
         /* 第一张卡之前建立本轮：roundId + 档案快照。之后每张卡都往轮次里写进度，
            这样中途退出/刷新都能续，也才有回滚的依据。 */
-        if (!roundId) {
-          roundId = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-          snap = E().beginRound(queue.map(q => q.de));
-          window.LD.Store.roundBegin(roundId, "vocab", {
-            taskId: (taskCtx && taskCtx.taskId) || "",
-            queue: queue.map(q => q.de)
-          });
-          window.LD.Store.roundSave({ snapshot: snap });
-        }
+        ensureRound();
         E().rate(c.de, v);
         const ok = v >= 2;
         window.LD.Store.logAnswer({ type: "vocab", ability: "vocab", ok, ms, item: c.de, level: c.lv, skill: "v:" + c.de, roundId });
@@ -17395,7 +17589,7 @@ window.LD_PATH = [
         <div class="vocab-meta" style="color:var(--text-3);font-size:12.5px">性别反应</div>
         <div class="hint" style="margin-top:10px">「${esc(c.de)}」当前词库没有标注词性，跳过这张继续。</div>
         <div style="margin-top:12px"><button class="btn" id="gSkip">跳过这张</button></div>`;
-      stage.querySelector("#gSkip").onclick = () => commitCard(host, ctx, { ...c, v: 2, ms: 0 }, true, 0);
+      stage.querySelector("#gSkip").onclick = () => { ensureRound(); commitCard(host, ctx, { ...c, v: 2, ms: 0 }, true, 0); };
       return;
     }
     stage.innerHTML = `
@@ -17408,6 +17602,7 @@ window.LD_PATH = [
       <div id="gfb"></div>`;
     stage.querySelectorAll("[data-g]").forEach(b => {
       b.onclick = () => {
+        ensureRound();
         const ok = b.dataset.g === art;
         const ms = Date.now() - t0;
         stage.querySelectorAll("[data-g]").forEach(x => {
@@ -17613,7 +17808,7 @@ window.LD_PATH = [
         ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("grammar")) : ""}
         <div class="grid" style="grid-template-columns:1fr 300px">
           <div class="card card-pad">
-            <textarea id="gIn" placeholder="请输入一句德语，例如：Ich habe gestern ins Kino gegangen."></textarea>
+            <textarea id="gIn" aria-label="输入要纠错的德语句子" placeholder="请输入一句德语，例如：Ich habe gestern ins Kino gegangen."></textarea>
             <div class="btn-row" style="margin-top:10px">
               <button class="btn btn-primary" id="gCheck">检查语法</button>
               <button class="btn" id="gSample">随机来一句</button>
@@ -17640,10 +17835,10 @@ window.LD_PATH = [
               <h2 style="margin:0 0 6px;font-size:13.5px">AI 知识点讲解</h2>
               <div class="hint" style="margin:0 0 8px">按知识点生成中文讲解 + 3 道练习；AI 内容标注「未人工审校」。</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
-                <select id="gAiPoint" style="flex:1;min-width:150px">
+                <select id="gAiPoint" aria-label="AI 语法点" style="flex:1;min-width:150px">
                   ${(window.LD.AIGen ? LD.AIGen.GRAMMAR_POINTS : []).map(p => `<option value="${p.nm}" data-lv="${p.level}">${p.nm}</option>`).join("")}
                 </select>
-                <select id="gAiLevel" style="width:78px">
+                <select id="gAiLevel" aria-label="AI 练习等级" style="width:78px">
                   ${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B1" ? "selected" : ""}>${l}</option>`).join("")}
                 </select>
                 <button class="btn btn-primary btn-sm" id="gAiGen">生成</button>
@@ -17748,7 +17943,7 @@ window.LD_PATH = [
     return `<div class="card card-pad" style="margin-top:12px">
       <h2 style="margin:0 0 6px;font-size:13.5px">语法速查 A1–C2</h2>
       <div class="hint" style="margin:0 0 8px">共 ${pts.length} 个语法点；按等级筛选，点击展开中文讲解、结构与例句。</div>
-      <select id="gRefLevel" style="width:100%;margin-bottom:8px">
+      <select id="gRefLevel" aria-label="语法参考等级" style="width:100%;margin-bottom:8px">
         <option value="">全部等级</option>
         ${levels.map(lv => `<option value="${lv}">${lv}（${pts.filter(p => p.lv === lv).length}）</option>`).join("")}
       </select>
@@ -18030,8 +18225,8 @@ window.LD_PATH = [
             <div class="chat-shell">
               <div class="chat-log" id="log"></div>
               <div class="chat-input">
-                <textarea id="cIn" placeholder="输入德语或中文…… Ctrl + Enter 发送"></textarea>
-                <button class="btn" id="micBtn" title="语音输入（Chrome）">${window.LD.icon("mic")}</button>
+                <textarea id="cIn" aria-label="输入德语或中文消息" placeholder="输入德语或中文…… Ctrl + Enter 发送"></textarea>
+                <button class="btn" id="micBtn" aria-label="语音输入" title="语音输入（Chrome）">${window.LD.icon("mic")}</button>
                 <button class="btn btn-primary" id="sendBtn">发送</button>
               </div>
             </div>
@@ -18963,13 +19158,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
               </div>
             </div>
             <div style="text-align:center;margin:22px 0 6px">
-              <button class="mic-btn" id="micBtn">${window.LD.icon("mic")}</button>
+              <button class="mic-btn" id="micBtn" aria-label="开始或停止跟读录音">${window.LD.icon("mic")}</button>
               <div style="margin-top:10px;color:var(--text-3);font-size:12.5px" id="micHint">${mode === "record" ? "点击录音，回听后再手动转写" : mode === "manual" ? "此环境无法录音，请使用下方手动通道" : "点击开始跟读（最多 20 秒）"}</div>
             </div>
             <div class="transcript" id="trans"><div class="ph">识别结果会显示在这里……</div></div>
             <div id="manualWrap" style="margin-top:10px">
               <div class="hint" style="margin-bottom:6px">手动通道：把你说的话转写成文本再评分。手动输入只评内容，不评发音。</div>
-              <textarea id="manual" placeholder="粘贴或手动输入你的朗读文本，然后点击下方按钮评分"></textarea>
+              <textarea id="manual" aria-label="手动输入朗读文本" placeholder="粘贴或手动输入你的朗读文本，然后点击下方按钮评分"></textarea>
               <button class="btn btn-primary btn-sm" id="useManual" style="margin-top:8px">用此文本评分（仅内容分）</button>
             </div>
             <div id="detail"></div>
@@ -20819,7 +21014,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           <div class="card-pad" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-bottom:12px">
             <button class="btn btn-primary" id="trainBtn">${typeFilter === "all" ? "开始错题重练" : `只练「${esc(typeFilter)}」`}（${trainSet.length}）</button>
             <button class="btn" id="clearMastered">清理已掌握</button>
-            <input type="text" id="nbSearch" placeholder="搜索错题 / 正确答案 / 原因" value="${esc(query)}" style="flex:1;min-width:180px">
+            <input type="text" id="nbSearch" aria-label="搜索错题、答案或原因" placeholder="搜索错题 / 正确答案 / 原因" value="${esc(query)}" style="flex:1;min-width:180px">
             <span class="hint" style="margin:0"><span id="nbHit">${q ? `搜索到 ${view.length} 条 · ` : ""}</span>${typeFilter === "all" ? "重练时答对即计入一次，答错则重新计数。" : `已按类型组卷：本轮只出「${esc(typeFilter)}」的错题。`}</span>
           </div>
           <div id="list"></div>
@@ -20834,7 +21029,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           </div>
           <div class="card-pad" style="padding-top:0;padding-bottom:10px">
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <input type="text" id="wbIn" placeholder="输入德语单词：查询释义 / 添加到生词本" style="flex:1;min-width:200px">
+              <input type="text" id="wbIn" aria-label="查询或添加德语生词" placeholder="输入德语单词：查询释义 / 添加到生词本" style="flex:1;min-width:200px">
               <button class="btn btn-sm" id="wbLookup">${window.LD.icon("search")} 查词典</button>
               <button class="btn btn-sm btn-primary" id="wbAdd">＋ 加生词</button>
             </div>
@@ -20844,10 +21039,10 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
               <b style="font-size:13px">AI 扩展词汇</b>
               <span class="hint" style="margin:0">B2 / C1 / C2 / 专业词</span>
-              <select id="aiVocabLevel" style="width:auto">
+              <select id="aiVocabLevel" aria-label="生词等级" style="width:auto">
                 ${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B2" ? "selected" : ""}>${l}</option>`).join("")}
               </select>
-              <select id="aiVocabDomain" style="width:auto">
+              <select id="aiVocabDomain" aria-label="生词领域" style="width:auto">
                 ${(window.LD.AIGen ? LD.AIGen.DOMAINS : ["留学事务"]).map(d => `<option value="${d}">${d}</option>`).join("")}
               </select>
               <button class="btn btn-sm btn-primary" id="aiVocabGen">生成 5 个</button>
@@ -21755,7 +21950,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           <p>输入或选择一句德语，系统拆解为主语 / 谓语 / 宾语 / 状语 / 介词短语 / 从句，并标注格与动词框架。</p></div>
         <div class="grid" style="grid-template-columns:1fr 300px">
           <div class="card card-pad">
-            <textarea id="sIn" style="min-height:76px">${cur}</textarea>
+            <textarea id="sIn" aria-label="待分析德语句子" style="min-height:76px">${cur}</textarea>
             <div class="btn-row" style="margin-top:10px">
               <button class="btn btn-primary" id="sGo">拆解句子</button>
               <button class="btn" id="sSay">${window.LD.icon("volume")} 朗读</button>
@@ -22798,8 +22993,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
             <b style="font-size:14px">AI 生成阅读题</b>
             <div class="hint" style="margin:2px 0 0">题库做完时按等级与主题生成原创短文 + 题目；生成内容标注「AI 生成 · 未人工审校」。</div>
           </div>
-          <select id="aiReadLevel" style="width:auto">${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B2" ? "selected" : ""}>${l}</option>`).join("")}</select>
-          <input id="aiReadTopic" type="text" placeholder="主题（可选）" style="width:180px">
+          <select id="aiReadLevel" aria-label="阅读等级" style="width:auto">${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B2" ? "selected" : ""}>${l}</option>`).join("")}</select>
+          <input id="aiReadTopic" type="text" aria-label="阅读主题" placeholder="主题（可选）" style="width:180px">
           <button class="btn btn-primary" id="aiReadGen">生成 1 套</button>
         </div>
         <div id="aiReadOut" class="hint" style="margin-top:6px"></div>
@@ -23564,10 +23759,19 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     const p = window.LD_EXAM_PLAN;
     return p && Array.isArray(p.exams) ? p.exams.find(e => e.exam_id === id) : null;
   };
+  function currentTasks() {
+    const def = examDef(examId), plan = window.LD_EXAM_PLAN;
+    if (def && Array.isArray(def.tasks)) return def.tasks;
+    return plan && Array.isArray(plan.tasks) ? plan.tasks.filter(t => t.exam_id === examId) : [];
+  }
+  function currentPass() {
+    const def = examDef(examId), plan = window.LD_EXAM_PLAN;
+    if (def && typeof def.pass === "object") return def.pass;
+    return plan && Array.isArray(plan.pass) ? plan.pass.find(p => p.exam_id === examId) || null : null;
+  }
   /* 当前考试的四节：时长/题量来自 exam_tasks；无数据时回退到上面默认四节。 */
   function activeSections() {
-    const p = window.LD_EXAM_PLAN;
-    const tasks = p && Array.isArray(p.tasks) ? p.tasks.filter(t => t.exam_id === examId) : [];
+    const tasks = currentTasks();
     const map = { Lesen: "lesen", Hören: "hoeren", Schreiben: "schreiben", Sprechen: "sprechen" };
     return SECTIONS.map(sec => {
       const t = tasks.find(x => map[x.module] === sec.id);
@@ -23601,9 +23805,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   /* 考试结构优先读库（/api/exam-plan，由 scripts/import_exam_plan.py 灌入）；
      后端不可达或库里没数据时保留内置 src/data/exam-plan.js 作为离线回退。
 
-     注意：这里**只重绘「考试结构」这一块**，不再调用 paintIntro()。
-     之前接口回来后整页重绘 → paintIntro 又调本函数 → 无限循环，
-     结果是整页每秒重建一次，资源库搜索框每敲一两个字就被清空、按钮点不中。 */
+     接口返回后先标记 done，再重绘一次首页，使时长、题量和及格标准一起生效。
+     done 状态保证 paintIntro() 不会再次发起请求，避免历史上的无限重绘。 */
   let planState = "idle";   /* idle | loading | done | failed */
 
   function loadExamPlan(host, ctx) {
@@ -23618,8 +23821,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         if (!j.exams[0] || !Array.isArray(j.exams[0].tasks) || !j.exams[0].tasks.length) return;
         window.LD_EXAM_PLAN = j;
         planState = "done";
-        const box = host && host.querySelector ? host.querySelector("#mxExamPlan") : null;
-        if (box) { box.innerHTML = examPlanHtml(); bindExamPlan(host); }
+        if (host && host.isConnected) paintIntro(host, ctx);
       })
       .catch(() => { planState = "failed"; /* 保留内置结构 */ });
   }
@@ -23806,7 +24008,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     return `<details class="card card-pad" style="margin-bottom:14px">
       <summary style="cursor:pointer;font-weight:600;font-size:13.5px">考试结构速查（Goethe / telc / TestDaF）</summary>
       <div class="hint" style="margin-top:6px">选一个考试查看模块、时长与题量。数据来自公开考试说明，非官方评分细则。</div>
-      <select id="mxPlanExam" style="width:100%;margin:8px 0">
+      <select id="mxPlanExam" aria-label="选择要查看的考试结构" style="width:100%;margin:8px 0">
         ${plan.exams.map(e => `<option value="${esc(e.exam_id)}" ${e.exam_id === def ? "selected" : ""}>${esc(e.name)}（${esc(e.level_code)}）</option>`).join("")}
       </select>
       <div id="mxPlanBody" style="overflow:auto"></div>
@@ -23820,8 +24022,10 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     if (!plan || !sel || !body) return;
     const paint = () => {
       const exam = plan.exams.find(e => e.exam_id === sel.value);
-      const tasks = (plan.tasks || []).filter(t => t.exam_id === sel.value);
-      const pass = (plan.pass || []).find(p => p.exam_id === sel.value);
+      const tasks = Array.isArray(exam.tasks) ? exam.tasks
+        : (Array.isArray(plan.tasks) ? plan.tasks.filter(t => t.exam_id === sel.value) : []);
+      const pass = exam.pass && typeof exam.pass === "object" ? exam.pass
+        : (Array.isArray(plan.pass) ? plan.pass.find(p => p.exam_id === sel.value) || null : null);
       if (!exam) { body.innerHTML = ""; return; }
       body.innerHTML = `
         <div style="font-size:12.5px;line-height:1.8;margin-bottom:8px">
@@ -24168,8 +24372,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     const nm = { lesen: "阅读", hoeren: "听力", schreiben: "写作", sprechen: "口语" };
     const weak = secs.slice().sort((a, b) => result.pct[a.id] - result.pct[b.id])[0];
     const weakModule = { lesen: "reading", hoeren: "listening", schreiben: "writing", sprechen: "speech" };
-    const pass = (window.LD_EXAM_PLAN && Array.isArray(window.LD_EXAM_PLAN.pass))
-      ? window.LD_EXAM_PLAN.pass.find(p => p.exam_id === examId) : null;
+    const pass = currentPass();
     host.innerHTML = `
       <div class="page-head"><h1>模考报告 · ${isTdn ? "综合 TDN " + overall : "平均 " + overall + "%"}</h1>
         <p>${isTdn
@@ -24668,9 +24871,9 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       <div class="card card-pad" style="border-color:var(--accent)">
         <div style="font-weight:600;margin-bottom:6px">当前没有可用的 AI 通道</div>
         <div class="hint" style="margin:0 0 10px">手写/印刷体识别需要 AI 通道：下面任意一条配置都可以。识别本身是本地无依赖的，缺的只是「读图」这一步。</div>
-        <div class="hint" style="margin:0 0 6px"><b>① 后端视觉大模型</b>：设置 <code>LINGUADE_LLM_BASE_URL</code> + <code>LINGUADE_LLM_API_KEY</code>，模型需支持图片输入</div>
+        <div class="hint" style="margin:0 0 6px"><b>① 后端视觉模型（全站统一，管理员配置）</b>：管理端 → <b>AI 配置 → 视觉模型</b>，填服务地址 + API Key + 支持图片的模型名，保存后全站生效。也可用环境变量 <code>LINGUADE_VISION_BASE_URL</code> / <code>LINGUADE_VISION_API_KEY</code> / <code>LINGUADE_VISION_MODEL</code>。<br><span style="color:var(--text-3)">注意：对话用的文本模型（deepseek-chat 等）不能看图，需要单独配一路视觉模型。</span></div>
         <div class="hint" style="margin:0 0 6px"><b>② 华为云手写 OCR</b>：<code>LINGUADE_OCR_BASE_URL</code> / <code>OCR_PROJECT_ID</code> / <code>OCR_AK</code> / <code>OCR_SK</code> 四项填齐</div>
-        <div class="hint" style="margin:0"><b>③ 本机直连（推荐个人使用）</b>：设置 → <b>视觉模型（拍照批改 / 图片识别，本机直连）</b>，填 API 地址 + Key + 支持图片的模型名</div>
+        <div class="hint" style="margin:0"><b>③ 由管理员配置</b>：管理员可在 设置 → <b>视觉模型（拍照批改 / 图片识别，本机直连）</b> 填 API 地址 + Key；普通学习者请联系管理员开通识别通道</div>
       </div>`;
 
   function run(host, ctx) {
@@ -25423,13 +25626,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       <div class="card card-pad" style="margin-bottom:14px;border-color:var(--accent)">
         <div class="hint" style="margin:0"><b>请先读这段</b>：文本由官方公开样卷 PDF 逐页提取，版权归各命题机构，仅供个人备考与教学研究，不得转载或商用。切题是启发式（识别题号/选项/空格），<b>双栏与表格题可能识别不全</b>，作答结果仅供参考，一切以原文为准。</div>
       </div>
-      <div class="grid" style="grid-template-columns:1fr 300px">
+      <div class="grid ex-grid">
         <div class="card card-pad" id="exList"></div>
-        <div class="card card-pad" style="align-self:flex-start">
+        <div class="card card-pad" id="exFilter" style="align-self:flex-start">
           <h2 style="margin:0 0 8px;font-size:13.5px">按考试筛选</h2>
           <div id="exCats" class="er-chips"></div>
           <div class="divider"><span>搜索</span></div>
-          <input type="search" id="exQ" class="er-input" placeholder="考试 / 编号 / 机构…" style="width:100%" value="${esc(q)}">
+          <input type="search" id="exQ" aria-label="搜索考试、编号或机构" class="er-input" placeholder="考试 / 编号 / 机构…" style="width:100%" value="${esc(q)}">
           <div class="hint" style="margin-top:8px" id="exStat"></div>
         </div>
       </div>`;
@@ -25922,12 +26125,15 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     } catch (e) { window.LD.UI.toast("无法连接账号服务，暂时不能重置账号诊断状态", "err"); return false; }
   }
 
-  function syncAccountUI() {
+  /* meOverride 仅用于测试/预览：不传时用当前登录态。
+     adminBox 里含「本机直连」与 AI 配置，只对管理员显示。 */
+  function syncAccountUI(meOverride) {
+    const who = arguments.length ? meOverride : me;
     const name = $("acctName"), badge = $("acctBadge"), out = $("logoutBtn"), box = $("adminBox");
-    if (name) name.textContent = me ? me.username : "未登录";
-    if (badge) badge.textContent = me ? (me.is_admin ? "管理员" : "学习者") : "";
-    if (out) out.hidden = !me;
-    if (box) box.hidden = !(me && me.is_admin);
+    if (name) name.textContent = who ? who.username : "未登录";
+    if (badge) badge.textContent = who ? (who.is_admin ? "管理员" : "学习者") : "";
+    if (out) out.hidden = !who;
+    if (box) box.hidden = !(who && who.is_admin);
   }
 
   async function loadAdminSettings() {
@@ -25942,13 +26148,22 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       $("cfgModel").value = s.llm_model || "";
       $("cfgApiStyle").value = s.llm_api_style || "openai";
       $("cfgApiVersion").value = s.llm_api_version || "2024-02-15-preview";
-      syncApiStyleUI();
+      syncApiStyleUI("llm");
       $("cfgApiKey").value = "";
       $("cfgApiKey").placeholder = s.llm_key_set ? "已保存 " + s.llm_api_key + "（留空不修改）" : "只保存到服务器，不回显原文";
       $("cfgOcrBase").value = s.ocr_base_url || "";
       $("cfgOcrProject").value = s.ocr_project_id || "";
       $("cfgOcrAk").value = "";
       $("cfgOcrAk").placeholder = s.ocr_ak ? "已保存 " + s.ocr_ak + "（留空不修改）" : "留空表示不修改";
+      $("cfgVisionBase").value = s.vision_base_url || "";
+      $("cfgVisionModel").value = s.vision_model || "";
+      $("cfgVisionStyle").value = s.vision_api_style || "openai";
+      $("cfgVisionVersion").value = s.vision_api_version || "2024-02-15-preview";
+      syncApiStyleUI("vision");
+      $("cfgVisionKey").value = "";
+      $("cfgVisionKey").placeholder = s.vision_key_set
+        ? "已保存 " + s.vision_api_key + "（留空不修改）"
+        : "只保存到服务器，不回显原文";
       $("cfgOcrSk").value = "";
       $("cfgOcrSk").placeholder = s.ocr_sk ? "已保存 " + s.ocr_sk + "（留空不修改）" : "留空表示不修改";
       $("cfgAsrBase").value = s.asr_base_url || "";
@@ -25963,12 +26178,17 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       llm_model: $("cfgModel").value.trim(),
       llm_api_style: $("cfgApiStyle").value,
       llm_api_version: $("cfgApiVersion").value.trim(),
+      vision_base_url: $("cfgVisionBase").value.trim(),
+      vision_model: $("cfgVisionModel").value.trim(),
+      vision_api_style: $("cfgVisionStyle").value,
+      vision_api_version: $("cfgVisionVersion").value.trim(),
       ocr_base_url: $("cfgOcrBase").value.trim(),
       ocr_project_id: $("cfgOcrProject").value.trim(),
       asr_base_url: $("cfgAsrBase").value.trim()
     };
     const secrets = {
       llm_api_key: $("cfgApiKey").value.trim(),
+      vision_api_key: $("cfgVisionKey").value.trim(),
       ocr_ak: $("cfgOcrAk").value.trim(),
       ocr_sk: $("cfgOcrSk").value.trim(),
       asr_api_key: $("cfgAsrKey").value.trim()
@@ -25981,10 +26201,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       const data = await r.json().catch(() => ({}));
       if (!r.ok) { LD.UI.toast(data.detail || "保存失败", "err"); return; }
       const a = data.active || {};
-      const parts = [a.llm ? "大模型配置已保存" : "大模型未填齐"];
+      const parts = [a.llm ? "文本模型已保存" : "文本模型未填齐"];
+      if (a.vision) parts.push("视觉模型已就绪");
       if (a.ocr_hw) parts.push("华为 OCR 已就绪");
       if (a.asr) parts.push("语音转写已配置");
-      LD.UI.toast("已保存：" + parts.join(" · ") + (a.llm ? "；请点「测试连接」验证模型" : ""), "ok");
+      LD.UI.toast("已保存：" + parts.join(" · ")
+        + (a.vision ? "；建议点「检测连接（含图片）」确认模型能看图"
+                    : (a.llm ? "；请点「检测连接」验证模型" : "")), "ok");
       loadAdminSettings();
     } catch (e) {
       LD.UI.toast("网络异常，保存失败", "err");
@@ -25993,37 +26216,48 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     }
   }
 
-  /* 三种接口类型的输入提示与 Azure 版本行 */
-  function syncApiStyleUI() {
-    const sel = $("cfgApiStyle"), base = $("cfgApiBase"), model = $("cfgModel");
+  /* 三种接口类型的输入提示与 Azure 版本行；channel: "llm"（默认）| "vision" */
+  function syncApiStyleUI(channel) {
+    const isVision = channel === "vision";
+    const sel = $(isVision ? "cfgVisionStyle" : "cfgApiStyle");
+    const base = $(isVision ? "cfgVisionBase" : "cfgApiBase");
+    const model = $(isVision ? "cfgVisionModel" : "cfgModel");
     if (!sel || !base || !model) return;
     const style = sel.value || "openai";
-    const row = $("rowApiVersion");
+    const row = $(isVision ? "rowVisionVersion" : "rowApiVersion");
     if (row) row.hidden = style !== "azure";
-    const hint = $("apiStyleHint");
+    const hint = $(isVision ? "visionStyleHint" : "apiStyleHint");
     if (style === "azure") {
       base.placeholder = "https://<resource>.openai.azure.com";
-      model.placeholder = "Azure deployment 名，如 gpt-4o";
+      model.placeholder = "Azure deployment 名" + (isVision ? "，如 gpt-4o" : "，如 gpt-4o");
       if (hint) hint.textContent = "Azure：服务地址填资源 Endpoint；模型名填 deployment 名；API 版本默认 2024-02-15-preview。";
     } else if (style === "custom") {
       base.placeholder = "完整对话地址，如 https://…/v1/chat/completions";
       model.placeholder = "供应商控制台里的模型名 / 部署名";
       if (hint) hint.textContent = "自定义：地址原样请求，不会自动补 /chat/completions；适合华为云 MaaS 部署地址或自建网关。";
     } else {
-      base.placeholder = "https://api.example.com/v1（也可直接填完整 /chat/completions 地址）";
-      model.placeholder = "如 deepseek-chat / qwen-max / gpt-4o-mini";
+      base.placeholder = isVision
+        ? "留空 = 用上面的文本大模型；如 https://dashscope.aliyuncs.com/compatible-mode/v1"
+        : "https://api.example.com/v1（也可直接填完整 /chat/completions 地址）";
+      model.placeholder = isVision
+        ? "需支持图片，如 qwen-vl-max / gpt-4o"
+        : "如 deepseek-chat / qwen-max / gpt-4o-mini";
       if (hint) hint.textContent = "OpenAI 兼容：地址填到 /v1 即可，系统自动补 /chat/completions；已带完整路径也能识别。";
     }
   }
 
-  async function testLlm() {
-    const btn = $("llmTest"), out = $("llmTestOut");
+  async function testLlm(channel) {
+    channel = channel || "llm";
+    const isVision = channel === "vision";
+    const btn = $(isVision ? "visionTest" : "llmTest");
+    const out = $(isVision ? "visionTestOut" : "llmTestOut");
     if (!out) return;
     out.style.color = "var(--text-3)";
-    out.textContent = "正在调用模型…（最多 20 秒）";
+    out.textContent = isVision ? "正在发送测试图片…（最多 20 秒）" : "正在调用模型…（最多 20 秒）";
     if (btn) btn.disabled = true;
     try {
-      const r = await api("/api/admin/llm-test", { method: "POST", body: "{}" });
+      const r = await api(isVision ? "/api/admin/vision-test" : "/api/admin/llm-test",
+                          { method: "POST", body: "{}" });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         out.style.color = "var(--danger)";
@@ -26032,12 +26266,14 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       }
       if (j.ok) {
         out.style.color = "var(--ok)";
-        out.textContent = `连接成功 · ${j.style || "openai"} · ${j.model || "默认模型"} · ${j.latency_ms || 0} ms · 回复：${j.reply || "（空）"}`
+        out.textContent = `${isVision ? "图片识别可用" : "连接成功"} · ${j.style || "openai"} · ${j.model || "默认模型"} · ${j.latency_ms || 0} ms · 回复：${j.reply || "（空）"}`
           + (j.hint ? " ｜ " + j.hint : "");
       } else {
         out.style.color = "var(--danger)";
         const stage = j.stage === "config" ? "配置不完整" : "请求失败";
-        out.textContent = `${stage}：${j.message || "未知错误"}` + (j.hint ? " ｜ " + j.hint : "");
+        out.textContent = `${stage}：${j.message || "未知错误"}`
+          + (isVision && j.stage === "config" ? "（服务地址、API Key、模型名都要填齐）" : "")
+          + (j.hint ? " ｜ " + j.hint : "");
       }
     } catch (e) {
       out.style.color = "var(--danger)";
@@ -26057,9 +26293,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     $("logoutBtn").onclick = logout;
     $("admSave").onclick = saveAdminSettings;
     const testBtn = $("llmTest");
-    if (testBtn) testBtn.onclick = testLlm;
+    if (testBtn) testBtn.onclick = () => testLlm("llm");
+    const visionTestBtn = $("visionTest");
+    if (visionTestBtn) visionTestBtn.onclick = () => testLlm("vision");
     const styleSel = $("cfgApiStyle");
-    if (styleSel) { styleSel.onchange = syncApiStyleUI; syncApiStyleUI(); }
+    if (styleSel) { styleSel.onchange = () => syncApiStyleUI("llm"); syncApiStyleUI("llm"); }
+    const visionStyleSel = $("cfgVisionStyle");
+    if (visionStyleSel) { visionStyleSel.onchange = () => syncApiStyleUI("vision"); syncApiStyleUI("vision"); }
   }
 
   window.addEventListener("DOMContentLoaded", bind);

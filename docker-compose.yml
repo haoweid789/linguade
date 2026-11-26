@@ -9,6 +9,12 @@ services:
       - LINGUADE_LLM_BASE_URL=${LINGUADE_LLM_BASE_URL:-}
       - LINGUADE_LLM_API_KEY=${LINGUADE_LLM_API_KEY:-}
       - LINGUADE_LLM_MODEL=${LINGUADE_LLM_MODEL:-gpt-4o-mini}
+      # 独立视觉模型（拍照批改 / 图片识别），留空时由后端回落到通用 LLM
+      - LINGUADE_VISION_BASE_URL=${LINGUADE_VISION_BASE_URL:-}
+      - LINGUADE_VISION_API_KEY=${LINGUADE_VISION_API_KEY:-}
+      - LINGUADE_VISION_MODEL=${LINGUADE_VISION_MODEL:-}
+      - LINGUADE_VISION_API_STYLE=${LINGUADE_VISION_API_STYLE:-openai}
+      - LINGUADE_VISION_API_VERSION=${LINGUADE_VISION_API_VERSION:-2024-02-15-preview}
       # 昇腾 AI 云服务上的 Whisper 推理服务（德语语音）
       - LINGUADE_ASR_BASE_URL=${LINGUADE_ASR_BASE_URL:-}
       - LINGUADE_ASR_API_KEY=${LINGUADE_ASR_API_KEY:-}
@@ -42,7 +48,12 @@ services:
       # 只有前后端分域部署才需要填。特殊值 "*" 会被后端强制关闭 credentials。
       - LINGUADE_CORS_ORIGINS=${LINGUADE_CORS_ORIGINS:-}
       # nginx 反代场景必须填 Docker 网段（如 172.18.0.0/16），否则限流拿到的是反代容器 IP
-      - LINGUADE_TRUSTED_PROXIES=${LINGUADE_TRUSTED_PROXIES:-}
+      - LINGUADE_TRUSTED_PROXIES=${LINGUADE_TRUSTED_PROXIES:-172.18.0.0/16}
+      # 付费 AI/OCR/TTS 共用配额；多进程部署仍需改用 Redis 计数
+      - LINGUADE_AI_DAILY_LIMIT=${LINGUADE_AI_DAILY_LIMIT:-200}
+      - LINGUADE_AI_MINUTE_LIMIT=${LINGUADE_AI_MINUTE_LIMIT:-12}
+      # 生产保持 0；仅本地开发/e2e 显式开启空库匿名兼容
+      - LINGUADE_ALLOW_ANONYMOUS_SYNC=${LINGUADE_ALLOW_ANONYMOUS_SYNC:-0}
       # 账号体系：邀请码为空则注册关闭（只能登录已有账号）。
       # admin_user 自 2026-11-18 起**不再自动授予管理员**，仅作提示；管理员用
       #   docker compose exec backend python scripts/create_admin.py --username X --password '...'

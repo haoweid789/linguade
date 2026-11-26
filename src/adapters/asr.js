@@ -9,7 +9,10 @@
 (function () {
   const LD = (window.LD = window.LD || {});
 
-  const backendReady = () => !!(LD.Backend && LD.Backend.ready());
+  /* 后端转写必须 health 明确报 asr:true；只看「后端可达」会把未配置 ASR 的站点
+     误报成「Whisper 已就绪」（用户录音后才拿到 501）。 */
+  const backendReady = () => !!(LD.Backend && LD.Backend.ready()
+    && LD.Backend.asrState && LD.Backend.asrState() === true);
   const mediaSupported = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
   const secureContext = () => location.protocol !== "file:";
   const canCapture = () => mediaSupported() && secureContext();

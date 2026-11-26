@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse
 
 from . import hwcloud
 from . import kt as kt_mod
+from . import llm as llm_mod
 from . import phoneme as phoneme_mod
 from .admin import apply_saved_settings
 from .admin import router as admin_router
@@ -62,7 +63,7 @@ async def _startup_warnings(db) -> None:
                 "但如果用 HTTP 暴露到公网，会话可被同网段嗅探，请改用 HTTPS 部署。")
         if not settings.invite_code:
             log.warning(
-                "LINGUADE_INVITE_CODE 为空：任何人都能注册账号（首个账号之后注册仍开放）。")
+                "LINGUADE_INVITE_CODE 为空：仅空库允许首个注册，首个账号之后注册关闭。")
     except Exception as e:  # 启动告警本身失败不能阻断服务
         log.debug("startup warnings skipped: %s", e)
 
@@ -77,7 +78,9 @@ class AuthGate(BaseHTTPMiddleware):
             return await call_next(request)
         async with SessionLocal() as db:
             if not await accounts_exist(db):
-                return await call_next(request)
+                if settings.allow_anonymous_sync:
+                    return await call_next(request)
+                return JSONResponse({"detail": "站点尚未初始化，请先创建管理员账号"}, status_code=401)
             acc = await account_from_request(request, db)
         if not acc:
             return JSONResponse({"detail": "请先登录"}, status_code=401)
@@ -141,17 +144,29 @@ app.include_router(tts_router)
 
 @app.get("/api/health")
 async def health():
+    from sqlalchemy import text
+
+    try:
+        async with SessionLocal() as db:
+            await db.execute(text("SELECT 1"))
+    except Exception:
+        return JSONResponse({"ok": False, "detail": "数据库不可用"}, status_code=503)
+    llm_on = bool(settings.llm_base_url and settings.llm_api_key)
+    vision_on = llm_mod.channel_ready("vision")
+    huawei_on = hwcloud.ocr_ready()
     return {
         "ok": True,
-        "database": settings.database_url.split("://")[0],   # sqlite / postgresql
+        "database": settings.database_url.split("://")[0],
         "redis": bool(settings.redis_url),
-        "llm": bool(settings.llm_base_url and settings.llm_api_key),
-        "llm_model": settings.llm_model if (settings.llm_base_url and settings.llm_api_key) else "",
-        "llm_style": settings.llm_api_style if (settings.llm_base_url and settings.llm_api_key) else "",
+        "llm": llm_on,
+        "llm_model": settings.llm_model if llm_on else "",
+        "llm_style": settings.llm_api_style if llm_on else "",
+        "vision": vision_on,
+        "vision_model": settings.vision_model if vision_on else "",
         "asr": bool(settings.asr_base_url),
-        "ocr": bool(hwcloud.ocr_ready() or (settings.llm_base_url and settings.llm_api_key)),
-        "ocr_huawei": hwcloud.ocr_ready(),
-        # 可选通道状态（3.7.0）：默认 rule / bkt 均为零依赖本地实现
+        "ocr": bool(huawei_on or vision_on),
+        "ocr_huawei": huawei_on,
+        "ocr_fallback": bool(llm_on and not vision_on),
         "phoneme": phoneme_mod.channel_status(),
         "kt": kt_mod.channel_status(),
         "tts": tts_mod.channel_status(),

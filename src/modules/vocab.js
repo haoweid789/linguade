@@ -7,6 +7,37 @@
   /* 性别反应模式：把 der/die/das 三选一嵌进单词卡片（原「德语特色 · 性别训练器」） */
   let genderMode = false;
 
+  /* 轮次队列兼容两种历史格式：3.30 起保存的是单词字符串（queue.map(q => q.de)），
+     更早的是词卡对象；旧数据里还可能有 null/空 de 的坏条目。续做前统一还原成词卡对象，
+     避免把字符串或 null 直接当 c.de / c.isDue 使用。 */
+  function normalizeRoundQueue(list) {
+    const due = new Set((E().dueList() || []).concat((E().hlrDueList() || []).map(x => x && x.w).filter(Boolean)));
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach(item => {
+      if (typeof item === "string") {
+        const word = item.trim();
+        const entry = word ? E().entryOf(word, due.has(word)) : null;
+        if (entry) out.push(entry);
+      } else if (item && typeof item === "object" && typeof item.de === "string" && item.de.trim()) {
+        out.push(Object.assign({
+          art: "-", zh: "", pos: "", lv: "", ex: "", exzh: "", formOf: "", formKind: "",
+          reg: "", qa: "human", isDue: false, reps: 0, ok: 0, bad: 0, ef: 2.5
+        }, item));
+      }
+    });
+    return out;
+  }
+
+  function ensureRound() {
+    if (roundId) return;
+    roundId = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    snap = E().beginRound(queue.map(q => q.de));
+    window.LD.Store.roundBegin(roundId, "vocab", {
+      taskId: (taskCtx && taskCtx.taskId) || "", queue: queue.map(q => q.de)
+    });
+    window.LD.Store.roundSave({ snapshot: snap });
+  }
+
   const Mod = {
     title: "单词练习",
     desc: "到期复习 + 自适应新词，HLR 半衰期模型 + SM-2 双调度，卡片显示记忆强度",
@@ -24,16 +55,33 @@
          都没有就从第 1 张开始。 */
       const round = window.LD.Store.roundGet();
       const legacy = taskCtx && taskCtx.data && taskCtx.data.vocab;
-      const saved = (round && Array.isArray(round.queue) && round.queue.length && !round.finished) ? round
+      let saved = (round && Array.isArray(round.queue) && round.queue.length && !round.finished) ? round
         : (legacy && Array.isArray(legacy.queue) && legacy.queue.length && !legacy.finished) ? legacy : null;
       if (saved) {
-        queue = saved.queue.slice();
-        idx = Math.max(0, Math.min(+saved.idx || 0, queue.length));
-        done = Array.isArray(saved.done) ? saved.done : [];
-        roundId = saved.roundId || "";
-        snap = saved.snapshot || null;
-        roundSaved = !!saved.finished;
-      } else {
+        const raw = Array.isArray(saved.queue) ? saved.queue : [];
+        const cleaned = normalizeRoundQueue(raw);
+        if (!cleaned.length) {
+          if (window.LD.Store.s.vocabRound === saved) window.LD.Store.roundClear();
+          saved = null;
+        } else {
+          const kept = raw.map((item, index) => ({ item, index }))
+            .filter(({ item }) => normalizeRoundQueue([item]).length);
+          queue = kept.map(({ item }) => normalizeRoundQueue([item])[0]);
+          idx = Math.max(0, Math.min(kept.filter(({ index }) => index < (+saved.idx || 0)).length, queue.length));
+          done = Array.isArray(saved.done) ? saved.done : [];
+          roundId = saved.roundId || "";
+          snap = saved.snapshot || null;
+          roundSaved = !!saved.finished;
+          if (!queue.length) {
+            if (window.LD.Store.s.vocabRound === saved) window.LD.Store.roundClear();
+            saved = null;
+          } else if (cleaned.length !== raw.length) {
+            saved.queue = queue.map(q => q.de);
+            if (window.LD.Store.s.vocabRound === saved) window.LD.Store.roundSave({ queue: saved.queue, idx: idx });
+          }
+        }
+      }
+      if (!saved) {
         idx = 0; done = []; roundSaved = false;
         roundId = ""; snap = null;
       }
@@ -52,7 +100,9 @@
         const extraItems = extra.map(w => E().entryOf(w, true)).filter(Boolean);
         examAdvance = extraItems.length;
         const cap = taskCtx && taskCtx.limit ? Math.min(back.budget, taskCtx.limit) : back.budget;
-        queue = extraItems.slice(0, Math.round(cap * 0.5)).concat(queue).slice(0, cap);
+        const inserted = extraItems.slice(0, Math.round(cap * 0.5));
+        if (saved) idx += inserted.length;
+        queue = inserted.concat(queue).slice(0, cap);
       }
       if (!queue.length) {
         host.innerHTML = `<div class="card card-pad empty"><div class="big">▤</div>
@@ -270,6 +320,9 @@
         toast("本轮没有标注词性的词，性别反应已关闭", "err");
       }
     }
+    while (idx < queue.length && !(queue[idx] && typeof queue[idx].de === "string" && queue[idx].de.trim())) {
+      queue.splice(idx, 1);
+    }
     if (idx >= queue.length) return finishRound(host, ctx);
     const c = queue[idx];
     flipped = false; t0 = Date.now();
@@ -361,15 +414,7 @@
         const v = +b.dataset.v, ms = Date.now() - t0;
         /* 第一张卡之前建立本轮：roundId + 档案快照。之后每张卡都往轮次里写进度，
            这样中途退出/刷新都能续，也才有回滚的依据。 */
-        if (!roundId) {
-          roundId = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-          snap = E().beginRound(queue.map(q => q.de));
-          window.LD.Store.roundBegin(roundId, "vocab", {
-            taskId: (taskCtx && taskCtx.taskId) || "",
-            queue: queue.map(q => q.de)
-          });
-          window.LD.Store.roundSave({ snapshot: snap });
-        }
+        ensureRound();
         E().rate(c.de, v);
         const ok = v >= 2;
         window.LD.Store.logAnswer({ type: "vocab", ability: "vocab", ok, ms, item: c.de, level: c.lv, skill: "v:" + c.de, roundId });
@@ -416,7 +461,7 @@
         <div class="vocab-meta" style="color:var(--text-3);font-size:12.5px">性别反应</div>
         <div class="hint" style="margin-top:10px">「${esc(c.de)}」当前词库没有标注词性，跳过这张继续。</div>
         <div style="margin-top:12px"><button class="btn" id="gSkip">跳过这张</button></div>`;
-      stage.querySelector("#gSkip").onclick = () => commitCard(host, ctx, { ...c, v: 2, ms: 0 }, true, 0);
+      stage.querySelector("#gSkip").onclick = () => { ensureRound(); commitCard(host, ctx, { ...c, v: 2, ms: 0 }, true, 0); };
       return;
     }
     stage.innerHTML = `
@@ -429,6 +474,7 @@
       <div id="gfb"></div>`;
     stage.querySelectorAll("[data-g]").forEach(b => {
       b.onclick = () => {
+        ensureRound();
         const ok = b.dataset.g === art;
         const ms = Date.now() - t0;
         stage.querySelectorAll("[data-g]").forEach(x => {

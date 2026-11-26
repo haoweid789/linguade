@@ -80,8 +80,11 @@ def _post(payload):
     from fastapi import FastAPI
 
     async def run():
+        from app.models import init_db
+        await init_db()
         app = FastAPI()
         app.include_router(tts_mod.router)
+        app.dependency_overrides[tts_mod.ai_quota_guard] = lambda: None
         transport = httpx.ASGITransport(app=app)
         async with _REAL_CLIENT(transport=transport, base_url="http://t") as cli:
             return await cli.post("/api/tts", json=payload)

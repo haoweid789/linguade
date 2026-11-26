@@ -73,8 +73,8 @@
             <div class="chat-shell">
               <div class="chat-log" id="log"></div>
               <div class="chat-input">
-                <textarea id="cIn" placeholder="输入德语或中文…… Ctrl + Enter 发送"></textarea>
-                <button class="btn" id="micBtn" title="语音输入（Chrome）">${window.LD.icon("mic")}</button>
+                <textarea id="cIn" aria-label="输入德语或中文消息" placeholder="输入德语或中文…… Ctrl + Enter 发送"></textarea>
+                <button class="btn" id="micBtn" aria-label="语音输入" title="语音输入（Chrome）">${window.LD.icon("mic")}</button>
                 <button class="btn btn-primary" id="sendBtn">发送</button>
               </div>
             </div>

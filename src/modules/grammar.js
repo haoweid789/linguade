@@ -15,7 +15,7 @@
         ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("grammar")) : ""}
         <div class="grid" style="grid-template-columns:1fr 300px">
           <div class="card card-pad">
-            <textarea id="gIn" placeholder="请输入一句德语，例如：Ich habe gestern ins Kino gegangen."></textarea>
+            <textarea id="gIn" aria-label="输入要纠错的德语句子" placeholder="请输入一句德语，例如：Ich habe gestern ins Kino gegangen."></textarea>
             <div class="btn-row" style="margin-top:10px">
               <button class="btn btn-primary" id="gCheck">检查语法</button>
               <button class="btn" id="gSample">随机来一句</button>
@@ -42,10 +42,10 @@
               <h2 style="margin:0 0 6px;font-size:13.5px">AI 知识点讲解</h2>
               <div class="hint" style="margin:0 0 8px">按知识点生成中文讲解 + 3 道练习；AI 内容标注「未人工审校」。</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
-                <select id="gAiPoint" style="flex:1;min-width:150px">
+                <select id="gAiPoint" aria-label="AI 语法点" style="flex:1;min-width:150px">
                   ${(window.LD.AIGen ? LD.AIGen.GRAMMAR_POINTS : []).map(p => `<option value="${p.nm}" data-lv="${p.level}">${p.nm}</option>`).join("")}
                 </select>
-                <select id="gAiLevel" style="width:78px">
+                <select id="gAiLevel" aria-label="AI 练习等级" style="width:78px">
                   ${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B1" ? "selected" : ""}>${l}</option>`).join("")}
                 </select>
                 <button class="btn btn-primary btn-sm" id="gAiGen">生成</button>
@@ -150,7 +150,7 @@
     return `<div class="card card-pad" style="margin-top:12px">
       <h2 style="margin:0 0 6px;font-size:13.5px">语法速查 A1–C2</h2>
       <div class="hint" style="margin:0 0 8px">共 ${pts.length} 个语法点；按等级筛选，点击展开中文讲解、结构与例句。</div>
-      <select id="gRefLevel" style="width:100%;margin-bottom:8px">
+      <select id="gRefLevel" aria-label="语法参考等级" style="width:100%;margin-bottom:8px">
         <option value="">全部等级</option>
         ${levels.map(lv => `<option value="${lv}">${lv}（${pts.filter(p => p.lv === lv).length}）</option>`).join("")}
       </select>

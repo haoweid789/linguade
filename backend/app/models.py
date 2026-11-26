@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Integer,
-                        String, Text, func)
+                        String, Text, UniqueConstraint, func)
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -67,6 +67,10 @@ class AnswerLog(Base):
     # 2026-11-18：轮次关联与能力域提到列上（原先 ability 只存在 detail 里，按能力查询要解 JSON）
     round_id: Mapped[str] = mapped_column(String(40), default="", index=True)
     ability: Mapped[str] = mapped_column(String(16), default="")
+    event_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    __table_args__ = (
+        UniqueConstraint("user_id", "event_id", name="uq_answer_logs_user_event"),
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), index=True)
 
 
@@ -204,7 +208,8 @@ _ADD_COLUMNS = [
     ("accounts", [("diagnosed", "BOOLEAN DEFAULT 0")]),
     ("words", [("qa", "VARCHAR(8) DEFAULT 'human'"), ("reg", "VARCHAR(16) DEFAULT ''"),
                ("form_of", "VARCHAR(64) DEFAULT ''"), ("audio", "VARCHAR(255) DEFAULT ''")]),
-    ("answer_logs", [("round_id", "VARCHAR(40) DEFAULT ''"), ("ability", "VARCHAR(16) DEFAULT ''")]),
+    ("answer_logs", [("round_id", "VARCHAR(40) DEFAULT ''"), ("ability", "VARCHAR(16) DEFAULT ''"),
+                     ("event_id", "VARCHAR(80)")]),
     ("wrong_items", [("source_exam", "VARCHAR(24) DEFAULT ''"), ("round_id", "VARCHAR(40) DEFAULT ''")]),
 ]
 
@@ -232,6 +237,13 @@ def _migrate(conn):
                 conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {name} {decl}")
             except Exception:
                 pass
+    try:
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_answer_logs_user_event "
+            "ON answer_logs(user_id, event_id) WHERE event_id IS NOT NULL"
+        )
+    except Exception:
+        pass
 
 
 async def init_db():

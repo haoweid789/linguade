@@ -3,28 +3,14 @@
 import hashlib
 import json
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import JSONResponse, StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import cache, llm, asr
-from .auth import get_db
 from .config import settings
 from .schemas import ChatTurn, CorrectReq, InterviewEvalReq, TranslateReq
 from .errors import http_detail, public_detail
-from .security import account_from_request, accounts_exist, consume_ai_quota
-
-
-async def ai_quota_guard(request: Request, db: AsyncSession = Depends(get_db)):
-    if not await accounts_exist(db):
-        return None
-    acc = await account_from_request(request, db)
-    if not acc:
-        raise HTTPException(401, "请先登录")
-    allowed, message = consume_ai_quota(acc.open_id, settings.ai_daily_limit, settings.ai_minute_limit)
-    if not allowed:
-        raise HTTPException(429, message)
-    return acc
+from .quotas import ai_quota_guard
 
 
 router = APIRouter(prefix="/api/ai", tags=["ai"], dependencies=[Depends(ai_quota_guard)])

@@ -114,7 +114,8 @@ def test_pull_round_adopts_only_newer_server_state(page):
         if (String(url).includes('/api/sync/round?')) {
           return Promise.resolve(new Response(JSON.stringify({
             ok: true, open_id: 'x', round_id: 'cloud-r1', module: 'vocab',
-            payload: { roundId: 'cloud-r1', module: 'vocab', at: Date.now() + 60000, idx: 9 }
+            payload: { roundId: 'cloud-r1', module: 'vocab', at: Date.now() + 60000, idx: 9,
+                       queue: ['Haus','Buch','Zeit','Wort','Tag','Nacht','Kind','Frau','Mann','Auto'] }
           }), { status: 200 }));
         }
         return oldFetch(url, opt);

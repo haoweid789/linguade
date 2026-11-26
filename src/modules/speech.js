@@ -128,13 +128,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
               </div>
             </div>
             <div style="text-align:center;margin:22px 0 6px">
-              <button class="mic-btn" id="micBtn">${window.LD.icon("mic")}</button>
+              <button class="mic-btn" id="micBtn" aria-label="开始或停止跟读录音">${window.LD.icon("mic")}</button>
               <div style="margin-top:10px;color:var(--text-3);font-size:12.5px" id="micHint">${mode === "record" ? "点击录音，回听后再手动转写" : mode === "manual" ? "此环境无法录音，请使用下方手动通道" : "点击开始跟读（最多 20 秒）"}</div>
             </div>
             <div class="transcript" id="trans"><div class="ph">识别结果会显示在这里……</div></div>
             <div id="manualWrap" style="margin-top:10px">
               <div class="hint" style="margin-bottom:6px">手动通道：把你说的话转写成文本再评分。手动输入只评内容，不评发音。</div>
-              <textarea id="manual" placeholder="粘贴或手动输入你的朗读文本，然后点击下方按钮评分"></textarea>
+              <textarea id="manual" aria-label="手动输入朗读文本" placeholder="粘贴或手动输入你的朗读文本，然后点击下方按钮评分"></textarea>
               <button class="btn btn-primary btn-sm" id="useManual" style="margin-top:8px">用此文本评分（仅内容分）</button>
             </div>
             <div id="detail"></div>

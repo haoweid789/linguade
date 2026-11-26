@@ -20,13 +20,14 @@ import json
 from urllib.parse import quote
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel
 
 from . import cache, hwcloud
-from .errors import http_detail, public_detail
 from .config import settings
+from .errors import http_detail, public_detail
+from .quotas import ai_quota_guard
 
 router = APIRouter(prefix="/api", tags=["tts"])
 
@@ -184,7 +185,7 @@ class TtsReq(BaseModel):
     fmt: str = "mp3"
 
 
-@router.post("/tts")
+@router.post("/tts", dependencies=[Depends(ai_quota_guard)])
 async def tts(req: TtsReq):
     """文本 → 发音音频。未启用/超限返回 501（前端回落浏览器 TTS），空文本 422，上游故障 502。"""
     text = (req.text or "").strip()

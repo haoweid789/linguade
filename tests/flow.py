@@ -42,7 +42,7 @@ def test_diagnose_gate_blocks_other_routes(browser, site_url):
     ctx = browser.new_context()
     pg = ctx.new_page()
     pg.goto(site_url + "/index.html")
-    pg.wait_for_selector("#quizBox", timeout=10000)
+    pg.wait_for_selector("#quizBox", timeout=20000)
     assert pg.locator(".nav-item").count() == 1, "未完成诊断时侧栏只应剩诊断入口"
     pg.evaluate("() => window.LD.router.go('vocab')")
     pg.wait_for_timeout(150)

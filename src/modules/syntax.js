@@ -49,7 +49,7 @@
           <p>输入或选择一句德语，系统拆解为主语 / 谓语 / 宾语 / 状语 / 介词短语 / 从句，并标注格与动词框架。</p></div>
         <div class="grid" style="grid-template-columns:1fr 300px">
           <div class="card card-pad">
-            <textarea id="sIn" style="min-height:76px">${cur}</textarea>
+            <textarea id="sIn" aria-label="待分析德语句子" style="min-height:76px">${cur}</textarea>
             <div class="btn-row" style="margin-top:10px">
               <button class="btn btn-primary" id="sGo">拆解句子</button>
               <button class="btn" id="sSay">${window.LD.icon("volume")} 朗读</button>

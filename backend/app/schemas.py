@@ -10,6 +10,7 @@ class SyncPayload(BaseModel):
     ability: dict = {}
     log: list[dict] = []
     snapshot: dict = {}   # 全量学习快照（前端剔除凭据后上传，供跨设备恢复）
+    base_revision: str = Field(default="", max_length=100)
 
 
 class ChatTurn(BaseModel):

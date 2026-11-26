@@ -157,7 +157,9 @@
         <div class="hint" style="margin:0">目标越高，HLR 越早提醒复习、队列越密；仅调整提示阈值，不改变已有间隔记录。</div>
       </div>
 
-      <div class="cfg-group">
+      <div id="adminBox" hidden>
+      <div class="divider"><span>本机直连（仅管理员）</span></div>
+      <div class="cfg-group" id="directBox">
         <div class="cfg-title">语音转写（本机直连，可选）</div>
         <p class="hint">填 OpenAI 兼容的转写服务（OpenAI / Groq / SiliconFlow 等的 <code>/audio/transcriptions</code>）。录音由浏览器直接发到该服务，不经过本站后端；留空则依次回退到后端 Whisper → 浏览器识别 → 手动输入。</p>
         <div class="form-row">
@@ -191,12 +193,11 @@
         </div>
       </div>
 
-      <div id="adminBox" hidden>
       <div class="divider"><span>AI 配置（仅管理员）</span></div>
       <p class="hint">保存到服务器，全站立即生效、无需重启；密钥以打码形式回显，浏览器拿不到原文。</p>
 
       <div class="cfg-group">
-        <div class="cfg-title">大模型（对话 / 纠错 / 面试 / 拍照批改共用）</div>
+        <div class="cfg-title">文本大模型（对话 / 纠错 / 面试 / 翻译）</div>
         <div class="btn-row" style="margin:6px 0 8px">
           <button class="btn btn-primary btn-sm" id="llmTest" type="button">检测连接</button>
         </div>
@@ -226,7 +227,42 @@
           <input id="cfgApiVersion" placeholder="2024-02-15-preview" type="text">
         </div>
         <p class="hint" id="apiStyleHint"></p>
-        <p class="hint">拍照批改会直接把图片交给这个模型，因此请选支持图片输入的型号。</p>
+        <p class="hint">负责对话、纠错、模拟面试等纯文本任务。<strong>拍照批改不依赖这里</strong>，见下方「视觉模型」。</p>
+      </div>
+
+      <div class="cfg-group">
+        <div class="cfg-title">视觉模型（拍照批改 / 图片识别）</div>
+        <p class="hint">拍照批改需要能「看图」的模型。若留空，系统会退回上面的文本大模型尝试处理图片——<strong>纯文本模型会失败</strong>，此时请在这里单独填写支持图片输入的模型。</p>
+        <div class="btn-row" style="margin:6px 0 8px">
+          <button class="btn btn-primary btn-sm" id="visionTest" type="button">检测连接（含图片）</button>
+        </div>
+        <div class="hint" id="visionTestOut" style="margin:0 0 10px;line-height:1.6"></div>
+        <div class="form-row">
+          <label>接口类型</label>
+          <select id="cfgVisionStyle">
+            <option value="openai">OpenAI 兼容（Bearer · 自动补 /chat/completions）</option>
+            <option value="azure">Azure OpenAI（api-key · deployment · api-version）</option>
+            <option value="custom">自定义完整地址（原样请求 · 华为云 MaaS / 网关）</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>服务地址</label>
+          <input id="cfgVisionBase" placeholder="留空 = 用上面的文本大模型；如 https://dashscope.aliyuncs.com/compatible-mode/v1" type="text">
+        </div>
+        <div class="form-row">
+          <label>API Key</label>
+          <input id="cfgVisionKey" placeholder="只保存到服务器，不回显原文" type="password">
+        </div>
+        <div class="form-row">
+          <label id="visionModelLabel">模型名称</label>
+          <input id="cfgVisionModel" placeholder="需支持图片，如 qwen-vl-max / gpt-4o" type="text">
+        </div>
+        <div class="form-row" id="rowVisionVersion" hidden>
+          <label>API 版本</label>
+          <input id="cfgVisionVersion" placeholder="2024-02-15-preview" type="text" value="2024-02-15-preview">
+        </div>
+        <p class="hint" id="visionStyleHint"></p>
+        <p class="hint">「检测连接」会真的发一张 1×1 占位图，用来确认这个模型接受图片输入——纯文本模型会在这里失败，而不是等到你拍照时才发现。</p>
       </div>
 
       <div class="cfg-group">
