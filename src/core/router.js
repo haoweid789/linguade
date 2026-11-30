@@ -388,6 +388,8 @@
           ? `今天 ${planEntry.tasks.length} 项，约 ${planEntry.tasks.reduce((a, t) => a + t.min, 0)} 分钟，已完成 ${planDone} 项。${allDone ? "都完成了，可以休息或自由练习。" : ""}`
           : (recommendations.length ? "先从一项短练习开始。" : "今天没有到期复习；可以用一组短练习保持节奏。");
       const startRoute = away ? "vocab" : nextRoute;
+      const compactHome = !!(window.matchMedia && window.matchMedia("(max-width: 680px)").matches);
+      const packBanner = contentPackBanner();
       host.innerHTML = `
         <section class="home-hero card${away ? " home-hero-return" : ""}" aria-labelledby="homeTitle">
           <div class="home-hero-main">
@@ -411,7 +413,7 @@
         </section>
 
         ${dueReminder()}
-        ${contentPackBanner()}
+        ${compactHome ? "" : packBanner}
         ${backupReminder()}
 
         ${fw ? LD.FirstWeek.render(fw.plan, {
@@ -419,6 +421,7 @@
           title: "今日任务",
           subtitle: `按每日约 ${fw.daily} 分钟安排`
         }) : ""}
+        ${compactHome ? packBanner : ""}
         ${sandboxBanner()}
         ${dailyCardsHtml()}
 

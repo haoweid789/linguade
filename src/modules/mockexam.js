@@ -79,15 +79,26 @@
     if (planState === "loading" || planState === "done") return;
     if (!window.LD.Backend || !LD.Backend.ready || !LD.Backend.ready()) return;
     planState = "loading";
+    const renderToken = controlToken;
+    const start = host.querySelector("#mxStart");
     const base = String(LD.Backend.base()).replace(/\/+$/, "");
     fetch(base + "/api/exam-plan")
       .then(r => (r && r.ok ? r.json() : null))
       .then(j => {
-        if (!j || !j.ok || !Array.isArray(j.exams) || !j.exams.length) return;
-        if (!j.exams[0] || !Array.isArray(j.exams[0].tasks) || !j.exams[0].tasks.length) return;
+        if (!j || !j.ok || !Array.isArray(j.exams) || !j.exams.length) {
+          planState = "failed";
+          return;
+        }
+        if (!j.exams[0] || !Array.isArray(j.exams[0].tasks) || !j.exams[0].tasks.length) {
+          planState = "failed";
+          return;
+        }
         window.LD_EXAM_PLAN = j;
         planState = "done";
-        if (host && host.isConnected && stage === "intro") paintIntro(host, ctx);
+        /* 数据可以缓存，但迟到响应不得重绘已离开或已重新渲染的首页。 */
+        if (renderToken !== controlToken || !host || !host.isConnected || stage !== "intro" ||
+            !start || !host.contains(start) || host.querySelector("#mxStart") !== start) return;
+        paintIntro(host, ctx);
       })
       .catch(() => { planState = "failed"; /* 保留内置结构 */ });
   }

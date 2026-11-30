@@ -466,14 +466,19 @@
         <div id="fb"></div>`;
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);
       setTimeout(() => playPrompt(cur, rate), 400);
+      const input = st.querySelector("#dIn");
+      const button = st.querySelector("#dOk");
+      const current = () => token === questionToken && cur === stack[i] && host.isConnected &&
+        host.contains(st) && st.querySelector("#dIn") === input && st.querySelector("#dOk") === button;
       const submit = () => {
-        const v = st.querySelector("#dIn").value.trim();
+        if (!current()) return;
+        const v = input.value.trim();
         if (!v) return;
         const ok = v.toLowerCase() === cur.key.toLowerCase();
         judge(st, host, ctx, ok, `正确答案：${cur.key} —— 原句：${cur.de}`, "listening");
       };
-      st.querySelector("#dOk").onclick = submit;
-      st.querySelector("#dIn").addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
+      button.onclick = submit;
+      input.addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
 
     } else if (mode === "diktat") {
       /* ===== 整句听写：TestDaF 听力第三题同款 —— 听全句、键入全文、逐词对比 ===== */
@@ -505,14 +510,19 @@
         ta.focus();
         ta.selectionStart = ta.selectionEnd = pos + 1;
       });
+      const input = st.querySelector("#dFull");
+      const button = st.querySelector("#dOk");
+      const current = () => token === questionToken && cur === stack[i] && host.isConnected &&
+        host.contains(st) && st.querySelector("#dFull") === input && st.querySelector("#dOk") === button;
       const submitD = () => {
-        const v = st.querySelector("#dFull").value.trim();
+        if (!current()) return;
+        const v = input.value.trim();
         if (!v) { window.LD.UI.toast("先键入你听到的内容", "err"); return; }
         gradeDiktat(st, host, ctx, v);
       };
-      st.querySelector("#dOk").onclick = submitD;
+      button.onclick = submitD;
       st.querySelector("#showAns").onclick = () => {
-        st.querySelector("#dFull").value = cur.de;
+        input.value = cur.de;
         const line = st.querySelector("#ansLine");
         if (line && window.LD.WordLink) {
           line.innerHTML = `<div class="hint" style="margin:8px 0 2px">原文（点词可查）：</div>
@@ -520,7 +530,7 @@
           LD.WordLink.bind(line, { mode: "popover", module: "听力训练" });
         }
       };
-      st.querySelector("#dFull").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submitD(); });
+      input.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submitD(); });
 
     } else if (mode === "shadow") {
       /* ===== 影子跟读：盲听 → 对照原文 → 跟读 → 评分+词级差异 ===== */

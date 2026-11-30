@@ -265,6 +265,50 @@ def test_listening_stale_option_after_next_cannot_log(page, mode):
     assert page.locator("#next").count() == 0
 
 
+@pytest.mark.parametrize("mode,input_selector", [
+    ("dictation", "#dIn"),
+    ("diktat", "#dFull"),
+])
+def test_listening_stale_dictation_submit_after_reentry_cannot_log(page, mode, input_selector):
+    page.evaluate("""mode => {
+        const s = LD.Store.s;
+        s.log = []; s.wrong = []; s.sessions = [];
+        LD.Store.save();
+        sessionStorage.removeItem('linguade.taskRun.v1');
+        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+            taskId: 'listening-stale-dictation-' + mode,
+            date: LD.Store.dayKey(), route: 'listening',
+            text: mode + ' 2 题', min: 1, target: 2,
+            spec: { mode }, returnTo: 'home'
+        }));
+        LD.router.go('listening');
+    }""", mode)
+    page.wait_for_selector("#dOk")
+    page.locator(input_selector).fill("falsch")
+    page.locator("#dOk").evaluate("el => { window.__staleDictationSubmit = el; }")
+
+    page.evaluate("""() => {
+        LD.router.go('home');
+        LD.router.go('listening');
+    }""")
+    page.wait_for_selector("#dOk")
+    page.locator(input_selector).fill("aktuelle Antwort")
+    before = page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        wrong: LD.Store.s.wrong.length,
+        input: document.querySelector('#dFull')?.value ?? document.querySelector('#dIn')?.value
+    })""")
+
+    page.evaluate("() => window.__staleDictationSubmit.click()")
+
+    assert page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        wrong: LD.Store.s.wrong.length,
+        input: document.querySelector('#dFull')?.value ?? document.querySelector('#dIn')?.value
+    })""") == before
+    assert "第 1 / 2" in page.locator("#stage").inner_text()
+
+
 def test_mockexam_double_click_controls_do_not_duplicate_records(page):
     page.evaluate("() => LD.router.go('mockexam')")
     page.wait_for_selector("#mxStart")
@@ -399,6 +443,42 @@ def test_reading_stale_submit_from_previous_paper_cannot_grade_current_paper(pag
         sessions: LD.Store.s.sessions.length,
         readingDone: JSON.stringify(LD.Store.s.readingDone)
     })""") == before
+
+
+@pytest.mark.parametrize("selector,event", [
+    ('[data-h="0"]', "change"),
+    ('[data-t="0"][data-v="richtig"]', "click"),
+    ('[data-m="0"][data-v="0"]', "click"),
+], ids=["heading", "tfng", "mcq"])
+def test_reading_stale_answer_from_previous_paper_cannot_modify_current_paper(page, selector, event):
+    page.evaluate("""selector => {
+        LD.Store.s.log = []; LD.Store.s.sessions = []; LD.Store.s.readingDone = {};
+        LD.Store.save();
+        LD.router.go('reading');
+        document.querySelectorAll('[data-p]')[0].click();
+        const stale = document.querySelector(selector);
+        if (stale.tagName === 'SELECT') stale.value = '0';
+        window.__staleReadingAnswer = stale;
+        document.querySelector('#back').click();
+        document.querySelectorAll('[data-p]')[1].click();
+    }""", selector)
+    current_title = page.locator("#view h1").inner_text()
+    before = page.evaluate("""selector => {
+        const el = document.querySelector(selector);
+        return { value: el.value, active: el.classList.contains('active') };
+    }""", selector)
+
+    page.evaluate("""args => {
+        const el = window.__staleReadingAnswer;
+        if (args.event === 'change') el.dispatchEvent(new Event('change', { bubbles: true }));
+        else el.click();
+    }""", {"event": event})
+
+    assert page.locator("#view h1").inner_text() == current_title
+    assert page.evaluate("""selector => {
+        const el = document.querySelector(selector);
+        return { value: el.value, active: el.classList.contains('active') };
+    }""", selector) == before
 
 
 @pytest.mark.parametrize("llm", [False, True], ids=["local", "llm"])
@@ -580,6 +660,53 @@ def test_mockexam_stale_intro_select_cannot_repaint_active_exam(page):
     assert page.locator("#mxStart").count() == 0
     assert page.locator("#mxExam").count() == 0
     assert "第 1 /" in page.locator("#view").inner_text()
+
+
+@pytest.mark.parametrize("action", ["leave", "rerender"])
+def test_mockexam_stale_plan_response_cannot_repaint_newer_render(page, action):
+    page.evaluate("""() => {
+        const realFetch = window.fetch.bind(window);
+        window.__examPlanResolvers = [];
+        window.fetch = (url, options) => {
+            if (String(url).includes('/api/exam-plan')) {
+                return new Promise(resolve => window.__examPlanResolvers.push(resolve));
+            }
+            return realFetch(url, options);
+        };
+        LD.Backend.ready = () => true;
+        LD.Backend.base = () => '';
+        LD.router.go('mockexam');
+    }""")
+    page.wait_for_function("() => window.__examPlanResolvers.length === 1")
+
+    if action == "leave":
+        page.evaluate("() => LD.router.go('listening')")
+        page.wait_for_selector("#stage")
+    else:
+        page.evaluate("""() => {
+            LD.router.go('mockexam');
+            document.querySelector('#mxExamNote').dataset.stalePlanSentinel = 'current-render';
+        }""")
+
+    plan = {"ok": True, "exams": [{
+        "exam_id": "TESTDAF", "name": "迟到考试计划", "provider": "test", "level_code": "TDN5",
+        "pass": {"criteria_zh": "迟到标准"}, "tasks": [{
+            "task_id": 1, "module": "Lesen", "part": "LV", "minutes": 99,
+            "items": 33, "task_type": "迟到题型"
+        }]
+    }]}
+    page.evaluate("""plan => {
+        window.__examPlanResolvers[0]({ ok: true, json: () => Promise.resolve(plan) });
+    }""", plan)
+    page.wait_for_timeout(100)
+
+    if action == "leave":
+        assert page.evaluate("() => document.body.dataset.route") == "listening"
+        assert page.locator("#stage").count() == 1
+        assert page.locator("#mxStart").count() == 0
+    else:
+        assert page.evaluate("() => document.querySelector('#mxExamNote').dataset.stalePlanSentinel") == "current-render"
+        assert "迟到考试计划" not in page.locator("#view").inner_text()
 
 
 @pytest.mark.parametrize("section,selector", [

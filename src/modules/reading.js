@@ -580,16 +580,21 @@
     const sb = host.querySelector("#submitBtn");
     if (sb) sb.onclick = () => submit(host, ctx, p.id, token, sb);
 
-    // 绑定题型控件
+    // 绑定题型控件：保留的旧试卷控件不能改写当前试卷。
+    const isCurrentPaperControl = el => token === paperRenderToken && cur && cur.id === p.id &&
+      host.isConnected && host.contains(el);
     host.querySelectorAll("[data-h]").forEach(sel => sel.onchange = () => {
+      if (!isCurrentPaperControl(sel)) return;
       ans.heading[+sel.dataset.h] = +sel.value;
       if (!submitted) renderPaper(host, ctx);
     });
     host.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
+      if (!isCurrentPaperControl(b)) return;
       ans.tfng[+b.dataset.t] = b.dataset.v;
       if (!submitted) renderPaper(host, ctx);
     });
     host.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
+      if (!isCurrentPaperControl(b)) return;
       ans.mcq[+b.dataset.m] = +b.dataset.v;
       if (!submitted) renderPaper(host, ctx);
     });
