@@ -92,7 +92,7 @@
   };
 
   let mode = "choice", stack = [], i = 0, rate = 0.9, right = 0, wrong = 0, cur = null, finished = false, recHandle = null, recStarted = 0, activeAudio = null, taskApplied = "", roundSaved = false;
-  let audioToken = 0, questionToken = 0;
+  let audioToken = 0, questionToken = 0, renderToken = 0;
   let remoteAudioAssets = [];
   let shadowLevel = "pause", showText = false;
 
@@ -145,35 +145,70 @@
       : /CC BY-SA 4(?:\.0)?/i.test(license) ? "https://creativecommons.org/licenses/by-sa/4.0/" : "";
     return item && item.audioUrl ? `<div class="hint" style="margin:6px 0 0">实人录音 · Tatoeba · ${licenseUrl ? `<a href="${esc2((window.LD.UI && LD.UI.safeUrl ? LD.UI.safeUrl(licenseUrl) : "about:blank"))}" target="_blank" rel="noopener noreferrer">${esc2(license)}</a>` : esc2(license)} · ${esc2(item.attribution || "贡献者署名见来源")}${item.sourceUrl ? ` · <a href="${esc2((window.LD.UI && LD.UI.safeUrl ? LD.UI.safeUrl(item.sourceUrl) : "about:blank"))}" target="_blank" rel="noopener noreferrer">原句与授权</a>` : ""}</div>` : "";
   }
-  function recordAndScore(st, host, ctx, kind) {
+  function contextCurrent(host, st, render, question) {
+    return render === renderToken && question === questionToken && host.isConnected && host.contains(st);
+  }
+
+  function releaseRecorder(h) {
+    if (!h) return;
+    try { h.rec.stop(); } catch (e) { /* 已停止 */ }
+    if (h.stream && typeof h.stream.getTracks === "function") {
+      h.stream.getTracks().forEach(track => { try { track.stop(); } catch (e) { /* 已停止 */ } });
+    }
+  }
+
+  function scheduleAutoplay(host, st, render, question, fn) {
+    const connected = host.isConnected;
+    setTimeout(() => {
+      if (connected && contextCurrent(host, st, render, question)) fn();
+    }, 400);
+  }
+
+  function recordAndScore(st, host, ctx, kind, render, question) {
+    const current = () => contextCurrent(host, st, render, question);
+    if (!current()) return;
     const grade = kind === "shadow" ? gradeShadow : gradeRepeat;
     if (recHandle) {
       const h = recHandle; recHandle = null;
       st.querySelector("#hint").textContent = "正在转写……";
       window.LD.ASR.stopAndTranscribe(h).then(r => {
+        if (!current()) return;
         const text = String(r.text || "").trim();
         st.querySelector("#rec").classList.remove("recording");
         if (text) { st.querySelector("#rIn").value = text; grade(st, host, ctx, text, Date.now() - recStarted); }
         else toast("没有识别到语音，请重试或手动输入", "err");
-      }).catch(e => { st.querySelector("#rec").classList.remove("recording"); toast("转写失败：" + e.message, "err"); });
+      }).catch(e => {
+        if (!current()) return;
+        st.querySelector("#rec").classList.remove("recording");
+        toast("转写失败：" + e.message, "err");
+      });
       return;
     }
     if (window.LD.ASR && LD.ASR.canRecord()) {
       window.LD.ASR.createRecorder().then(h => {
+        if (!current()) { releaseRecorder(h); return; }
         recHandle = h; recStarted = Date.now(); h.rec.start();
         st.querySelector("#rec").classList.add("recording");
         st.querySelector("#hint").textContent = "正在录音（Whisper 转写）；再次点击结束";
-        setTimeout(() => { if (recHandle === h) recordAndScore(st, host, ctx, kind); }, 20000);
-      }).catch(e => toast("无法访问麦克风：" + e.message, "err"));
+        setTimeout(() => { if (current()) recordAndScore(st, host, ctx, kind, render, question); }, 20000);
+      }).catch(e => { if (current()) toast("无法访问麦克风：" + e.message, "err"); });
       return;
     }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { toast("当前浏览器没有内置语音识别。连接 Whisper 转写服务，或手动输入朗读文本。", "info"); st.querySelector("#rIn").focus(); return; }
     const rec = new SR(); rec.lang = "de-DE"; rec.continuous = kind === "shadow"; rec.interimResults = true;
     let acc = "", t0 = Date.now();
-    rec.onresult = ev => { for (let k = ev.resultIndex; k < ev.results.length; k++) if (ev.results[k].isFinal) acc += ev.results[k][0].transcript + " "; st.querySelector("#rIn").value = acc.trim(); };
-    rec.onend = () => { st.querySelector("#rec").classList.remove("recording"); if (acc.trim()) grade(st, host, ctx, acc.trim(), Date.now() - t0); };
-    rec.onerror = e => toast("识别失败：" + e.error, "err");
+    rec.onresult = ev => {
+      if (!current()) return;
+      for (let k = ev.resultIndex; k < ev.results.length; k++) if (ev.results[k].isFinal) acc += ev.results[k][0].transcript + " ";
+      st.querySelector("#rIn").value = acc.trim();
+    };
+    rec.onend = () => {
+      if (!current()) return;
+      st.querySelector("#rec").classList.remove("recording");
+      if (acc.trim()) grade(st, host, ctx, acc.trim(), Date.now() - t0);
+    };
+    rec.onerror = e => { if (current()) toast("识别失败：" + e.error, "err"); };
     rec.start(); st.querySelector("#rec").classList.add("recording"); st.querySelector("#hint").textContent = "正在聆听……再次点击结束";
   }
 
@@ -230,6 +265,8 @@
     title: "听力训练",
     desc: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读六题型",
     render(host, ctx) {
+      renderToken++;
+      if (recHandle) { releaseRecorder(recHandle); recHandle = null; }
       audioToken++;
       window.LD.Store.visit("listening");
       const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("listening") : null;
@@ -409,10 +446,10 @@
         const q = st.querySelector("#dlgQ");
         if (q) q.style.display = "block";
       });
-      setTimeout(() => playDialogue(cur, st, () => {
+      scheduleAutoplay(host, st, renderToken, token, () => playDialogue(cur, st, () => {
         const q = st.querySelector("#dlgQ");
         if (q) q.style.display = "block";
-      }), 400);
+      }));
       const oBox = st.querySelector("#opts");
       cur.opts.forEach((o, k) => {
         const b = document.createElement("div");
@@ -447,7 +484,7 @@
         oBox.appendChild(b);
       });
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);
-      setTimeout(() => playPrompt(cur, rate), 400);
+      scheduleAutoplay(host, st, renderToken, token, () => playPrompt(cur, rate));
 
     } else if (mode === "dictation") {
       const blanked = cur.de.replace(new RegExp("\\b" + escapeRe(cur.key) + "\\b", "i"), "________");
@@ -465,7 +502,7 @@
         </div>
         <div id="fb"></div>`;
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);
-      setTimeout(() => playPrompt(cur, rate), 400);
+      scheduleAutoplay(host, st, renderToken, token, () => playPrompt(cur, rate));
       const input = st.querySelector("#dIn");
       const button = st.querySelector("#dOk");
       const current = () => token === questionToken && cur === stack[i] && host.isConnected &&
@@ -502,7 +539,7 @@
         <div id="fb"></div>`;
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);
       st.querySelector("#playSlow").onclick = () => playPrompt(cur, Math.min(rate, 0.65));
-      setTimeout(() => playPrompt(cur, rate), 400);
+      scheduleAutoplay(host, st, renderToken, token, () => playPrompt(cur, rate));
       st.querySelectorAll("[data-ch]").forEach(b => b.onclick = () => {
         const ta = st.querySelector("#dFull");
         const pos = ta.selectionStart || ta.value.length;
@@ -565,14 +602,16 @@
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);
       st.querySelector("#playRec").onclick = () => {
         playPrompt(cur, rate);
-        startRec(st, host, ctx);
+        startRec(st, host, ctx, renderToken, token);
       };
-      setTimeout(() => { if (shadowLevel === "pause") playPrompt(cur, rate); }, 400);
+      scheduleAutoplay(host, st, renderToken, token, () => {
+        if (shadowLevel === "pause") playPrompt(cur, rate);
+      });
       st.querySelector("#rOk").onclick = () => {
         const v = st.querySelector("#rIn").value.trim();
         if (v) gradeShadow(st, host, ctx, v, 8000);
       };
-      st.querySelector("#rec").onclick = () => startRec(st, host, ctx);
+      st.querySelector("#rec").onclick = () => startRec(st, host, ctx, renderToken, token);
       if (window.LD.WordLink) LD.WordLink.bind(st, { mode: "popover", module: "听力训练" });
 
     } else {
@@ -590,12 +629,12 @@
         </div>
         <div id="fb"></div>`;
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);
-      setTimeout(() => playPrompt(cur, rate), 400);
+      scheduleAutoplay(host, st, renderToken, token, () => playPrompt(cur, rate));
       st.querySelector("#rOk").onclick = () => {
         const v = st.querySelector("#rIn").value.trim();
         if (v) gradeRepeat(st, host, ctx, v, 8000);
       };
-      st.querySelector("#rec").onclick = () => recordAndScore(st, host, ctx, "repeat");
+      st.querySelector("#rec").onclick = () => recordAndScore(st, host, ctx, "repeat", renderToken, token);
     }
     saveRun();
   }
@@ -610,12 +649,12 @@
       why: `复述评分 ${res.total} 分（${res.grade}）：${res.advice[0]}`
     });
     judge(st, host, ctx, res.total >= 70,
-      `评分 ${res.total} 分（${res.grade}）· 准确度 ${res.accuracy} · 流利度 ${res.fluency}｜原句：${cur.de}`, "listening");
+      `评分 ${res.total} 分（${res.grade}）· 准确度 ${res.accuracy} · 流利度 ${res.fluency}｜原句：${cur.de}`, "listening", false);
   }
 
   /* ===== 影子跟读：录音 + 评分 + 词级差异 ===== */
-  function startRec(st, host, ctx) {
-    recordAndScore(st, host, ctx, "shadow");
+  function startRec(st, host, ctx, render, question) {
+    recordAndScore(st, host, ctx, "shadow", render, question);
   }
 
   function gradeShadow(st, host, ctx, hyp, ms) {
@@ -744,11 +783,13 @@
     paintBoard(host);
   }
 
-  function judge(st, host, ctx, ok, whyText, ability) {
+  function judge(st, host, ctx, ok, whyText, ability, record = true) {
     if (st.querySelector('#next')) return;
     right += ok ? 1 : 0; wrong += ok ? 0 : 1;
-    window.LD.Store.logAnswer({ type: ability || "listening", ability: ability === "listening" ? "listening" : "listening", ok, ms: 9000, item: cur.de, skill: "hear:" + cur.key });
-    if (!ok) window.LD.Store.addWrong({ module: "听力训练", type: MODES[mode].nm, wrong: cur.zh, right: whyText, source: cur.de, why: "听力题未答对，建议反复精听原句" });
+    if (record) {
+      window.LD.Store.logAnswer({ type: ability || "listening", ability: "listening", ok, ms: 9000, item: cur.de, skill: "hear:" + cur.key });
+      if (!ok) window.LD.Store.addWrong({ module: "听力训练", type: MODES[mode].nm, wrong: cur.zh, right: whyText, source: cur.de, why: "听力题未答对，建议反复精听原句" });
+    }
     st.querySelector("#fb").innerHTML = `
       <div class="corr-item" style="margin-top:14px"><div class="row">
         <span class="${ok ? "badge-v" : "badge-x"}">${ok ? "✓" : "✕"}</span>

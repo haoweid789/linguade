@@ -525,6 +525,8 @@ table.tbl tr:hover td{background:var(--panel-2)}
 .home-exam-acts .inline-link{min-height:32px}
 .home-hero .home-revive{margin-top:8px;color:var(--accent-text);font-weight:550}
 
+.home-top-stack{display:flex;flex-direction:column;gap:12px}
+.home-top-stack>.home-banner,.home-top-stack>.first-week{margin-bottom:0}
 .home-banner{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 12px}
 .home-banner-warn{border-color:var(--line);border-left:3px solid var(--warn);background:var(--warn-soft)}
 .home-banner-info{border-color:var(--line);border-left:3px solid var(--accent);background:var(--warn-soft)}
@@ -766,9 +768,16 @@ table.tbl tr:hover td{background:var(--panel-2)}
   input[type=text],input[type=password],input[type=number],select,textarea{font-size:16px}
   .mod-favorite{width:44px;height:44px}
   .home-banner .banner-acts{width:100%;justify-content:flex-start}
+  .home-top-stack>#dueBanner{order:1}
+  .home-top-stack>#backupBanner{order:2}
+  .home-top-stack>#homeFirstWeek{order:3}
+  .home-top-stack>#packBanner{order:4}
+  .home-top-stack>#sandboxBanner{order:5}
   #sandboxBanner{gap:8px;padding:12px 14px;margin-bottom:8px}
   #sandboxBanner .banner-main{min-width:0}
   #sandboxBanner .banner-acts{width:100%;gap:6px}
+  #sandboxBanner .banner-body{display:none}
+  .home-top-stack>#sandboxBanner{margin-bottom:0}
   .coverage-row{grid-template-columns:1fr}
   .mx-sections{grid-template-columns:1fr 1fr}
   .mx-section{border-top:1px solid var(--line-soft)}

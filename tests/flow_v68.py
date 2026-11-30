@@ -1009,9 +1009,82 @@ def test_listening_stale_audio_fallback_does_not_speak(page):
     assert page.evaluate("() => window.__spoken") == []
 
 
+def test_listening_stale_transcription_after_reentry_cannot_grade(page):
+    page.evaluate("""() => {
+        const s = LD.Store.s;
+        s.log = []; s.wrong = []; s.sessions = [];
+        LD.Store.save();
+        sessionStorage.removeItem('linguade.taskRun.v1');
+        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+            taskId: 'listening-stale-transcription', date: LD.Store.dayKey(), route: 'listening',
+            text: 'repeat 2 题', min: 1, target: 2, spec: { mode: 'repeat' }, returnTo: 'home'
+        }));
+        LD.ASR.canRecord = () => true;
+        LD.ASR.createRecorder = () => Promise.resolve({
+            rec: { start() {}, stop() {} },
+            stream: { getTracks() { return []; } },
+            chunks: [], mime: 'audio/webm'
+        });
+        LD.ASR.stopAndTranscribe = () => new Promise(resolve => {
+            window.__listeningTranscription = resolve;
+        });
+        LD.router.go('listening');
+    }""")
+    page.wait_for_selector("#rec")
+    page.locator("#rec").click()
+    page.wait_for_function("document.querySelector('#rec').classList.contains('recording')")
+    page.locator("#rec").click()
+    page.wait_for_function("() => !!window.__listeningTranscription")
+
+    page.evaluate("""() => {
+        LD.router.go('home');
+        LD.router.go('listening');
+    }""")
+    page.wait_for_selector("#rIn")
+    page.locator("#rIn").fill("aktuelle Antwort")
+    before = page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        wrong: LD.Store.s.wrong.length,
+        input: document.querySelector('#rIn').value
+    })""")
+
+    page.evaluate("() => window.__listeningTranscription({ text: 'alte Transkription' })")
+    page.wait_for_timeout(100)
+
+    assert page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        wrong: LD.Store.s.wrong.length,
+        input: document.querySelector('#rIn').value
+    })""") == before
+
+
+@pytest.mark.parametrize("mode", ["dialog", "choice", "dictation", "diktat", "shadow", "repeat"])
+def test_listening_stale_autoplay_after_reentry_does_not_speak(page, mode):
+    page.evaluate("""mode => {
+        window.__listeningSpoken = [];
+        LD.Backend.tts = () => Promise.resolve(null);
+        LD.SpeechUtil.say = text => { window.__listeningSpoken.push(text); };
+        sessionStorage.removeItem('linguade.taskRun.v1');
+        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+            taskId: 'listening-stale-autoplay-' + mode, date: LD.Store.dayKey(), route: 'listening',
+            text: mode + ' 2 题', min: 1, target: 2, spec: { mode }, returnTo: 'home'
+        }));
+        LD.router.go('listening');
+        LD.router.go('home');
+        LD.router.go('listening');
+    }""", mode)
+    page.wait_for_timeout(650)
+    assert page.evaluate("() => window.__listeningSpoken.length") == 1
+
+    page.evaluate("() => LD.router.go('home')")
+    page.wait_for_timeout(500)
+    assert page.evaluate("() => window.__listeningSpoken.length") == 1
+
+
 @pytest.mark.parametrize("mode,input_selector,button_selector", [
     ("diktat", "#dFull", "#dOk"),
     ("shadow", "#rIn", "#rOk"),
+    ("repeat", "#rIn", "#rOk"),
 ])
 def test_listening_repeated_grading_and_finish_record_once(page, mode, input_selector, button_selector):
     page.evaluate("""mode => {
@@ -1033,6 +1106,10 @@ def test_listening_repeated_grading_and_finish_record_once(page, mode, input_sel
 
     assert page.evaluate("() => LD.Store.s.log.length") == 1
     assert page.evaluate("() => LD.Store.s.wrong.length") == 1
+    if mode == "repeat":
+        wrong = page.evaluate("() => LD.Store.s.wrong[0]")
+        assert wrong["type"] == "复述"
+        assert "复述评分" in wrong["why"]
     assert "1 / 1" in page.locator("#board").inner_text()
     assert page.evaluate("() => LD.Store.s.sessions.length") == 0
 
