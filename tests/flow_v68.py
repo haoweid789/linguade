@@ -1,3 +1,6 @@
+import json
+import random
+
 import pytest
 
 
@@ -88,3 +91,106 @@ def test_demo_repeated_entry_keeps_state(dist_page):
     assert dist_page.evaluate("() => JSON.stringify(LD.Store.s)") == before
     assert dist_page.evaluate("() => LD.Store.visitedCount()") == {"done": 0, "total": 19}
     assert dist_page.evaluate("() => LD.Modules.demo.trackVisit") is False
+
+
+def test_random_click_stress_keeps_state_valid(page, errors):
+    rng = random.Random(20261130)
+    routes = ["home", "vocab", "grammar", "notebook", "analytics", "plan",
+              "sandbox", "placement", "mockexam", "reading", "writing", "demo"]
+    for _ in range(48):
+        route = rng.choice(routes)
+        page.evaluate("(r) => LD.router.go(r)", route)
+        if route == "notebook":
+            search = page.locator("#nbSearch")
+            if search.count():
+                search.fill(rng.choice(["a", "ab", "haus", ""]))
+        if route == "demo":
+            links = page.locator("[data-demo-route]")
+            if links.count():
+                links.nth(rng.randrange(links.count())).click()
+    page.evaluate("() => LD.router.go('home')")
+    assert errors == []
+    exported = page.evaluate("() => LD.Store.exportData()")
+    state = json.loads(exported)
+    assert isinstance(state.get("log", []), list)
+    assert isinstance(state.get("wrong", []), list)
+    assert isinstance(state.get("sessions", []), list)
+
+
+def test_listening_double_click_scores_once(page):
+    page.evaluate("() => LD.router.go('listening')")
+    page.wait_for_selector("#opts .list-item")
+    before = page.evaluate("() => LD.Store.s.log.length")
+    page.locator("#opts .list-item").first.evaluate("el => { el.click(); el.click(); }")
+    assert page.evaluate("() => LD.Store.s.log.length") == before + 1
+    assert "1 /" in page.locator("#board").inner_text()
+
+
+def test_mockexam_double_click_controls_do_not_duplicate_records(page):
+    page.evaluate("() => LD.router.go('mockexam')")
+    page.wait_for_selector("#mxStart")
+    logs_before = page.evaluate("() => LD.Store.s.log.length")
+    sessions_before = page.evaluate("() => LD.Store.s.sessions.length")
+    page.locator("#mxStart").click()
+    page.wait_for_selector("#mxSkip")
+    page.locator("#mxSkip").evaluate("el => { el.click(); el.click(); }")
+    page.wait_for_timeout(100)
+    assert "第 2/4 节" in page.locator("#view").inner_text()
+    assert page.evaluate("() => LD.Store.s.log.length") == logs_before + 1
+    assert page.evaluate("() => LD.Store.s.sessions.length") == sessions_before + 1
+
+    page.locator("#mxOpts .list-item").first.click()
+    page.locator("#mxNext").evaluate("el => { el.click(); el.click(); }")
+    page.wait_for_timeout(100)
+    assert "第 2 /" in page.locator("#view").inner_text()
+
+
+def test_mockexam_double_click_last_next_does_not_throw(page, errors):
+    page.evaluate("() => LD.router.go('mockexam')")
+    page.wait_for_selector("#mxStart")
+    page.locator("#mxStart").click()
+    page.wait_for_selector("#mxNext")
+    total = int(page.locator("#view .tag-blue").first.inner_text().split("/")[1].split()[0])
+    for _ in range(total - 1):
+        page.locator("#mxOpts .list-item").first.click()
+        page.locator("#mxNext").click()
+    page.locator("#mxOpts .list-item").first.click()
+    page.locator("#mxNext").evaluate("el => { el.click(); el.click(); }")
+    page.wait_for_selector("h1:text('第 2/4 节')")
+    assert errors == []
+
+
+def test_writing_stale_llm_response_does_not_append_history(page):
+    page.evaluate("""() => {
+        LD.Store.s.writingHist = [];
+        LD.Store.save();
+        LD.LLM.ready = () => true;
+        window.__writingResolvers = [];
+        LD.LLM.chat = () => new Promise(resolve => window.__writingResolvers.push(resolve));
+        LD.router.go('writing');
+    }""")
+    page.wait_for_selector("#wSubmit")
+    page.fill("#wIn", "Ich lerne Deutsch, weil ich in Deutschland studieren möchte.")
+    page.locator("#wSubmit").click()
+    page.wait_for_function("() => window.__writingResolvers.length === 1")
+    assert page.locator("#wSubmit").is_disabled()
+
+    page.locator("#taskList .list-item").nth(1).click()
+    page.wait_for_function("() => window.__writingResolvers.length === 1")
+    page.fill("#wIn", "Das ist mein zweiter Aufsatz über das Studium in Deutschland.")
+    page.locator("#wSubmit").click()
+    page.wait_for_function("() => window.__writingResolvers.length === 2")
+    assert page.locator("#wSubmit").is_disabled()
+
+    report = json.dumps({
+        "total": 88, "task": 90, "coherence": 88, "vocab": 86, "grammar": 88,
+        "strengths": ["gut"], "issues": [], "advice": ["weiter üben"], "rewrite": ""
+    })
+    page.evaluate("(report) => window.__writingResolvers[0](report)", report)
+    page.wait_for_timeout(100)
+    assert page.evaluate("() => LD.Store.s.writingHist.length") == 0
+    assert page.locator("#wSubmit").is_disabled()
+
+    page.evaluate("(report) => window.__writingResolvers[1](report)", report)
+    page.wait_for_function("() => LD.Store.s.writingHist.length === 1")
+    assert page.locator("#wSubmit").is_enabled()
