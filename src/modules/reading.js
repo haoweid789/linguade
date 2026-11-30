@@ -662,6 +662,7 @@
   /* ---------- 批改 ---------- */
   function submit(host, ctx) {
     const p = cur;
+    if (!p || submitted) return;
     const sc = scoreOf(p);
     if (!sc.total) { toast("这篇短文没有可提交的题目", "err"); return; }
     if (!sc.answered) { toast("至少回答一题再提交；空卷不会记入任务完成", "err"); return; }

@@ -4,7 +4,7 @@
   /* 模型生成的报告字段与用户口语转写都进 HTML，一律转义（2026-11-18 修复 S2） */
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let mode = "aps", list = [], idx = 0, answers = [], curQ = null, t0 = 0;
-  let routeToken = 0, evaluationPending = false;
+  let routeToken = 0, evaluationPending = false, questionToken = 0;
 
   const Mod = {
     title: "AI 模拟面试",
@@ -72,6 +72,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     const stage = host.querySelector("#stage");
     if (idx >= list.length) return finish(host, ctx);
     curQ = list[idx];
+    const token = ++questionToken;
+    const question = curQ;
     const keywords = keywordsOf(curQ);
     stage.innerHTML = `
       <div class="card card-pad">
@@ -91,11 +93,17 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <div id="sampleBox"></div>
       </div>`;
     const input = stage.querySelector("#aIn");
-    stage.querySelector("#submit").onclick = () => {
-      const a = input.value.trim();
-      answers.push({ q: curQ.q, zh: curQ.zh, a, keywords, cid: curQ.id });
+    const submit = stage.querySelector("#submit");
+    const giveup = stage.querySelector("#giveup");
+    let advancing = false;
+    const current = () => token === questionToken && host.isConnected && stage.contains(input);
+    const advance = answer => {
+      if (advancing || !current()) return;
+      advancing = true;
+      answers.push({ q: question.q, zh: question.zh, a: answer, keywords, cid: question.id });
       idx++; paintQuestion(host, ctx);
     };
+    submit.onclick = e => { if (!e || e.detail <= 1) advance(input.value.trim()); };
     stage.querySelector("#showSample").onclick = () => {
       stage.querySelector("#sampleBox").innerHTML = `
         <div class="card card-pad" style="margin-top:12px;background:var(--panel-2)">
@@ -105,7 +113,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         </div>`;
     };
     stage.querySelector("#dictate").onclick = () => dictate(input, stage.querySelector("#dictate"));
-    stage.querySelector("#giveup").onclick = () => { answers.push({ q: curQ.q, zh: curQ.zh, a: "", keywords, cid: curQ.id }); idx++; paintQuestion(host, ctx); };
+    giveup.onclick = e => { if (!e || e.detail <= 1) advance(""); };
   }
 
   function keywordsOf(q) {

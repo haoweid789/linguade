@@ -93,22 +93,64 @@ def test_demo_repeated_entry_keeps_state(dist_page):
     assert dist_page.evaluate("() => LD.Modules.demo.trackVisit") is False
 
 
-def test_random_click_stress_keeps_state_valid(page, errors):
+@pytest.mark.parametrize("viewport", [
+    {"width": 1440, "height": 900},
+    {"width": 320, "height": 720},
+], ids=["desktop", "mobile-320"])
+def test_random_click_stress_keeps_state_valid(page, errors, viewport):
+    page.set_viewport_size(viewport)
     rng = random.Random(20261130)
     routes = ["home", "vocab", "grammar", "notebook", "analytics", "plan",
               "sandbox", "placement", "mockexam", "reading", "writing", "demo",
               "chat", "interview", "listening"]
+    # Prepare safe repeated-action targets once; the random phase replays stale handlers.
+    page.evaluate("""() => {
+        LD.router.go('reading');
+        document.querySelector('[data-p]').click();
+        document.querySelector('[data-h]').value = '0';
+        document.querySelector('[data-h]').dispatchEvent(new Event('change'));
+        window.__stressActions = { reading: document.querySelector('#submitBtn') };
+        window.__stressActions.reading.click();
+        LD.router.go('writing');
+        document.querySelector('#wIn').value = 'Ich lerne Deutsch weil ich in Deutschland studieren möchte.';
+        document.querySelector('#wIn').dispatchEvent(new Event('input'));
+        window.__stressActions.writing = document.querySelector('#wSubmit');
+        window.__stressActions.writing.click();
+        LD.router.go('listening');
+        document.querySelector('#opts .list-item').click();
+        window.__stressActions.listening = document.querySelector('#next');
+        window.__stressActions.listening.click();
+        LD.router.go('interview');
+        document.querySelector('#startBtn').click();
+        window.__stressActions.interview = document.querySelector('#giveup');
+        window.__stressActions.interview.click();
+        LD.router.go('mockexam');
+        document.querySelector('#mxStart').click();
+        window.__stressActions['mockexam-skip'] = document.querySelector('#mxSkip');
+        window.__stressActions['mockexam-skip'].click();
+        window.__stressActions['mockexam-submit'] = document.querySelector('#mxSubmitSec');
+        window.__stressActions['mockexam-submit'].click();
+    }""")
     lengths_before = page.evaluate("""() => ({
         log: LD.Store.s.log.length,
         wrong: LD.Store.s.wrong.length,
-        sessions: LD.Store.s.sessions.length
+        sessions: LD.Store.s.sessions.length,
+        readingDone: Object.values(LD.Store.s.readingDone).reduce((n, r) => n + r.times, 0),
+        writingHist: LD.Store.s.writingHist.length,
+        interviews: LD.Store.s.interviews.length,
+        mockexams: LD.Store.s.mockexams.length
     })""")
     # Guarantee every route is visited even when the seeded random sample misses one.
     for route in routes:
         page.evaluate("(r) => LD.router.go(r)", route)
+    actions = ["reading", "writing", "listening", "interview", "mockexam-skip", "mockexam-submit"]
     for _ in range(48):
         route = rng.choice(routes)
         page.evaluate("(r) => LD.router.go(r)", route)
+        page.evaluate("""action => {
+            const el = window.__stressActions[action];
+            if (el) { el.click(); el.click(); }
+        }""", rng.choice(actions))
         if route == "notebook":
             search = page.locator("#nbSearch")
             if search.count():
@@ -127,7 +169,11 @@ def test_random_click_stress_keeps_state_valid(page, errors):
     assert page.evaluate("""() => ({
         log: LD.Store.s.log.length,
         wrong: LD.Store.s.wrong.length,
-        sessions: LD.Store.s.sessions.length
+        sessions: LD.Store.s.sessions.length,
+        readingDone: Object.values(LD.Store.s.readingDone).reduce((n, r) => n + r.times, 0),
+        writingHist: LD.Store.s.writingHist.length,
+        interviews: LD.Store.s.interviews.length,
+        mockexams: LD.Store.s.mockexams.length
     })""") == lengths_before
 
 
@@ -208,6 +254,9 @@ def test_writing_stale_llm_response_does_not_append_history(page):
     page.evaluate("(report) => window.__writingResolvers[1](report)", report)
     page.wait_for_function("() => LD.Store.s.writingHist.length === 1")
     assert page.locator("#wSubmit").is_enabled()
+    page.locator("#wSubmit").evaluate("el => { el.click(); el.click(); }")
+    assert page.evaluate("() => LD.Store.s.writingHist.length") == 1
+    assert page.evaluate("() => window.__writingResolvers.length") == 2
 
 
 def _double_click_replacement_control(page, selector):
@@ -221,6 +270,128 @@ def _double_click_replacement_control(page, selector):
         if (replacement) click(replacement, 2);
         click(first, 1);
     }""", selector)
+
+
+def test_reading_double_submit_records_once(page):
+    page.evaluate("""() => {
+        LD.Store.s.log = []; LD.Store.s.sessions = [];
+        LD.Store.s.readingDone = {};
+        LD.router.go('reading');
+        document.querySelector('[data-p]').click();
+        document.querySelector('[data-h]').value = '0';
+        document.querySelector('[data-h]').dispatchEvent(new Event('change'));
+    }""")
+    before = page.evaluate("() => LD.Store.s.log.length")
+    _double_click_replacement_control(page, "#submitBtn")
+    assert page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        sessions: LD.Store.s.sessions.length,
+        times: Object.values(LD.Store.s.readingDone).reduce((n, r) => n + r.times, 0)
+    })""") == {"log": before + 1, "sessions": 1, "times": 1}
+
+
+@pytest.mark.parametrize("llm", [False, True], ids=["local", "llm"])
+def test_writing_submit_burst_records_once(page, llm):
+    page.evaluate("""llm => {
+        LD.Store.s.writingHist = []; LD.Store.s.log = []; LD.Store.s.sessions = [];
+        LD.LLM.ready = () => llm;
+        window.__writingCalls = 0;
+        LD.LLM.chat = () => {
+            window.__writingCalls++;
+            return new Promise(() => {});
+        };
+        LD.router.go('writing');
+        document.querySelector('#wIn').value = 'Ich lerne Deutsch, weil ich in Deutschland studieren möchte.';
+        document.querySelector('#wIn').dispatchEvent(new Event('input'));
+    }""", llm)
+    page.locator("#wSubmit").evaluate("el => { el.click(); el.click(); }")
+    assert page.evaluate("""() => ({
+        hist: LD.Store.s.writingHist.length,
+        log: LD.Store.s.log.length,
+        sessions: LD.Store.s.sessions.length,
+        calls: window.__writingCalls
+    })""") == {"hist": 1 if not llm else 0, "log": 1 if not llm else 0,
+               "sessions": 1 if not llm else 0, "calls": 1 if llm else 0}
+    # Repeated activation after local completion (or while LLM is pending) stays inert.
+    page.evaluate("""() => {
+        const button = document.querySelector('#wSubmit');
+        button.click(); button.click();
+    }""")
+    assert page.evaluate("() => LD.Store.s.writingHist.length") == (0 if llm else 1)
+
+
+@pytest.mark.parametrize("mode", ["choice", "diktat", "shadow", "dialog"])
+def test_listening_next_double_click_does_not_skip_question(page, mode):
+    page.evaluate("""mode => {
+        sessionStorage.removeItem('linguade.taskRun.v1');
+        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+            taskId: 'listening-next-' + mode, date: LD.Store.dayKey(), route: 'listening',
+            text: mode + ' 3 题', min: 1, target: 3, spec: { mode }, returnTo: 'home'
+        }));
+        LD.router.go('listening');
+    }""", mode)
+    if mode == "choice":
+        page.locator("#opts .list-item").first.click()
+    elif mode == "diktat":
+        page.locator("#dFull").fill("falsch")
+        page.locator("#dOk").click()
+    elif mode == "shadow":
+        page.locator("#rIn").fill("falsch")
+        page.locator("#rOk").click()
+    else:
+        page.wait_for_selector("#dlgQ", state="visible")
+        page.locator("#opts .list-item").first.click()
+    _double_click_replacement_control(page, "#next")
+    assert "第 2 / 3" in page.locator("#stage").inner_text()
+    assert "1 / 3" in page.locator("#board").inner_text()
+    if mode == "choice":
+        page.locator("#opts .list-item").first.click()
+    elif mode == "diktat":
+        page.locator("#dFull").fill("falsch")
+        page.locator("#dOk").click()
+    elif mode == "shadow":
+        page.locator("#rIn").fill("falsch")
+        page.locator("#rOk").click()
+    else:
+        page.wait_for_selector("#dlgQ", state="visible")
+        page.locator("#opts .list-item").first.click()
+    page.locator("#next").click()
+    assert "第 3 / 3" in page.locator("#stage").inner_text()
+    assert "2 / 3" in page.locator("#board").inner_text()
+
+
+@pytest.mark.parametrize("selector", ["#submit", "#giveup"])
+def test_interview_action_burst_advances_only_current_question(page, selector):
+    page.evaluate("""() => {
+        LD.Store.s.interviews = []; LD.Store.s.sessions = []; LD.Store.s.log = [];
+        LD.router.go('interview');
+        document.querySelector('#startBtn').click();
+    }""")
+    if selector == "#submit":
+        page.locator("#aIn").fill("Meine erste Antwort")
+    _double_click_replacement_control(page, selector)
+    assert "第 2 / 5 题" in page.locator("#stage").inner_text()
+    assert page.locator("#aIn").input_value() == ""
+    page.locator("#aIn").fill("Meine zweite Antwort")
+    page.locator("#submit").click()
+    assert "第 3 / 5 题" in page.locator("#stage").inner_text()
+    assert page.locator("#aIn").input_value() == ""
+    assert page.evaluate("() => LD.Store.s.interviews.length") == 0
+
+
+def test_mockexam_stale_start_does_not_reset_active_section(page):
+    page.evaluate("() => LD.router.go('mockexam')")
+    page.wait_for_selector("#mxStart")
+    page.locator("#mxStart").evaluate("""el => {
+        window.__staleStart = el;
+        el.click();
+        document.querySelector('#mxSkip').click();
+        window.__staleStart.click();
+        window.__staleStart.click();
+    }""")
+    assert "第 2/4 节" in page.locator("#view").inner_text()
+    assert page.locator("#mxSkip").is_visible()
+    assert page.locator("#mxStart").count() == 0
 
 
 @pytest.mark.parametrize("section,selector", [

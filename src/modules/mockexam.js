@@ -85,7 +85,7 @@
         if (!j.exams[0] || !Array.isArray(j.exams[0].tasks) || !j.exams[0].tasks.length) return;
         window.LD_EXAM_PLAN = j;
         planState = "done";
-        if (host && host.isConnected) paintIntro(host, ctx);
+        if (host && host.isConnected && stage === "intro") paintIntro(host, ctx);
       })
       .catch(() => { planState = "failed"; /* 保留内置结构 */ });
   }
@@ -143,7 +143,13 @@
           <h2 style="margin:0 0 10px;font-size:13.5px">历史模考（0）</h2>
           <div class="empty"><div class="big">◷</div><strong>还没有模考记录</strong><p>完成一次整卷后，这里会保存四节正确率与 TDN 估分。</p></div>
         </div>`}`;
-    host.querySelector("#mxStart").onclick = () => { secIdx = 0; startSection(host, ctx); };
+    const start = host.querySelector("#mxStart");
+    const token = sectionToken;
+    start.onclick = () => {
+      if (token !== sectionToken || stage !== "intro" || !host.isConnected || !host.contains(start)) return;
+      secIdx = 0;
+      startSection(host, ctx);
+    };
     const examSel = host.querySelector("#mxExam");
     if (examSel) examSel.onchange = () => {
       examId = examSel.value;

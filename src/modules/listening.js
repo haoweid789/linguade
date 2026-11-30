@@ -631,7 +631,8 @@
         <button class="btn" id="again">再听一遍</button>
         <button class="btn" id="reRec">重新跟读</button>
       </div>`;
-    st.querySelector("#next").onclick = () => { i++; paint(host, ctx); paintBoard(host); };
+    const next = st.querySelector("#next");
+    next.onclick = e => { if (!e || e.detail <= 1) nextQuestion(host, ctx, next); };
     st.querySelector("#again").onclick = () => playPrompt(cur, rate);
     st.querySelector("#reRec").onclick = () => paint(host, ctx);
     paintBoard(host);
@@ -672,7 +673,8 @@
         <button class="btn" id="again">再听一遍</button>
         <button class="btn" id="retry">重写本句</button>
       </div>`;
-    st.querySelector("#next").onclick = () => { i++; paint(host, ctx); paintBoard(host); };
+    const next = st.querySelector("#next");
+    next.onclick = e => { if (!e || e.detail <= 1) nextQuestion(host, ctx, next); };
     st.querySelector("#again").onclick = () => playPrompt(cur, rate);
     st.querySelector("#retry").onclick = () => paint(host, ctx);
     paintBoard(host);
@@ -719,7 +721,8 @@
         <button class="btn btn-primary" id="next">下一题</button>
         <button class="btn" id="again">重听本段对话</button>
       </div>`;
-    st.querySelector("#next").onclick = () => { i++; paint(host, ctx); paintBoard(host); };
+    const next = st.querySelector("#next");
+    next.onclick = e => { if (!e || e.detail <= 1) nextQuestion(host, ctx, next); };
     st.querySelector("#again").onclick = () => paint(host, ctx);
     paintBoard(host);
   }
@@ -739,8 +742,17 @@
         <button class="btn btn-primary" id="next">下一题</button>
         <button class="btn" id="again">再听一遍</button>
       </div>`;
-    st.querySelector("#next").onclick = () => { i++; paint(host, ctx); paintBoard(host); };
+    const next = st.querySelector("#next");
+    next.onclick = e => { if (!e || e.detail <= 1) nextQuestion(host, ctx, next); };
     st.querySelector("#again").onclick = () => playPrompt(cur, rate);
+    paintBoard(host);
+  }
+
+  function nextQuestion(host, ctx, button) {
+    if (!button || button.disabled || !host.isConnected || !host.contains(button)) return;
+    button.disabled = true;
+    i++;
+    paint(host, ctx);
     paintBoard(host);
   }
 

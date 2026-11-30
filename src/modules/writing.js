@@ -62,13 +62,14 @@
   ];
 
   let curTask = TASKS[0], lastReport = null, draftTimer = null, ocrRef = null;
-  let submitToken = 0;
+  let submitToken = 0, submitState = "idle";
 
   const Mod = {
     title: "写作批改",
     desc: "Telc / TestDaF 写作题库，四维度评分（任务完成度·连贯性·词汇·语法）+ 逐句批注 + 范文对照",
     render(host, ctx) {
       submitToken++;
+      submitState = "idle";
       window.LD.Store.visit("writing");
       host.innerHTML = `
         <div class="page-head"><h1>写作批改</h1>
@@ -153,6 +154,10 @@
         input.dispatchEvent(new Event("input"));
       }
       input.addEventListener("input", () => {
+        if (submitState === "done") {
+          submitState = "idle";
+          host.querySelector("#wSubmit").disabled = false;
+        }
         const n = input.value.trim().split(/\s+/).filter(Boolean).length;
         host.querySelector("#wCount").textContent = n + " 词";
         const state = host.querySelector("#wDraftState");
@@ -175,7 +180,8 @@
           if (field) { field.value = h.text; field.dispatchEvent(new Event("input")); field.focus(); }
         }, 0);
       });
-      host.querySelector("#wSubmit").onclick = () => submit(host, ctx);
+      const submitButton = host.querySelector("#wSubmit");
+      submitButton.onclick = () => submit(host, ctx, submitButton);
       host.querySelector("#wSample").onclick = () => {
         host.querySelector("#wOut").innerHTML = `
           <div class="card card-pad" style="margin-top:14px;background:var(--panel-2)">
@@ -214,6 +220,8 @@
       };
       host.querySelector("#wClear").onclick = () => {
         input.value = ""; host.querySelector("#wOut").innerHTML = ""; host.querySelector("#wCount").textContent = "0 词";
+        if (submitState === "done") submitState = "idle";
+        host.querySelector("#wSubmit").disabled = submitState === "pending";
         clearTimeout(draftTimer); delete S().writingDrafts[curTask.id]; window.LD.Store.save();
         host.querySelector("#wDraftState").textContent = "草稿已清除";
       };
@@ -265,21 +273,25 @@
     if (statusEl) statusEl.textContent = value.trim() ? `草稿已保存到本机 · ${new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}` : "草稿自动保存到本机";
   }
 
-  function submit(host, ctx) {
+  function submit(host, ctx, button) {
+    if (submitState !== "idle" || !button || !host.isConnected || !host.contains(button)) return;
     const token = ++submitToken;
     const task = curTask;
-    const button = host.querySelector("#wSubmit");
     const text = host.querySelector("#wIn").value.trim();
     const out = host.querySelector("#wOut");
-    const current = () => token === submitToken && task === curTask && host.querySelector("#wSubmit") === button;
+    const current = () => token === submitToken && task === curTask && host.querySelector("#wSubmit") === button && host.contains(button);
     ocrRef = null;
     const wc = text.split(/\s+/).filter(Boolean).length;
     if (wc < 3) { toast("先写至少一句话再批改", "err"); return; }
+    submitState = "pending";
+    button.disabled = true;
+    const complete = () => { submitState = "done"; button.disabled = false; };
     out.innerHTML = `<div class="hint">正在批改……</div>`;
     const local = localEvaluate(text, task);
     if (!window.LD.LLM.ready()) {
       out.innerHTML = reportHTML(local, text);
       bindReport(out, host, text);
+      complete();
       return;
     }
     const sys = `你是 Telc/TestDaF 德语写作阅卷专家。请严格按 JSON 输出，不要输出其它内容：
@@ -287,7 +299,6 @@
  "strengths":["中文短语"],"issues":[{"sentence":"问题句原文","why":"中文讲解","fix":"修改建议"}],
  "advice":["中文建议"],"rewrite":"针对最弱段落的德语改写示范"}`;
     const body = `题目：${task.title}\n要求：${task.prompt}\n评分要点：${task.points.join("、")}\n\n学生作文：\n${text}`;
-    button.disabled = true;
     window.LD.LLM.chat([{ role: "system", content: sys }, { role: "user", content: body }], { temperature: 0.3 })
       .then(t => {
         if (!current()) return;
@@ -297,13 +308,20 @@
         lastReport = normalized;
         out.innerHTML = reportHTML(normalized, text);
         bindReport(out, host, text);
+        complete();
       })
       .catch(() => {
         if (!current()) return;
         out.innerHTML = reportHTML(local, text);
         bindReport(out, host, text);
+        complete();
       })
-      .finally(() => { if (current()) button.disabled = false; });
+      .finally(() => {
+        if (current() && submitState === "pending") {
+          submitState = "idle";
+          button.disabled = false;
+        }
+      });
   }
 
   function normalizeModelReport(raw, fallback) {

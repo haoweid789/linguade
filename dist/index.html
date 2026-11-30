@@ -20177,7 +20177,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <button class="btn" id="again">再听一遍</button>
         <button class="btn" id="reRec">重新跟读</button>
       </div>`;
-    st.querySelector("#next").onclick = () => { i++; paint(host, ctx); paintBoard(host); };
+    const next = st.querySelector("#next");
+    next.onclick = e => { if (!e || e.detail <= 1) nextQuestion(host, ctx, next); };
     st.querySelector("#again").onclick = () => playPrompt(cur, rate);
     st.querySelector("#reRec").onclick = () => paint(host, ctx);
     paintBoard(host);
@@ -20218,7 +20219,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <button class="btn" id="again">再听一遍</button>
         <button class="btn" id="retry">重写本句</button>
       </div>`;
-    st.querySelector("#next").onclick = () => { i++; paint(host, ctx); paintBoard(host); };
+    const next = st.querySelector("#next");
+    next.onclick = e => { if (!e || e.detail <= 1) nextQuestion(host, ctx, next); };
     st.querySelector("#again").onclick = () => playPrompt(cur, rate);
     st.querySelector("#retry").onclick = () => paint(host, ctx);
     paintBoard(host);
@@ -20265,7 +20267,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <button class="btn btn-primary" id="next">下一题</button>
         <button class="btn" id="again">重听本段对话</button>
       </div>`;
-    st.querySelector("#next").onclick = () => { i++; paint(host, ctx); paintBoard(host); };
+    const next = st.querySelector("#next");
+    next.onclick = e => { if (!e || e.detail <= 1) nextQuestion(host, ctx, next); };
     st.querySelector("#again").onclick = () => paint(host, ctx);
     paintBoard(host);
   }
@@ -20285,8 +20288,17 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <button class="btn btn-primary" id="next">下一题</button>
         <button class="btn" id="again">再听一遍</button>
       </div>`;
-    st.querySelector("#next").onclick = () => { i++; paint(host, ctx); paintBoard(host); };
+    const next = st.querySelector("#next");
+    next.onclick = e => { if (!e || e.detail <= 1) nextQuestion(host, ctx, next); };
     st.querySelector("#again").onclick = () => playPrompt(cur, rate);
+    paintBoard(host);
+  }
+
+  function nextQuestion(host, ctx, button) {
+    if (!button || button.disabled || !host.isConnected || !host.contains(button)) return;
+    button.disabled = true;
+    i++;
+    paint(host, ctx);
     paintBoard(host);
   }
 
@@ -22231,13 +22243,14 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   ];
 
   let curTask = TASKS[0], lastReport = null, draftTimer = null, ocrRef = null;
-  let submitToken = 0;
+  let submitToken = 0, submitState = "idle";
 
   const Mod = {
     title: "写作批改",
     desc: "Telc / TestDaF 写作题库，四维度评分（任务完成度·连贯性·词汇·语法）+ 逐句批注 + 范文对照",
     render(host, ctx) {
       submitToken++;
+      submitState = "idle";
       window.LD.Store.visit("writing");
       host.innerHTML = `
         <div class="page-head"><h1>写作批改</h1>
@@ -22322,6 +22335,10 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         input.dispatchEvent(new Event("input"));
       }
       input.addEventListener("input", () => {
+        if (submitState === "done") {
+          submitState = "idle";
+          host.querySelector("#wSubmit").disabled = false;
+        }
         const n = input.value.trim().split(/\s+/).filter(Boolean).length;
         host.querySelector("#wCount").textContent = n + " 词";
         const state = host.querySelector("#wDraftState");
@@ -22344,7 +22361,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           if (field) { field.value = h.text; field.dispatchEvent(new Event("input")); field.focus(); }
         }, 0);
       });
-      host.querySelector("#wSubmit").onclick = () => submit(host, ctx);
+      const submitButton = host.querySelector("#wSubmit");
+      submitButton.onclick = () => submit(host, ctx, submitButton);
       host.querySelector("#wSample").onclick = () => {
         host.querySelector("#wOut").innerHTML = `
           <div class="card card-pad" style="margin-top:14px;background:var(--panel-2)">
@@ -22383,6 +22401,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       };
       host.querySelector("#wClear").onclick = () => {
         input.value = ""; host.querySelector("#wOut").innerHTML = ""; host.querySelector("#wCount").textContent = "0 词";
+        if (submitState === "done") submitState = "idle";
+        host.querySelector("#wSubmit").disabled = submitState === "pending";
         clearTimeout(draftTimer); delete S().writingDrafts[curTask.id]; window.LD.Store.save();
         host.querySelector("#wDraftState").textContent = "草稿已清除";
       };
@@ -22434,21 +22454,25 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     if (statusEl) statusEl.textContent = value.trim() ? `草稿已保存到本机 · ${new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}` : "草稿自动保存到本机";
   }
 
-  function submit(host, ctx) {
+  function submit(host, ctx, button) {
+    if (submitState !== "idle" || !button || !host.isConnected || !host.contains(button)) return;
     const token = ++submitToken;
     const task = curTask;
-    const button = host.querySelector("#wSubmit");
     const text = host.querySelector("#wIn").value.trim();
     const out = host.querySelector("#wOut");
-    const current = () => token === submitToken && task === curTask && host.querySelector("#wSubmit") === button;
+    const current = () => token === submitToken && task === curTask && host.querySelector("#wSubmit") === button && host.contains(button);
     ocrRef = null;
     const wc = text.split(/\s+/).filter(Boolean).length;
     if (wc < 3) { toast("先写至少一句话再批改", "err"); return; }
+    submitState = "pending";
+    button.disabled = true;
+    const complete = () => { submitState = "done"; button.disabled = false; };
     out.innerHTML = `<div class="hint">正在批改……</div>`;
     const local = localEvaluate(text, task);
     if (!window.LD.LLM.ready()) {
       out.innerHTML = reportHTML(local, text);
       bindReport(out, host, text);
+      complete();
       return;
     }
     const sys = `你是 Telc/TestDaF 德语写作阅卷专家。请严格按 JSON 输出，不要输出其它内容：
@@ -22456,7 +22480,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
  "strengths":["中文短语"],"issues":[{"sentence":"问题句原文","why":"中文讲解","fix":"修改建议"}],
  "advice":["中文建议"],"rewrite":"针对最弱段落的德语改写示范"}`;
     const body = `题目：${task.title}\n要求：${task.prompt}\n评分要点：${task.points.join("、")}\n\n学生作文：\n${text}`;
-    button.disabled = true;
     window.LD.LLM.chat([{ role: "system", content: sys }, { role: "user", content: body }], { temperature: 0.3 })
       .then(t => {
         if (!current()) return;
@@ -22466,13 +22489,20 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         lastReport = normalized;
         out.innerHTML = reportHTML(normalized, text);
         bindReport(out, host, text);
+        complete();
       })
       .catch(() => {
         if (!current()) return;
         out.innerHTML = reportHTML(local, text);
         bindReport(out, host, text);
+        complete();
       })
-      .finally(() => { if (current()) button.disabled = false; });
+      .finally(() => {
+        if (current() && submitState === "pending") {
+          submitState = "idle";
+          button.disabled = false;
+        }
+      });
   }
 
   function normalizeModelReport(raw, fallback) {
@@ -23359,6 +23389,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   /* ---------- 批改 ---------- */
   function submit(host, ctx) {
     const p = cur;
+    if (!p || submitted) return;
     const sc = scoreOf(p);
     if (!sc.total) { toast("这篇短文没有可提交的题目", "err"); return; }
     if (!sc.answered) { toast("至少回答一题再提交；空卷不会记入任务完成", "err"); return; }
@@ -23608,7 +23639,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   /* 模型生成的报告字段与用户口语转写都进 HTML，一律转义（2026-11-18 修复 S2） */
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let mode = "aps", list = [], idx = 0, answers = [], curQ = null, t0 = 0;
-  let routeToken = 0, evaluationPending = false;
+  let routeToken = 0, evaluationPending = false, questionToken = 0;
 
   const Mod = {
     title: "AI 模拟面试",
@@ -23676,6 +23707,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     const stage = host.querySelector("#stage");
     if (idx >= list.length) return finish(host, ctx);
     curQ = list[idx];
+    const token = ++questionToken;
+    const question = curQ;
     const keywords = keywordsOf(curQ);
     stage.innerHTML = `
       <div class="card card-pad">
@@ -23695,11 +23728,17 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <div id="sampleBox"></div>
       </div>`;
     const input = stage.querySelector("#aIn");
-    stage.querySelector("#submit").onclick = () => {
-      const a = input.value.trim();
-      answers.push({ q: curQ.q, zh: curQ.zh, a, keywords, cid: curQ.id });
+    const submit = stage.querySelector("#submit");
+    const giveup = stage.querySelector("#giveup");
+    let advancing = false;
+    const current = () => token === questionToken && host.isConnected && stage.contains(input);
+    const advance = answer => {
+      if (advancing || !current()) return;
+      advancing = true;
+      answers.push({ q: question.q, zh: question.zh, a: answer, keywords, cid: question.id });
       idx++; paintQuestion(host, ctx);
     };
+    submit.onclick = e => { if (!e || e.detail <= 1) advance(input.value.trim()); };
     stage.querySelector("#showSample").onclick = () => {
       stage.querySelector("#sampleBox").innerHTML = `
         <div class="card card-pad" style="margin-top:12px;background:var(--panel-2)">
@@ -23709,7 +23748,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         </div>`;
     };
     stage.querySelector("#dictate").onclick = () => dictate(input, stage.querySelector("#dictate"));
-    stage.querySelector("#giveup").onclick = () => { answers.push({ q: curQ.q, zh: curQ.zh, a: "", keywords, cid: curQ.id }); idx++; paintQuestion(host, ctx); };
+    giveup.onclick = e => { if (!e || e.detail <= 1) advance(""); };
   }
 
   function keywordsOf(q) {
@@ -23918,7 +23957,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         if (!j.exams[0] || !Array.isArray(j.exams[0].tasks) || !j.exams[0].tasks.length) return;
         window.LD_EXAM_PLAN = j;
         planState = "done";
-        if (host && host.isConnected) paintIntro(host, ctx);
+        if (host && host.isConnected && stage === "intro") paintIntro(host, ctx);
       })
       .catch(() => { planState = "failed"; /* 保留内置结构 */ });
   }
@@ -23976,7 +24015,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           <h2 style="margin:0 0 10px;font-size:13.5px">历史模考（0）</h2>
           <div class="empty"><div class="big">◷</div><strong>还没有模考记录</strong><p>完成一次整卷后，这里会保存四节正确率与 TDN 估分。</p></div>
         </div>`}`;
-    host.querySelector("#mxStart").onclick = () => { secIdx = 0; startSection(host, ctx); };
+    const start = host.querySelector("#mxStart");
+    const token = sectionToken;
+    start.onclick = () => {
+      if (token !== sectionToken || stage !== "intro" || !host.isConnected || !host.contains(start)) return;
+      secIdx = 0;
+      startSection(host, ctx);
+    };
     const examSel = host.querySelector("#mxExam");
     if (examSel) examSel.onchange = () => {
       examId = examSel.value;
