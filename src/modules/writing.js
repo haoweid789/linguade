@@ -219,9 +219,10 @@
         }
       };
       host.querySelector("#wClear").onclick = () => {
+        submitToken++;
+        submitState = "idle";
         input.value = ""; host.querySelector("#wOut").innerHTML = ""; host.querySelector("#wCount").textContent = "0 词";
-        if (submitState === "done") submitState = "idle";
-        host.querySelector("#wSubmit").disabled = submitState === "pending";
+        submitButton.disabled = false;
         clearTimeout(draftTimer); delete S().writingDrafts[curTask.id]; window.LD.Store.save();
         host.querySelector("#wDraftState").textContent = "草稿已清除";
       };

@@ -309,6 +309,47 @@ def test_listening_stale_dictation_submit_after_reentry_cannot_log(page, mode, i
     assert "第 1 / 2" in page.locator("#stage").inner_text()
 
 
+@pytest.mark.parametrize("mode", ["repeat", "shadow"])
+def test_listening_stale_manual_submit_after_reentry_cannot_grade(page, mode):
+    page.evaluate("""mode => {
+        const s = LD.Store.s;
+        s.log = []; s.wrong = []; s.sessions = [];
+        LD.Store.save();
+        sessionStorage.removeItem('linguade.taskRun.v1');
+        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+            taskId: 'listening-stale-manual-' + mode, date: LD.Store.dayKey(), route: 'listening',
+            text: mode + ' 2 题', min: 1, target: 2, spec: { mode }, returnTo: 'home'
+        }));
+        LD.router.go('listening');
+    }""", mode)
+    page.wait_for_selector("#rIn")
+    page.locator("#rIn").fill("falsch")
+    page.locator("#rOk").evaluate("el => { window.__staleListeningManual = el; }")
+
+    page.evaluate("""() => {
+        LD.router.go('home');
+        LD.router.go('listening');
+    }""")
+    page.wait_for_selector("#rIn")
+    page.locator("#rIn").fill("aktuelle Antwort")
+    before = page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        wrong: LD.Store.s.wrong.length,
+        input: document.querySelector('#rIn').value,
+        stage: document.querySelector('#stage').innerText
+    })""")
+
+    page.evaluate("() => window.__staleListeningManual.click()")
+
+    assert page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        wrong: LD.Store.s.wrong.length,
+        input: document.querySelector('#rIn').value,
+        stage: document.querySelector('#stage').innerText
+    })""") == before
+    assert page.locator("#next").count() == 0
+
+
 def test_mockexam_double_click_controls_do_not_duplicate_records(page):
     page.evaluate("() => LD.router.go('mockexam')")
     page.wait_for_selector("#mxStart")
@@ -382,6 +423,38 @@ def test_writing_stale_llm_response_does_not_append_history(page):
     assert page.evaluate("() => window.__writingResolvers.length") == 2
 
 
+def test_writing_clear_invalidates_pending_submission(page):
+    page.evaluate("""() => {
+        LD.Store.s.writingHist = []; LD.Store.s.log = []; LD.Store.s.sessions = [];
+        LD.Store.save();
+        LD.LLM.ready = () => true;
+        window.__writingClearResolvers = [];
+        LD.LLM.chat = () => new Promise(resolve => window.__writingClearResolvers.push(resolve));
+        LD.router.go('writing');
+    }""")
+    page.wait_for_selector("#wSubmit")
+    page.fill("#wIn", "Ich lerne Deutsch, weil ich in Deutschland studieren möchte.")
+    page.locator("#wSubmit").click()
+    page.wait_for_function("() => window.__writingClearResolvers.length === 1")
+    page.locator("#wClear").click()
+
+    report = json.dumps({
+        "total": 88, "task": 90, "coherence": 88, "vocab": 86, "grammar": 88,
+        "strengths": ["gut"], "issues": [], "advice": ["weiter üben"], "rewrite": ""
+    })
+    page.evaluate("(report) => window.__writingClearResolvers[0](report)", report)
+    page.wait_for_timeout(100)
+
+    assert page.evaluate("""() => ({
+        hist: LD.Store.s.writingHist.length,
+        log: LD.Store.s.log.length,
+        sessions: LD.Store.s.sessions.length,
+        input: document.querySelector('#wIn').value,
+        output: document.querySelector('#wOut').innerText
+    })""") == {"hist": 0, "log": 0, "sessions": 0, "input": "", "output": ""}
+    assert page.locator("#wSubmit").is_enabled()
+
+
 def _double_click_replacement_control(page, selector):
     """Model both clicks of a dblclick, then redispatch the stale first handler."""
     page.evaluate("""selector => {
@@ -393,6 +466,23 @@ def _double_click_replacement_control(page, selector):
         if (replacement) click(replacement, 2);
         click(first, 1);
     }""", selector)
+
+
+def test_reading_stale_card_cannot_overwrite_home(page, errors):
+    page.evaluate("() => LD.router.go('reading')")
+    page.wait_for_selector("[data-p]")
+    page.locator("[data-p]").first.evaluate(
+        "el => { window.__staleReadingCard = el; }")
+    page.evaluate("() => LD.router.go('home')")
+    page.wait_for_selector("#homeTitle")
+    home_html = page.locator("#view").inner_html()
+
+    page.evaluate("() => window.__staleReadingCard.click()")
+
+    assert errors == []
+    assert page.evaluate("() => document.body.dataset.route") == "home"
+    assert page.locator("#view").inner_html() == home_html
+    assert page.locator("#back").count() == 0
 
 
 def test_reading_double_submit_records_once(page):
@@ -588,6 +678,24 @@ def test_interview_stale_start_cannot_reset_active_question(page):
     assert "第 1 / 5 题" in page.locator("#stage").inner_text()
     assert page.locator("#aIn").input_value() == "Neue aktive Antwort"
     assert page.evaluate("() => LD.Store.s.interviews.length") == 0
+
+
+def test_interview_stale_mode_chip_cannot_overwrite_home(page, errors):
+    page.evaluate("() => LD.router.go('interview')")
+    page.wait_for_selector('[data-m="zulassung"]')
+    page.locator('[data-m="zulassung"]').evaluate(
+        "el => { window.__staleInterviewMode = el; }")
+    page.evaluate("() => LD.router.go('home')")
+    page.wait_for_selector("#homeTitle")
+    home_html = page.locator("#view").inner_html()
+
+    page.evaluate("() => window.__staleInterviewMode.click()")
+
+    assert errors == []
+    assert page.evaluate("() => document.body.dataset.route") == "home"
+    assert page.locator("#view").inner_html() == home_html
+    page.evaluate("() => LD.router.go('interview')")
+    assert page.locator("[data-m].active").get_attribute("data-m") == "aps"
 
 
 def test_mockexam_stale_start_does_not_reset_active_section(page):

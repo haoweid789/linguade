@@ -768,11 +768,6 @@ table.tbl tr:hover td{background:var(--panel-2)}
   input[type=text],input[type=password],input[type=number],select,textarea{font-size:16px}
   .mod-favorite{width:44px;height:44px}
   .home-banner .banner-acts{width:100%;justify-content:flex-start}
-  .home-top-stack>#dueBanner{order:1}
-  .home-top-stack>#backupBanner{order:2}
-  .home-top-stack>#homeFirstWeek{order:3}
-  .home-top-stack>#packBanner{order:4}
-  .home-top-stack>#sandboxBanner{order:5}
   #sandboxBanner{gap:8px;padding:12px 14px;margin-bottom:8px}
   #sandboxBanner .banner-main{min-width:0}
   #sandboxBanner .banner-acts{width:100%;gap:6px}

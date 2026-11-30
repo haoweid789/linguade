@@ -607,8 +607,14 @@
       scheduleAutoplay(host, st, renderToken, token, () => {
         if (shadowLevel === "pause") playPrompt(cur, rate);
       });
-      st.querySelector("#rOk").onclick = () => {
-        const v = st.querySelector("#rIn").value.trim();
+      const render = renderToken;
+      const input = st.querySelector("#rIn");
+      const button = st.querySelector("#rOk");
+      const current = () => contextCurrent(host, st, render, token) &&
+        st.querySelector("#rIn") === input && st.querySelector("#rOk") === button;
+      button.onclick = () => {
+        if (!current()) return;
+        const v = input.value.trim();
         if (v) gradeShadow(st, host, ctx, v, 8000);
       };
       st.querySelector("#rec").onclick = () => startRec(st, host, ctx, renderToken, token);
@@ -630,8 +636,14 @@
         <div id="fb"></div>`;
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);
       scheduleAutoplay(host, st, renderToken, token, () => playPrompt(cur, rate));
-      st.querySelector("#rOk").onclick = () => {
-        const v = st.querySelector("#rIn").value.trim();
+      const render = renderToken;
+      const input = st.querySelector("#rIn");
+      const button = st.querySelector("#rOk");
+      const current = () => contextCurrent(host, st, render, token) &&
+        st.querySelector("#rIn") === input && st.querySelector("#rOk") === button;
+      button.onclick = () => {
+        if (!current()) return;
+        const v = input.value.trim();
         if (v) gradeRepeat(st, host, ctx, v, 8000);
       };
       st.querySelector("#rec").onclick = () => recordAndScore(st, host, ctx, "repeat", renderToken, token);

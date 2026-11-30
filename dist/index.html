@@ -779,11 +779,6 @@ table.tbl tr:hover td{background:var(--panel-2)}
   input[type=text],input[type=password],input[type=number],select,textarea{font-size:16px}
   .mod-favorite{width:44px;height:44px}
   .home-banner .banner-acts{width:100%;justify-content:flex-start}
-  .home-top-stack>#dueBanner{order:1}
-  .home-top-stack>#backupBanner{order:2}
-  .home-top-stack>#homeFirstWeek{order:3}
-  .home-top-stack>#packBanner{order:4}
-  .home-top-stack>#sandboxBanner{order:5}
   #sandboxBanner{gap:8px;padding:12px 14px;margin-bottom:8px}
   #sandboxBanner .banner-main{min-width:0}
   #sandboxBanner .banner-acts{width:100%;gap:6px}
@@ -20169,8 +20164,14 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       scheduleAutoplay(host, st, renderToken, token, () => {
         if (shadowLevel === "pause") playPrompt(cur, rate);
       });
-      st.querySelector("#rOk").onclick = () => {
-        const v = st.querySelector("#rIn").value.trim();
+      const render = renderToken;
+      const input = st.querySelector("#rIn");
+      const button = st.querySelector("#rOk");
+      const current = () => contextCurrent(host, st, render, token) &&
+        st.querySelector("#rIn") === input && st.querySelector("#rOk") === button;
+      button.onclick = () => {
+        if (!current()) return;
+        const v = input.value.trim();
         if (v) gradeShadow(st, host, ctx, v, 8000);
       };
       st.querySelector("#rec").onclick = () => startRec(st, host, ctx, renderToken, token);
@@ -20192,8 +20193,14 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <div id="fb"></div>`;
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);
       scheduleAutoplay(host, st, renderToken, token, () => playPrompt(cur, rate));
-      st.querySelector("#rOk").onclick = () => {
-        const v = st.querySelector("#rIn").value.trim();
+      const render = renderToken;
+      const input = st.querySelector("#rIn");
+      const button = st.querySelector("#rOk");
+      const current = () => contextCurrent(host, st, render, token) &&
+        st.querySelector("#rIn") === input && st.querySelector("#rOk") === button;
+      button.onclick = () => {
+        if (!current()) return;
+        const v = input.value.trim();
         if (v) gradeRepeat(st, host, ctx, v, 8000);
       };
       st.querySelector("#rec").onclick = () => recordAndScore(st, host, ctx, "repeat", renderToken, token);
@@ -22474,9 +22481,10 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         }
       };
       host.querySelector("#wClear").onclick = () => {
+        submitToken++;
+        submitState = "idle";
         input.value = ""; host.querySelector("#wOut").innerHTML = ""; host.querySelector("#wCount").textContent = "0 词";
-        if (submitState === "done") submitState = "idle";
-        host.querySelector("#wSubmit").disabled = submitState === "pending";
+        submitButton.disabled = false;
         clearTimeout(draftTimer); delete S().writingDrafts[curTask.id]; window.LD.Store.save();
         host.querySelector("#wDraftState").textContent = "草稿已清除";
       };
@@ -23134,6 +23142,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 
   /* ---------- 列表页 ---------- */
   function list(host, ctx) {
+    const token = renderToken;
     const done = S().readingDone || {};
     const activeRun = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
     const timedTask = !!(activeRun && activeRun.spec && activeRun.spec.timed);
@@ -23220,6 +23229,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       list(host, ctx);
     };
     host.querySelectorAll("[data-p]").forEach(c => c.onclick = () => {
+      if (token !== renderToken || !host.isConnected || !c.isConnected || !host.contains(c)) return;
       cur = pool().find(p => p.id === c.dataset.p);
       startPaper();
       renderPaper(host, ctx);
@@ -23746,7 +23756,9 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <div id="stage"></div>
         <div id="history"></div>`;
 
+      const token = routeToken;
       [...host.querySelectorAll("[data-m]")].forEach(c => c.onclick = () => {
+        if (token !== routeToken || !host.isConnected || !c.isConnected || !host.contains(c)) return;
         if (interviewStage === "active" || interviewStage === "pending-evaluation") {
           toast("面试进行中，类型已锁定", "info");
           return;
@@ -23755,7 +23767,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         paintHome(host, ctx);
       });
       const startBtn = host.querySelector("#startBtn");
-      const token = routeToken;
       startBtn.onclick = () => {
         if (token !== routeToken || !host.isConnected || !host.contains(startBtn)) return;
         start(host, ctx);

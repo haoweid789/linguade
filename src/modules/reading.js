@@ -333,6 +333,7 @@
 
   /* ---------- 列表页 ---------- */
   function list(host, ctx) {
+    const token = renderToken;
     const done = S().readingDone || {};
     const activeRun = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
     const timedTask = !!(activeRun && activeRun.spec && activeRun.spec.timed);
@@ -419,6 +420,7 @@
       list(host, ctx);
     };
     host.querySelectorAll("[data-p]").forEach(c => c.onclick = () => {
+      if (token !== renderToken || !host.isConnected || !c.isConnected || !host.contains(c)) return;
       cur = pool().find(p => p.id === c.dataset.p);
       startPaper();
       renderPaper(host, ctx);

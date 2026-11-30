@@ -30,7 +30,9 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <div id="stage"></div>
         <div id="history"></div>`;
 
+      const token = routeToken;
       [...host.querySelectorAll("[data-m]")].forEach(c => c.onclick = () => {
+        if (token !== routeToken || !host.isConnected || !c.isConnected || !host.contains(c)) return;
         if (interviewStage === "active" || interviewStage === "pending-evaluation") {
           toast("面试进行中，类型已锁定", "info");
           return;
@@ -39,7 +41,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         paintHome(host, ctx);
       });
       const startBtn = host.querySelector("#startBtn");
-      const token = routeToken;
       startBtn.onclick = () => {
         if (token !== routeToken || !host.isConnected || !host.contains(startBtn)) return;
         start(host, ctx);
