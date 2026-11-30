@@ -92,7 +92,7 @@
   };
 
   let mode = "choice", stack = [], i = 0, rate = 0.9, right = 0, wrong = 0, cur = null, finished = false, recHandle = null, recStarted = 0, activeAudio = null, taskApplied = "", roundSaved = false;
-  let audioToken = 0;
+  let audioToken = 0, questionToken = 0;
   let remoteAudioAssets = [];
   let shadowLevel = "pause", showText = false;
 
@@ -381,6 +381,7 @@
   }
 
   function paint(host, ctx) {
+    const token = ++questionToken;
     const st = host.querySelector("#stage");
     if (finished || i >= stack.length) return finish(st, ctx);
     cur = stack[i];
@@ -417,7 +418,10 @@
         const b = document.createElement("div");
         b.className = "list-item"; b.style.cursor = "pointer";
         b.innerHTML = `<div class="main"><div class="t1">${String.fromCharCode(65 + k)}. ${o}</div></div>`;
-        b.onclick = () => judgeDlg(st, host, ctx, k === cur.a, `${cur.why}｜对话要点：${cur.turns.map(t => t.de).join(" ")}`, cur.id);
+        b.onclick = () => {
+          if (token !== questionToken || cur !== stack[i] || !host.isConnected || !host.contains(b)) return;
+          judgeDlg(st, host, ctx, k === cur.a, `${cur.why}｜对话要点：${cur.turns.map(t => t.de).join(" ")}`, cur.id);
+        };
         oBox.appendChild(b);
       });
 
@@ -436,7 +440,10 @@
         const b = document.createElement("div");
         b.className = "list-item"; b.style.cursor = "pointer";
         b.innerHTML = `<div class="main"><div class="t1">${o.zh}</div></div>`;
-        b.onclick = () => judge(st, host, ctx, o.zh === cur.zh, `原文：${cur.de}`, "listening");
+        b.onclick = () => {
+          if (token !== questionToken || cur !== stack[i] || !host.isConnected || !host.contains(b)) return;
+          judge(st, host, ctx, o.zh === cur.zh, `原文：${cur.de}`, "listening");
+        };
         oBox.appendChild(b);
       });
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);

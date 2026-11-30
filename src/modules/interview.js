@@ -4,14 +4,16 @@
   /* 模型生成的报告字段与用户口语转写都进 HTML，一律转义（2026-11-18 修复 S2） */
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let mode = "aps", list = [], idx = 0, answers = [], curQ = null, t0 = 0;
-  let routeToken = 0, evaluationPending = false, questionToken = 0;
+  let routeToken = 0, evaluationPending = false, questionToken = 0, interviewStage = "intro";
 
   const Mod = {
     title: "AI 模拟面试",
     desc: "APS 审核与入学面试真题 + 多轮追问，生成四维结构化评估报告",
     render(host, ctx) {
       routeToken++;
+      questionToken++;
       evaluationPending = false;
+      interviewStage = "intro";
       window.LD.Store.visit("interview");
       host.innerHTML = `
         <div class="page-head"><h1>AI 模拟面试</h1>
@@ -28,7 +30,12 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <div id="history"></div>`;
 
       [...host.querySelectorAll("[data-m]")].forEach(c => c.onclick = () => { mode = c.dataset.m; paintHome(host, ctx); });
-      host.querySelector("#startBtn").onclick = () => start(host, ctx);
+      const startBtn = host.querySelector("#startBtn");
+      const token = routeToken;
+      startBtn.onclick = () => {
+        if (token !== routeToken || !host.isConnected || !host.contains(startBtn)) return;
+        start(host, ctx);
+      };
       paintHome(host, ctx);
     }
   };
@@ -42,7 +49,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   function paintHome(host, ctx) {
     host.querySelectorAll("[data-m]").forEach(c => c.classList.toggle("active", c.dataset.m === mode));
     const startBtn = host.querySelector("#startBtn");
-    if (startBtn) startBtn.disabled = evaluationPending;
+    if (startBtn) startBtn.disabled = evaluationPending || interviewStage === "active";
     const hist = S().interviews;
     const host2 = host.querySelector("#history");
     host2.innerHTML = `
@@ -61,8 +68,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   function start(host, ctx) {
-    if (evaluationPending) return;
-    routeToken++;
+    if (evaluationPending || (interviewStage !== "intro" && interviewStage !== "finished") || !host.isConnected) return;
+    interviewStage = "active";
     list = bank().slice(0, 5);
     idx = 0; answers = []; t0 = Date.now();
     paintQuestion(host, ctx);
@@ -162,6 +169,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 
   function finish(host, ctx) {
     if (evaluationPending) return;
+    interviewStage = "pending-evaluation";
     const token = routeToken;
     const evaluationItems = answers.slice();
     const evaluationMode = mode;
@@ -175,20 +183,22 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     window.LD.LLM.evaluateInterview(evaluationItems).then(rep => {
       if (token !== routeToken || !host.isConnected) return;
       evaluationPending = false;
+      interviewStage = "finished";
       const rec = {
         t: Date.now(), mode: evaluationMode, count: evaluationItems.length, total: rep.total,
         report: rep, items: evaluationItems
       };
       S().interviews.unshift(rec); window.LD.Store.save();
+      window.LD.Store.addSession({ module: "interview", ms: 600000, count: rec.count });
       showReport(host, ctx, rep, rec);
       paintHome(host, ctx);
     });
   }
 
   function showReport(host, ctx, rep, rec) {
+    interviewStage = "finished";
     const stage = host.querySelector("#stage");
     const dims = [["内容覆盖 vocab", rep.vocab], ["语法 grammar", rep.grammar], ["逻辑 logic", rep.logic], ["表达 delivery", rep.delivery]];
-    window.LD.Store.addSession({ module: "interview", ms: rec ? 600000 : 600000, count: rec ? rec.count : 5 });
     stage.innerHTML = `
       <div class="card card-pad">
         <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">

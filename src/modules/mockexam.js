@@ -498,7 +498,8 @@
   function paintQuiz(host, ctx) {
     const token = sectionToken;
     if (qi >= qs.length) return finishSection(host, ctx, false, token);
-    const q = qs[qi];
+    const questionIndex = qi;
+    const q = qs[questionIndex];
     const inner = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
         <span class="tag tag-blue">第 ${qi + 1} / ${qs.length} 题</span>
@@ -541,6 +542,7 @@
       b.className = "list-item"; b.style.cursor = "pointer";
       b.innerHTML = `<div class="main"><div class="t1">${String.fromCharCode(65 + k)}. ${esc(o)}</div></div>`;
       b.onclick = () => {
+        if (token !== sectionToken || questionIndex !== qi || q !== qs[qi] || !host.isConnected || !host.contains(b)) return;
         picked = k;
         [...oBox.children].forEach((c, j) => c.style.background = j === k ? "var(--brand-soft)" : "");
         host.querySelector("#mxNext").disabled = false;
@@ -549,9 +551,9 @@
     });
     const next = host.querySelector("#mxNext");
     next.onclick = () => {
-      if (next.disabled) return;
+      if (next.disabled || token !== sectionToken || questionIndex !== qi || !host.isConnected || !host.contains(next)) return;
       next.disabled = true;
-      answers[qi] = picked;
+      answers[questionIndex] = picked;
       qi++;
       paintQuiz(host, ctx);
     };

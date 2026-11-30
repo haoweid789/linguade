@@ -176,6 +176,29 @@ def test_random_click_stress_keeps_state_valid(page, errors, viewport):
         mockexams: LD.Store.s.mockexams.length
     })""") == lengths_before
 
+    # Stale handlers must not leave current safe controls permanently disabled.
+    page.evaluate("() => LD.router.go('notebook')")
+    search = page.locator("#nbSearch")
+    assert search.is_enabled()
+    search.fill("haus")
+    assert search.input_value() == "haus"
+    assert search.evaluate("el => el === document.activeElement")
+
+    page.evaluate("() => LD.router.go('demo')")
+    demo_link = page.locator('[data-demo-route="sandbox"]')
+    assert demo_link.is_enabled()
+    demo_link.click()
+    page.wait_for_function("document.body.dataset.route === 'sandbox'")
+
+    home = page.locator('.nav-home[data-route="home"]')
+    assert home.is_enabled()
+    if viewport["width"] <= 680:
+        page.locator("#menuBtn").click()
+        page.wait_for_function("document.querySelector('#sidebar').classList.contains('open')")
+    home.click()
+    page.wait_for_function("document.body.dataset.route === 'home'")
+    assert errors == []
+
 
 def test_listening_double_click_scores_once(page):
     page.evaluate("() => LD.router.go('listening')")
@@ -184,6 +207,33 @@ def test_listening_double_click_scores_once(page):
     page.locator("#opts .list-item").first.evaluate("el => { el.click(); el.click(); }")
     assert page.evaluate("() => LD.Store.s.log.length") == before + 1
     assert "1 /" in page.locator("#board").inner_text()
+
+
+@pytest.mark.parametrize("mode", ["choice", "dialog"])
+def test_listening_stale_option_after_next_cannot_log(page, mode):
+    page.evaluate("""mode => {
+        const s = LD.Store.s;
+        s.log = []; s.wrong = []; s.sessions = [];
+        LD.Store.save();
+        sessionStorage.removeItem('linguade.taskRun.v1');
+        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+            taskId: 'listening-stale-option-' + mode, date: LD.Store.dayKey(), route: 'listening',
+            text: mode + ' 3 题', min: 1, target: 3, spec: { mode }, returnTo: 'home'
+        }));
+        LD.router.go('listening');
+    }""", mode)
+    page.wait_for_selector("#opts .list-item")
+    page.locator("#opts .list-item").first.evaluate("""el => {
+        window.__staleListeningOption = el;
+        el.click();
+    }""")
+    assert page.evaluate("() => LD.Store.s.log.length") == 1
+    page.locator("#next").click()
+    assert "第 2 / 3" in page.locator("#stage").inner_text()
+
+    page.evaluate("() => window.__staleListeningOption.click()")
+    assert page.evaluate("() => LD.Store.s.log.length") == 1
+    assert page.locator("#next").count() == 0
 
 
 def test_mockexam_double_click_controls_do_not_duplicate_records(page):
@@ -379,6 +429,26 @@ def test_interview_action_burst_advances_only_current_question(page, selector):
     assert page.evaluate("() => LD.Store.s.interviews.length") == 0
 
 
+def test_interview_stale_start_cannot_reset_active_question(page):
+    page.evaluate("""() => {
+        LD.Store.s.interviews = []; LD.Store.s.sessions = []; LD.Store.s.log = [];
+        LD.Store.save();
+        LD.router.go('interview');
+        window.__staleInterviewStart = document.querySelector('#startBtn');
+        document.querySelector('#startBtn').click();
+        document.querySelector('#aIn').value = 'Erste aktive Antwort';
+        LD.router.go('home');
+        LD.router.go('interview');
+        document.querySelector('#startBtn').click();
+        document.querySelector('#aIn').value = 'Neue aktive Antwort';
+        document.querySelector('#startBtn').click();
+        window.__staleInterviewStart.click();
+    }""")
+    assert "第 1 / 5 题" in page.locator("#stage").inner_text()
+    assert page.locator("#aIn").input_value() == "Neue aktive Antwort"
+    assert page.evaluate("() => LD.Store.s.interviews.length") == 0
+
+
 def test_mockexam_stale_start_does_not_reset_active_section(page):
     page.evaluate("() => LD.router.go('mockexam')")
     page.wait_for_selector("#mxStart")
@@ -392,6 +462,24 @@ def test_mockexam_stale_start_does_not_reset_active_section(page):
     assert "第 2/4 节" in page.locator("#view").inner_text()
     assert page.locator("#mxSkip").is_visible()
     assert page.locator("#mxStart").count() == 0
+
+
+def test_mockexam_stale_option_cannot_enable_current_next(page):
+    page.evaluate("() => LD.router.go('mockexam')")
+    page.locator("#mxStart").click()
+    page.wait_for_selector("#mxOpts .list-item")
+    page.locator("#mxOpts .list-item").first.evaluate("""el => {
+        window.__staleMockexamOption = el;
+        el.click();
+    }""")
+    assert page.locator("#mxNext").is_enabled()
+    page.locator("#mxNext").click()
+    assert "第 2 /" in page.locator("#view").inner_text()
+    assert page.locator("#mxNext").is_disabled()
+
+    page.evaluate("() => window.__staleMockexamOption.click()")
+    assert page.locator("#mxNext").is_disabled()
+    assert "第 2 /" in page.locator("#view").inner_text()
 
 
 @pytest.mark.parametrize("section,selector", [
@@ -504,6 +592,52 @@ def test_chat_stale_chinese_translation_cannot_write_or_send(page, errors, outco
     assert errors == []
 
 
+def test_chat_scene_switch_rejects_stale_stream_and_final(page, errors):
+    page.evaluate("""() => {
+        const s = LD.Store.s;
+        s.chats = {}; s.chatActive = {}; s.chatReports = []; s.log = [];
+        LD.Store.save();
+        window.__chatRequests = [];
+        LD.Backend.ready = () => true;
+        LD.Backend.chatStream = (sceneId, history, text, onDelta) => new Promise(resolve => {
+            window.__chatRequests.push({ sceneId, onDelta, resolve });
+        });
+        LD.LLM.correct = () => Promise.resolve({ issues: [] });
+        LD.LLM.reply = () => Promise.resolve({ text: 'Fallback', tip: '' });
+        LD.SpeechUtil.say = () => {};
+        LD.router.go('chat');
+    }""")
+    page.locator("#cIn").fill("Ich lerne Deutsch.")
+    page.locator("#sendBtn").click()
+    page.wait_for_function("() => window.__chatRequests.length === 1")
+
+    page.locator('.scene-chip[data-id="zulassung"]').click()
+    page.locator("#cIn").fill("Ich studiere Wirtschaft.")
+    page.locator("#sendBtn").click()
+    page.wait_for_function("() => window.__chatRequests.length === 2")
+    assert page.evaluate("() => window.__chatRequests.map(r => r.sceneId)") == ["aps", "zulassung"]
+    before = page.evaluate("""() => ({
+        chats: JSON.stringify(LD.Store.s.chats),
+        log: LD.Store.s.log.length
+    })""")
+
+    page.evaluate("() => window.__chatRequests[0].onDelta('Alte Antwort')")
+    assert "Alte Antwort" not in page.locator("#log").inner_text()
+    page.evaluate("() => window.__chatRequests[0].resolve('Alte Antwort')")
+    page.wait_for_timeout(100)
+    assert page.evaluate("""() => ({
+        chats: JSON.stringify(LD.Store.s.chats),
+        log: LD.Store.s.log.length
+    })""") == before
+    assert page.evaluate("() => LD.Store.s.chats.aps.filter(m => m.role === 'assistant').length") == 1
+
+    page.evaluate("() => window.__chatRequests[1].resolve('Neue Antwort')")
+    page.wait_for_function("() => document.querySelector('#log')?.textContent.includes('Neue Antwort')")
+    assert page.evaluate("() => LD.Store.s.log.length") == before["log"] + 1
+    assert page.evaluate("() => LD.Store.s.chats.zulassung.some(m => m.content === 'Neue Antwort')")
+    assert errors == []
+
+
 def _defer_interview_evaluations(page):
     page.evaluate("""() => {
         LD.Store.s.interviews = [];
@@ -528,6 +662,27 @@ def _interview_report(total):
     return {"total": total, "vocab": total, "grammar": total, "logic": total,
             "delivery": total, "strengths": ["gut"], "risks": [], "advice": ["weiter"],
             "rewrite": "", "source": "local"}
+
+
+def test_interview_history_view_does_not_add_session(page):
+    rec = {
+        "t": 1760000000000, "mode": "aps", "count": 1, "total": 72,
+        "report": _interview_report(72),
+        "items": [{"q": "Warum studieren Sie?", "a": "Weil ich Wirtschaft studieren möchte."}]
+    }
+    page.evaluate("""rec => {
+        LD.Store.s.interviews = [rec];
+        LD.Store.s.sessions = [];
+        LD.Store.save();
+        LD.router.go('interview');
+    }""", rec)
+    page.locator("[data-view]").click()
+    assert "面试评估报告" in page.locator("#stage").inner_text()
+    assert page.evaluate("() => LD.Store.s.sessions.length") == 0
+
+    page.locator("#startBtn").click()
+    assert "第 1 / 5 题" in page.locator("#stage").inner_text()
+    assert page.evaluate("() => LD.Store.s.sessions.length") == 0
 
 
 def test_interview_evaluation_uses_answer_and_mode_snapshot(page):

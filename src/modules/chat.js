@@ -108,12 +108,17 @@
 
       const chips = [...host.querySelectorAll(".scene-chip")];
       const activate = id => {
+        if (id === sceneId) return;
+        routeToken++;
+        sending = false;
         sceneId = id;
         clearArmed = false;
         chips.forEach(c => c.classList.toggle("active", c.dataset.id === id));
         paintLog(host, ctx);
       };
-      chips.forEach(c => c.onclick = () => activate(c.dataset.id));
+      chips.forEach(c => c.onclick = () => {
+        if (host.isConnected && host.contains(c)) activate(c.dataset.id);
+      });
       chips.forEach(c => c.classList.toggle("active", c.dataset.id === sceneId));
 
       host.querySelectorAll(".persona-item").forEach(btn => {
@@ -759,6 +764,7 @@
   function sendGerman(host, ctx, text, zhOrig) {
     if (sending) return;
     const token = routeToken;
+    const requestScene = sceneId;
     const sess = ensureSession();
     const userMsg = { role: "user", content: text, orig: zhOrig || "", t: Date.now(), sid: sess.sid };
     const list = msgs();
@@ -768,7 +774,7 @@
 
     sending = true;
     const log = host.querySelector("#log");
-    const current = () => token === routeToken && host.querySelector("#log") === log;
+    const current = () => token === routeToken && sceneId === requestScene && host.isConnected && host.querySelector("#log") === log;
     log.insertAdjacentHTML("beforeend", `<div class="msg ai" id="typing">…</div>`);
     log.scrollTop = log.scrollHeight;
 
@@ -780,7 +786,7 @@
     const sc = Object.assign({}, scene(), { sys: scene().sys + "\n" + persona().sys });
     let backendErr = null;
     const replyP = useBackend
-      ? window.LD.Backend.chatStream(sceneId, history, text, full => {
+      ? window.LD.Backend.chatStream(requestScene, history, text, full => {
         if (!current()) return;
         // 流式增量：后端约定以 --- 分隔德语回复与中文点评，故只渲染德语部分
         const t = log.querySelector("#typing");
@@ -820,7 +826,7 @@
       window.LD.Store.save();
       // 朗读：使用对话室音色与人设语速
       sayDe(r.text.replace(/<[^>]+>/g, ""));
-      window.LD.Store.logAnswer({ type: "chat", ability: "speaking", ok: real.length === 0, ms: 20000, item: sceneId, skill: "chat:" + sceneId });
+      window.LD.Store.logAnswer({ type: "chat", ability: "speaking", ok: real.length === 0, ms: 20000, item: requestScene, skill: "chat:" + requestScene });
       sending = false;
     }).catch(async e => {
       if (!current()) return;
