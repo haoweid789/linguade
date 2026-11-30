@@ -11167,8 +11167,11 @@ window.LD_PATH = [
         : ["diagnose", "vocab", "grammar", "chat", "speech", "listening", "special",
            "syntax", "writing", "reading", "notebook", "analytics", "plan", "interview",
            "weak", "sandbox"];
-      /* 诊断是一次性入口：完成后不计入「模块就绪度」，否则分母永远是 19 */
-      const visible = mods.filter(m => !(m === "diagnose" && Store.s.diagnosed));
+      /* 诊断是一次性入口：完成后不计入「模块就绪度」；只读演示也不计入 */
+      const visible = mods.filter(m => {
+        const mod = window.LD && LD.Modules && LD.Modules[m];
+        return !(m === "diagnose" && Store.s.diagnosed) && !(mod && mod.trackVisit === false);
+      });
       const done = visible.filter(m => ((Store.s.visited || {})[m] || 0) > 0).length;
       return { done, total: visible.length };
     },
@@ -15980,7 +15983,7 @@ window.LD_PATH = [
         }
       }
       const primary = LD.primaryGroups();
-      const totalModules = LD.moduleList().length;
+      const totalModules = LD.moduleList().filter(m => m.trackVisit !== false).length;
       const aboutStats = [
         [String((window.LD_LEX || []).length), "词库词条"],
         [String(totalModules), "功能模块"],
@@ -25371,7 +25374,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   };
 
   /* 模块元数据：order 置于现有最大值之后，不进导航与首页（nav:"more"），仅路由可达 */
-  Object.assign(Mod, { label: "答辩演示模式", icon: "zap", group: "智能内核", priority: "P2", order: 100, nav: "more", ds: "把离线单文件、可复现算法、分级测评、错题闭环、数据可导出串成一条讲解路径" });
+  Object.assign(Mod, { label: "答辩演示模式", icon: "zap", group: "智能内核", priority: "P2", order: 100, nav: "more", trackVisit: false, ds: "把离线单文件、可复现算法、分级测评、错题闭环、数据可导出串成一条讲解路径" });
   window.LD.define("demo", Mod);
 })();
 

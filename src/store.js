@@ -668,8 +668,11 @@
         : ["diagnose", "vocab", "grammar", "chat", "speech", "listening", "special",
            "syntax", "writing", "reading", "notebook", "analytics", "plan", "interview",
            "weak", "sandbox"];
-      /* 诊断是一次性入口：完成后不计入「模块就绪度」，否则分母永远是 19 */
-      const visible = mods.filter(m => !(m === "diagnose" && Store.s.diagnosed));
+      /* 诊断是一次性入口：完成后不计入「模块就绪度」；只读演示也不计入 */
+      const visible = mods.filter(m => {
+        const mod = window.LD && LD.Modules && LD.Modules[m];
+        return !(m === "diagnose" && Store.s.diagnosed) && !(mod && mod.trackVisit === false);
+      });
       const done = visible.filter(m => ((Store.s.visited || {})[m] || 0) > 0).length;
       return { done, total: visible.length };
     },

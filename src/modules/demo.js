@@ -71,6 +71,6 @@
   };
 
   /* 模块元数据：order 置于现有最大值之后，不进导航与首页（nav:"more"），仅路由可达 */
-  Object.assign(Mod, { label: "答辩演示模式", icon: "zap", group: "智能内核", priority: "P2", order: 100, nav: "more", ds: "把离线单文件、可复现算法、分级测评、错题闭环、数据可导出串成一条讲解路径" });
+  Object.assign(Mod, { label: "答辩演示模式", icon: "zap", group: "智能内核", priority: "P2", order: 100, nav: "more", trackVisit: false, ds: "把离线单文件、可复现算法、分级测评、错题闭环、数据可导出串成一条讲解路径" });
   window.LD.define("demo", Mod);
 })();

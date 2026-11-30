@@ -74,9 +74,17 @@ def test_demo_links_route_to_sandbox(page):
     page.wait_for_function("document.body.dataset.route === 'sandbox'")
 
 
-def test_demo_repeated_entry_keeps_state(page):
-    before = page.evaluate("() => JSON.stringify(LD.Store.s)")
-    page.evaluate("() => { LD.router.go('demo'); LD.router.go('demo'); }")
-    page.wait_for_selector("h1:text('答辩演示模式')")
-    assert page.locator("#view .card").count() == 5
-    assert page.evaluate("() => JSON.stringify(LD.Store.s)") == before
+def test_demo_repeated_entry_keeps_state(dist_page):
+    dist_page.evaluate("""() => {
+        LD.Store.s.diagnosed = true;
+        LD.Store.save();
+    }""")
+    stored = dist_page.evaluate("() => localStorage.getItem('linguade.v1')")
+    before = dist_page.evaluate("() => JSON.stringify(LD.Store.s)")
+    dist_page.evaluate("() => { LD.router.go('demo'); LD.router.go('demo'); }")
+    dist_page.wait_for_selector("h1:text('答辩演示模式')")
+    assert dist_page.locator("#view .card").count() == 5
+    assert dist_page.evaluate("() => localStorage.getItem('linguade.v1')") == stored
+    assert dist_page.evaluate("() => JSON.stringify(LD.Store.s)") == before
+    assert dist_page.evaluate("() => LD.Store.visitedCount()") == {"done": 0, "total": 19}
+    assert dist_page.evaluate("() => LD.Modules.demo.trackVisit") is False

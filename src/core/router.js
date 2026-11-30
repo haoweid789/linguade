@@ -363,7 +363,7 @@
         }
       }
       const primary = LD.primaryGroups();
-      const totalModules = LD.moduleList().length;
+      const totalModules = LD.moduleList().filter(m => m.trackVisit !== false).length;
       const aboutStats = [
         [String((window.LD_LEX || []).length), "词库词条"],
         [String(totalModules), "功能模块"],
