@@ -119,10 +119,19 @@
         if (!url) return window.LD.SpeechUtil.say(item.de, speed || 1);
         const audio = new Audio(url);
         if (window.LD.UI && window.LD.UI.registerAudio) window.LD.UI.registerAudio(audio);
-        const stopToSpeech = () => { if (activeAudio === audio) activeAudio = null; window.LD.SpeechUtil.say(item.de, speed || 1); };
+        const stopToSpeech = () => {
+          if (token !== audioToken) return;
+          if (activeAudio === audio) activeAudio = null;
+          window.LD.SpeechUtil.say(item.de, speed || 1);
+        };
         audio.playbackRate = Math.max(0.5, Math.min(1.25, speed || 1));
         activeAudio = audio;
-        audio.onerror = () => { if (activeAudio === audio) activeAudio = null; toast("在线发音暂时无法加载，改用系统语音合成。", "info"); stopToSpeech(); };
+        audio.onerror = () => {
+          if (token !== audioToken) return;
+          if (activeAudio === audio) activeAudio = null;
+          toast("在线发音暂时无法加载，改用系统语音合成。", "info");
+          stopToSpeech();
+        };
         audio.onended = () => { if (activeAudio === audio) activeAudio = null; };
         audio.play().catch(stopToSpeech);
       });
@@ -575,6 +584,7 @@
   }
 
   function gradeRepeat(st, host, ctx, hyp, ms) {
+    if (st.querySelector('#next')) return;
     const res = E().scoreSpeech(cur.de, hyp, { ms, pauses: 2 });
     if (!res) return;
     window.LD.Store.logAnswer({ type: "listening", ability: "listening", ok: res.total >= 70, ms, item: cur.de, skill: "hear:" + cur.key });
@@ -592,6 +602,7 @@
   }
 
   function gradeShadow(st, host, ctx, hyp, ms) {
+    if (st.querySelector('#next')) return;
     const res = E().scoreSpeech(cur.de, hyp, { ms, pauses: 2 });
     if (!res) return;
     window.LD.Store.logAnswer({ type: "listening", ability: "listening", ok: res.total >= 70, ms, item: cur.de, skill: "hear:" + cur.key });
@@ -628,6 +639,7 @@
 
   /* ===== 整句听写：词级对比 + 准确率评分 ===== */
   function gradeDiktat(st, host, ctx, hyp) {
+    if (st.querySelector('#next')) return;
     const norm = t => (t || "").toLowerCase().replace(/[.,!?;:"„“”]/g, "").replace(/\s+/g, " ").trim();
     const A = norm(cur.de).split(" ").filter(Boolean);
     const B = norm(hyp).split(" ").filter(Boolean);

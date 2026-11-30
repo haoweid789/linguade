@@ -732,12 +732,15 @@
   /* 中文输入：先走翻译通道（后端 / 直连），失败时明确提示，不伪造德语 */
   function sendChinese(host, ctx, input, text) {
     if (!window.LD.LLM || !window.LD.LLM.translateZh) { toast("当前版本没有翻译通道", "err"); return; }
+    const token = routeToken;
     sending = true;
     const log = host.querySelector("#log");
     log.insertAdjacentHTML("beforeend", `<div class="msg ai" id="typing">正在翻译中文…</div>`);
     log.scrollTop = log.scrollHeight;
+    const current = () => token === routeToken && host.isConnected && host.querySelector("#log") === log;
     window.LD.LLM.translateZh(text)
       .then(de => {
+        if (!current()) return;
         const t = host.querySelector("#typing"); if (t) t.remove();
         const out = String(de || "").trim();
         if (!out) throw new Error("空译文");
@@ -746,6 +749,7 @@
         sendGerman(host, ctx, out, text);
       })
       .catch(e => {
+        if (!current()) return;
         const t = host.querySelector("#typing"); if (t) t.remove();
         sending = false;
         toast(`中文翻译不可用：${window.LD.UI && window.LD.UI.netErr ? window.LD.UI.netErr(e) : String(e && e.message || e)}。请用德语输入，或在设置中配置 AI 通道。`, "err");

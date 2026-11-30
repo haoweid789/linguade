@@ -96,7 +96,16 @@ def test_demo_repeated_entry_keeps_state(dist_page):
 def test_random_click_stress_keeps_state_valid(page, errors):
     rng = random.Random(20261130)
     routes = ["home", "vocab", "grammar", "notebook", "analytics", "plan",
-              "sandbox", "placement", "mockexam", "reading", "writing", "demo"]
+              "sandbox", "placement", "mockexam", "reading", "writing", "demo",
+              "chat", "interview", "listening"]
+    lengths_before = page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        wrong: LD.Store.s.wrong.length,
+        sessions: LD.Store.s.sessions.length
+    })""")
+    # Guarantee every route is visited even when the seeded random sample misses one.
+    for route in routes:
+        page.evaluate("(r) => LD.router.go(r)", route)
     for _ in range(48):
         route = rng.choice(routes)
         page.evaluate("(r) => LD.router.go(r)", route)
@@ -115,6 +124,11 @@ def test_random_click_stress_keeps_state_valid(page, errors):
     assert isinstance(state.get("log", []), list)
     assert isinstance(state.get("wrong", []), list)
     assert isinstance(state.get("sessions", []), list)
+    assert page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        wrong: LD.Store.s.wrong.length,
+        sessions: LD.Store.s.sessions.length
+    })""") == lengths_before
 
 
 def test_listening_double_click_scores_once(page):
@@ -194,3 +208,265 @@ def test_writing_stale_llm_response_does_not_append_history(page):
     page.evaluate("(report) => window.__writingResolvers[1](report)", report)
     page.wait_for_function("() => LD.Store.s.writingHist.length === 1")
     assert page.locator("#wSubmit").is_enabled()
+
+
+def _double_click_replacement_control(page, selector):
+    """Model both clicks of a dblclick, then redispatch the stale first handler."""
+    page.evaluate("""selector => {
+        const first = document.querySelector(selector);
+        const click = (el, detail) => el.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, detail }));
+        click(first, 1);
+        const replacement = document.querySelector(selector);
+        if (replacement) click(replacement, 2);
+        click(first, 1);
+    }""", selector)
+
+
+@pytest.mark.parametrize("section,selector", [
+    (0, "#mxSkip"),
+    (0, "#mxSubmitSec"),
+    (1, "#mxSubmitSec"),
+    (2, "#mxSubmitSec"),
+    (3, "#mxSubmitSec"),
+])
+def test_mockexam_double_click_each_section_control_advances_once(page, section, selector):
+    page.evaluate("() => LD.router.go('mockexam')")
+    page.locator("#mxStart").click()
+    for _ in range(section):
+        page.locator("#mxSkip").click()
+        page.wait_for_timeout(100)
+    page.wait_for_selector(selector)
+    before = page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        sessions: LD.Store.s.sessions.length,
+        exams: LD.Store.s.mockexams.length
+    })""")
+
+    _double_click_replacement_control(page, selector)
+
+    if section < 3:
+        page.wait_for_selector("h1:text('第 %d/4 节')" % (section + 2))
+    else:
+        page.wait_for_selector("h1:text('模考报告')")
+    after = page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        sessions: LD.Store.s.sessions.length,
+        exams: LD.Store.s.mockexams.length
+    })""")
+    assert after["log"] == before["log"] + 1
+    assert after["sessions"] == before["sessions"] + 1
+    assert after["exams"] == before["exams"] + (1 if section == 3 else 0)
+
+
+def test_mockexam_auto_timeout_still_completes_all_sections(page):
+    page.evaluate("""() => {
+        const realNow = Date.now.bind(Date);
+        const realSetInterval = window.setInterval.bind(window);
+        window.__mxNowOffset = 0;
+        Date.now = () => realNow() + window.__mxNowOffset;
+        window.setInterval = (fn, ms) => realSetInterval(fn, Math.min(ms, 10));
+        LD.router.go('mockexam');
+    }""")
+    page.locator("#mxStart").click()
+    before = page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        sessions: LD.Store.s.sessions.length,
+        exams: LD.Store.s.mockexams.length
+    })""")
+
+    for section in range(4):
+        page.evaluate("() => { window.__mxNowOffset += 3600000; }")
+        expected = "第 %d/4 节" % (section + 2) if section < 3 else "模考报告"
+        page.wait_for_function(
+            "expected => document.querySelector('#view h1')?.textContent.includes(expected)",
+            arg=expected, timeout=2000)
+    after = page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        sessions: LD.Store.s.sessions.length,
+        exams: LD.Store.s.mockexams.length
+    })""")
+    assert after == {"log": before["log"] + 4, "sessions": before["sessions"] + 4,
+                     "exams": before["exams"] + 1}
+
+
+@pytest.mark.parametrize("outcome", ["resolve", "reject"])
+def test_chat_stale_chinese_translation_cannot_write_or_send(page, errors, outcome):
+    page.evaluate("""() => {
+        const s = LD.Store.s;
+        s.chats = {}; s.chatActive = {}; s.chatReports = []; s.log = [];
+        LD.Store.save();
+        LD.Backend.ready = () => false;
+        window.__germanCalls = 0;
+        LD.LLM.correct = () => {
+            window.__germanCalls++;
+            return Promise.resolve({ issues: [] });
+        };
+        LD.LLM.translateZh = () => new Promise((resolve, reject) => {
+            window.__translation = { resolve, reject };
+        });
+        LD.router.go('chat');
+    }""")
+    page.locator("#cIn").fill("我想去德国学习")
+    page.locator("#sendBtn").click()
+    page.wait_for_function("() => !!window.__translation")
+    page.evaluate("() => LD.router.go('home')")
+    before = page.evaluate("""() => ({
+        chats: JSON.stringify(LD.Store.s.chats),
+        log: LD.Store.s.log.length,
+        germanCalls: window.__germanCalls,
+        toasts: document.querySelectorAll('.toast').length
+    })""")
+
+    page.evaluate("""outcome => {
+        if (outcome === 'resolve') window.__translation.resolve('Ich möchte in Deutschland studieren.');
+        else window.__translation.reject(new Error('离线翻译失败'));
+    }""", outcome)
+    page.wait_for_timeout(100)
+
+    assert page.evaluate("""() => ({
+        chats: JSON.stringify(LD.Store.s.chats),
+        log: LD.Store.s.log.length,
+        germanCalls: window.__germanCalls,
+        toasts: document.querySelectorAll('.toast').length
+    })""") == before
+    assert errors == []
+
+
+def _defer_interview_evaluations(page):
+    page.evaluate("""() => {
+        LD.Store.s.interviews = [];
+        LD.Store.s.sessions = [];
+        LD.Store.save();
+        window.__ivEvaluations = [];
+        LD.LLM.evaluateInterview = items => new Promise(resolve => {
+            window.__ivEvaluations.push({ items: JSON.parse(JSON.stringify(items)), resolve });
+        });
+        LD.router.go('interview');
+    }""")
+
+
+def _finish_interview(page):
+    page.locator("#startBtn").click()
+    for _ in range(5):
+        page.locator("#giveup").click()
+    page.wait_for_selector("h3:text('正在生成评估报告……')")
+
+
+def _interview_report(total):
+    return {"total": total, "vocab": total, "grammar": total, "logic": total,
+            "delivery": total, "strengths": ["gut"], "risks": [], "advice": ["weiter"],
+            "rewrite": "", "source": "local"}
+
+
+def test_interview_evaluation_uses_answer_and_mode_snapshot(page):
+    _defer_interview_evaluations(page)
+    _finish_interview(page)
+    page.wait_for_function("() => window.__ivEvaluations.length === 1")
+    assert page.locator("#startBtn").is_disabled()
+
+    page.locator('[data-m="zulassung"]').click()
+    assert page.locator("#startBtn").is_disabled()
+    page.evaluate("(report) => window.__ivEvaluations[0].resolve(report)", _interview_report(81))
+    page.wait_for_function("() => LD.Store.s.interviews.length === 1")
+
+    rec = page.evaluate("() => LD.Store.s.interviews[0]")
+    assert rec["mode"] == "aps"
+    assert rec["count"] == 5
+    assert len(rec["items"]) == 5
+    assert page.locator("#startBtn").is_enabled()
+
+
+def test_interview_restart_invalidates_old_evaluation(page):
+    _defer_interview_evaluations(page)
+    _finish_interview(page)
+    page.wait_for_function("() => window.__ivEvaluations.length === 1")
+    first_items = page.evaluate("() => window.__ivEvaluations[0].items")
+
+    page.locator("#startBtn").evaluate("el => el.click()")
+    assert page.locator("#startBtn").is_disabled()
+    assert page.evaluate("() => window.__ivEvaluations.length") == 1
+    assert "正在生成评估报告" in page.locator("#stage").inner_text()
+
+    page.evaluate("""() => {
+        LD.router.go('home');
+        LD.router.go('interview');
+    }""")
+    page.locator('[data-m="mix"]').click()
+    _finish_interview(page)
+    page.wait_for_function("() => window.__ivEvaluations.length === 2")
+    assert page.evaluate("() => window.__ivEvaluations[0].items") == first_items
+
+    page.evaluate("(report) => window.__ivEvaluations[0].resolve(report)", _interview_report(11))
+    page.wait_for_timeout(100)
+    assert page.evaluate("() => LD.Store.s.interviews.length") == 0
+    assert page.evaluate("() => LD.Store.s.sessions.length") == 0
+
+    page.evaluate("(report) => window.__ivEvaluations[1].resolve(report)", _interview_report(77))
+    page.wait_for_function("() => LD.Store.s.interviews.length === 1")
+    rec = page.evaluate("() => LD.Store.s.interviews[0]")
+    assert rec["mode"] == "mix"
+    assert rec["count"] == 5
+    assert page.evaluate("() => LD.Store.s.sessions.length") == 1
+
+
+def test_listening_stale_audio_fallback_does_not_speak(page):
+    page.evaluate("""() => {
+        window.__staleAudios = [];
+        window.__spoken = [];
+        window.Audio = class {
+            constructor(url) {
+                this.src = url;
+                window.__staleAudios.push(this);
+            }
+            play() { return new Promise((resolve, reject) => { this.reject = reject; }); }
+            pause() {}
+            addEventListener() {}
+        };
+        LD.Backend.tts = () => Promise.resolve('/stale-test.mp3');
+        LD.SpeechUtil.say = text => { window.__spoken.push(text); };
+        LD.router.go('listening');
+    }""")
+    page.wait_for_function("() => window.__staleAudios.length === 1")
+    page.evaluate("""() => {
+        LD.router.go('home');
+        LD.router.go('listening');
+    }""")
+    page.wait_for_function("() => window.__staleAudios.length === 2")
+    page.evaluate("() => window.__staleAudios[0].reject(new Error('stale audio'))")
+    page.wait_for_timeout(100)
+    assert page.evaluate("() => window.__spoken") == []
+
+
+@pytest.mark.parametrize("mode,input_selector,button_selector", [
+    ("diktat", "#dFull", "#dOk"),
+    ("shadow", "#rIn", "#rOk"),
+])
+def test_listening_repeated_grading_and_finish_record_once(page, mode, input_selector, button_selector):
+    page.evaluate("""mode => {
+        const s = LD.Store.s;
+        s.log = []; s.wrong = []; s.sessions = [];
+        LD.Store.save();
+        sessionStorage.removeItem('linguade.taskRun.v1');
+        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+            taskId: 'listening-repeat-' + mode,
+            date: LD.Store.dayKey(), route: 'listening',
+            text: mode + ' 1 题', min: 1, target: 1,
+            spec: { mode }, returnTo: 'home'
+        }));
+        LD.router.go('listening');
+    }""", mode)
+    page.wait_for_selector(button_selector)
+    page.locator(input_selector).fill("falsch")
+    page.locator(button_selector).evaluate("el => { el.click(); el.click(); }")
+
+    assert page.evaluate("() => LD.Store.s.log.length") == 1
+    assert page.evaluate("() => LD.Store.s.wrong.length") == 1
+    assert "1 / 1" in page.locator("#board").inner_text()
+    assert page.evaluate("() => LD.Store.s.sessions.length") == 0
+
+    page.locator("#next").evaluate("el => { el.click(); el.click(); }")
+    page.wait_for_selector("h2:text('听力训练完成')")
+    assert page.evaluate("() => LD.Store.s.log.length") == 1
+    assert page.evaluate("() => LD.Store.s.wrong.length") == 1
+    assert page.evaluate("() => LD.Store.s.sessions.length") == 1

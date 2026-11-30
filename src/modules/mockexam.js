@@ -52,7 +52,7 @@
   let speakDone = 0, speakIdx = 0, speakPhase = "prep";
   let timerHandle = null, timerTick = null, deadline = 0, timerHost = null;
   let result = null;
-  let sectionFinishing = false;
+  let sectionFinishing = false, sectionToken = 0;
 
   const Mod = {
     title: "TestDaF 全真模考",
@@ -60,6 +60,7 @@
     render(host, ctx) {
       window.LD.Store.visit("mockexam");
       stopTimer();
+      sectionToken++;
       stage = "intro"; secIdx = 0; result = null; sectionFinishing = false;
       paintIntro(host, ctx);
     }
@@ -309,6 +310,7 @@
 
   /* ============ 节奏控制 ============ */
   function startSection(host, ctx) {
+    sectionToken++;
     sectionFinishing = false;
     const sec = activeSections()[secIdx];
     stage = sec.id;
@@ -317,14 +319,17 @@
     if (sec.id === "hoeren") qs = buildHoeren();
     if (sec.id === "schreiben") writeTask = pickWriteTask();
     deadline = Date.now() + sec.minutes * 60000;
-    startTimer(host);
+    // 先渲染计时器节点，再启动首个 tick；否则首节会在 intro 上立即 stopTimer。
     paintSection(host, ctx);
+    startTimer(host);
   }
 
   function startTimer(host) {
     stopTimer();
+    const token = sectionToken;
     timerHost = host;    // 切到别页时收口，避免向任意路由交付答卷（deadline 自行交卷 bug）
     timerTick = () => {
+      if (token !== sectionToken) return;
       const el = document.getElementById("mxTimer");
       const left = Math.max(0, deadline - Date.now());
       if (!el) { stopTimer(); return; }   // 人已不在模考页：先收口，不交付
@@ -334,7 +339,7 @@
       if (left <= 0) {
         stopTimer();
         const host = (timerHost && document.contains(timerHost)) ? timerHost : null;
-        if (host) finishSection(host, null, true);
+        if (host) finishSection(host, null, true, token);
       }
     };
     timerTick();
@@ -345,6 +350,7 @@
 
   function sectionShell(host, ctx, inner) {
     const sec = activeSections()[secIdx];
+    const token = sectionToken;
     host.innerHTML = `
       <div class="page-head" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <div><h1 style="font-size:19px">${window.LD.icon(sec.ic)} 第 ${secIdx + 1}/4 节 · ${sec.nm}</h1>
@@ -356,15 +362,24 @@
       </div>
       <div class="card card-pad">${inner}</div>`;
     const skip = host.querySelector("#mxSkip");
-    skip.onclick = () => {
-      if (skip.disabled) return;
+    skip.onclick = e => {
+      if (skip.disabled || (e && e.detail > 1)) return;
       skip.disabled = true;
-      finishSection(host, ctx, false);
+      finishSection(host, ctx, false, token);
+    };
+    return token;
+  }
+
+  function bindSectionSubmit(host, ctx, token) {
+    const submit = host.querySelector("#mxSubmitSec");
+    if (submit) submit.onclick = e => {
+      if (e && e.detail > 1) return;
+      finishSection(host, ctx, false, token);
     };
   }
 
-  function finishSection(host, ctx, auto) {
-    if (sectionFinishing) return;
+  function finishSection(host, ctx, auto, token) {
+    if (token !== sectionToken || sectionFinishing) return;
     sectionFinishing = true;
     stopTimer();
     const sec = activeSections()[secIdx];
@@ -475,7 +490,8 @@
   }
 
   function paintQuiz(host, ctx) {
-    if (qi >= qs.length) return finishSection(host, ctx, false);
+    const token = sectionToken;
+    if (qi >= qs.length) return finishSection(host, ctx, false, token);
     const q = qs[qi];
     const inner = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -533,7 +549,7 @@
       qi++;
       paintQuiz(host, ctx);
     };
-    host.querySelector("#mxSubmitSec").onclick = () => finishSection(host, ctx, false);
+    bindSectionSubmit(host, ctx, token);
   }
 
   /* 对话播放（模考内不显示文稿的简化版：顺序朗读两个角色） */
@@ -567,13 +583,13 @@
         <span class="hint" id="mxWC" style="margin:0">0 词</span>
         <button class="btn btn-primary" id="mxSubmitSec">提交本节（写作）</button>
       </div>`;
-    sectionShell(host, ctx, inner);
+    const token = sectionShell(host, ctx, inner);
     const ta = host.querySelector("#mxWrite");
     ta.addEventListener("input", () => {
       writeText = ta.value;
       host.querySelector("#mxWC").textContent = (writeText.trim().match(/\S+/g) || []).length + " 词";
     });
-    host.querySelector("#mxSubmitSec").onclick = () => finishSection(host, ctx, false);
+    bindSectionSubmit(host, ctx, token);
   }
 
   function paintSpeak(host, ctx) {
@@ -593,13 +609,13 @@
       <div style="margin-top:16px;display:flex;gap:8px">
         <button class="btn btn-primary" id="mxSubmitSec">提交本节（口语）</button>
       </div>`;
-    sectionShell(host, ctx, inner);
+    const token = sectionShell(host, ctx, inner);
     host.querySelectorAll("[data-mxdone]").forEach(b => b.onclick = () => {
       const k = +b.dataset.mxdone;
       if (speakDone <= k) speakDone = k + 1;
       b.textContent = "✓ 已完成"; b.classList.remove("btn-primary");
     });
-    host.querySelector("#mxSubmitSec").onclick = () => finishSection(host, ctx, false);
+    bindSectionSubmit(host, ctx, token);
   }
 
   /* ============ 判分 ============ */
@@ -627,6 +643,7 @@
 
   function finishExam(host, ctx) {
     stopTimer();
+    sectionToken++;
     const secs = activeSections();
     const isTdn = examId === "TESTDAF";
     const tdn = {};

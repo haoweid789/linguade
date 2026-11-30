@@ -4,13 +4,14 @@
   /* 模型生成的报告字段与用户口语转写都进 HTML，一律转义（2026-11-18 修复 S2） */
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let mode = "aps", list = [], idx = 0, answers = [], curQ = null, t0 = 0;
-  let routeToken = 0;
+  let routeToken = 0, evaluationPending = false;
 
   const Mod = {
     title: "AI 模拟面试",
     desc: "APS 审核与入学面试真题 + 多轮追问，生成四维结构化评估报告",
     render(host, ctx) {
       routeToken++;
+      evaluationPending = false;
       window.LD.Store.visit("interview");
       host.innerHTML = `
         <div class="page-head"><h1>AI 模拟面试</h1>
@@ -40,6 +41,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 
   function paintHome(host, ctx) {
     host.querySelectorAll("[data-m]").forEach(c => c.classList.toggle("active", c.dataset.m === mode));
+    const startBtn = host.querySelector("#startBtn");
+    if (startBtn) startBtn.disabled = evaluationPending;
     const hist = S().interviews;
     const host2 = host.querySelector("#history");
     host2.innerHTML = `
@@ -58,6 +61,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   function start(host, ctx) {
+    if (evaluationPending) return;
+    routeToken++;
     list = bank().slice(0, 5);
     idx = 0; answers = []; t0 = Date.now();
     paintQuestion(host, ctx);
@@ -148,16 +153,23 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   function finish(host, ctx) {
+    if (evaluationPending) return;
     const token = routeToken;
+    const evaluationItems = answers.slice();
+    const evaluationMode = mode;
+    evaluationPending = true;
+    const startBtn = host.querySelector("#startBtn");
+    if (startBtn) startBtn.disabled = true;
     const stage = host.querySelector("#stage");
     stage.innerHTML = `<div class="card card-pad" style="text-align:center;padding:40px 20px">
       <div class="fin-ico" style="color:var(--brand)">${window.LD.icon("chart")}</div><h3 style="margin:10px 0">正在生成评估报告……</h3>
       <div class="hint">${window.LD.LLM.ready() ? "大模型评估中" : "本地评估引擎计算中"}</div></div>`;
-    window.LD.LLM.evaluateInterview(answers).then(rep => {
-      if (token !== routeToken) return;
+    window.LD.LLM.evaluateInterview(evaluationItems).then(rep => {
+      if (token !== routeToken || !host.isConnected) return;
+      evaluationPending = false;
       const rec = {
-        t: Date.now(), mode, count: answers.length, total: rep.total,
-        report: rep, items: answers
+        t: Date.now(), mode: evaluationMode, count: evaluationItems.length, total: rep.total,
+        report: rep, items: evaluationItems
       };
       S().interviews.unshift(rec); window.LD.Store.save();
       showReport(host, ctx, rep, rec);
