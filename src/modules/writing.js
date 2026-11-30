@@ -62,11 +62,13 @@
   ];
 
   let curTask = TASKS[0], lastReport = null, draftTimer = null, ocrRef = null;
+  let submitToken = 0;
 
   const Mod = {
     title: "写作批改",
     desc: "Telc / TestDaF 写作题库，四维度评分（任务完成度·连贯性·词汇·语法）+ 逐句批注 + 范文对照",
     render(host, ctx) {
+      submitToken++;
       window.LD.Store.visit("writing");
       host.innerHTML = `
         <div class="page-head"><h1>写作批改</h1>
@@ -264,13 +266,17 @@
   }
 
   function submit(host, ctx) {
+    const token = ++submitToken;
+    const task = curTask;
+    const button = host.querySelector("#wSubmit");
     const text = host.querySelector("#wIn").value.trim();
     const out = host.querySelector("#wOut");
+    const current = () => token === submitToken && task === curTask && host.querySelector("#wSubmit") === button;
     ocrRef = null;
     const wc = text.split(/\s+/).filter(Boolean).length;
     if (wc < 3) { toast("先写至少一句话再批改", "err"); return; }
     out.innerHTML = `<div class="hint">正在批改……</div>`;
-    const local = localEvaluate(text, curTask);
+    const local = localEvaluate(text, task);
     if (!window.LD.LLM.ready()) {
       out.innerHTML = reportHTML(local, text);
       bindReport(out, host, text);
@@ -280,9 +286,11 @@
 {"total":0-100,"task":分数,"coherence":分数,"vocab":分数,"grammar":分数,
  "strengths":["中文短语"],"issues":[{"sentence":"问题句原文","why":"中文讲解","fix":"修改建议"}],
  "advice":["中文建议"],"rewrite":"针对最弱段落的德语改写示范"}`;
-    const body = `题目：${curTask.title}\n要求：${curTask.prompt}\n评分要点：${curTask.points.join("、")}\n\n学生作文：\n${text}`;
+    const body = `题目：${task.title}\n要求：${task.prompt}\n评分要点：${task.points.join("、")}\n\n学生作文：\n${text}`;
+    button.disabled = true;
     window.LD.LLM.chat([{ role: "system", content: sys }, { role: "user", content: body }], { temperature: 0.3 })
       .then(t => {
+        if (!current()) return;
         const j = window.LD.LLM.safeJSON(t);
         if (!j || typeof j !== "object") throw new Error("解析失败");
         const normalized = normalizeModelReport(j, local);
@@ -290,7 +298,12 @@
         out.innerHTML = reportHTML(normalized, text);
         bindReport(out, host, text);
       })
-      .catch(() => { out.innerHTML = reportHTML(local, text); bindReport(out, host, text); });
+      .catch(() => {
+        if (!current()) return;
+        out.innerHTML = reportHTML(local, text);
+        bindReport(out, host, text);
+      })
+      .finally(() => { if (current()) button.disabled = false; });
   }
 
   function normalizeModelReport(raw, fallback) {

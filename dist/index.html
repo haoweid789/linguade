@@ -18180,6 +18180,7 @@ window.LD_PATH = [
 (function () {
   const S = () => window.LD.Store.s;
   let sceneId = "aps", sending = false, clearArmed = false, voiceBound = false;
+  let routeToken = 0;
 
   /* 人设：提示词只在大模型通道生效；离线时影响开场白、朗读语速与提示口径 */
   const PERSONAS = [
@@ -18214,6 +18215,8 @@ window.LD_PATH = [
     title: "德语对话室",
     desc: "人设 × 场景 × 音色：四种对话人设、点词与整句入库、中文输入（AI 通道）",
     render(host, ctx) {
+      routeToken++;
+      sending = false;
       window.LD.Store.visit("chat");
       const scenes = window.LD_SCENES || [];
       sceneId = (ctx.payload && ctx.payload.scene) || sceneId;
@@ -18925,6 +18928,7 @@ window.LD_PATH = [
 
   function sendGerman(host, ctx, text, zhOrig) {
     if (sending) return;
+    const token = routeToken;
     const sess = ensureSession();
     const userMsg = { role: "user", content: text, orig: zhOrig || "", t: Date.now(), sid: sess.sid };
     const list = msgs();
@@ -18934,6 +18938,7 @@ window.LD_PATH = [
 
     sending = true;
     const log = host.querySelector("#log");
+    const current = () => token === routeToken && host.querySelector("#log") === log;
     log.insertAdjacentHTML("beforeend", `<div class="msg ai" id="typing">…</div>`);
     log.scrollTop = log.scrollHeight;
 
@@ -18946,20 +18951,24 @@ window.LD_PATH = [
     let backendErr = null;
     const replyP = useBackend
       ? window.LD.Backend.chatStream(sceneId, history, text, full => {
+        if (!current()) return;
         // 流式增量：后端约定以 --- 分隔德语回复与中文点评，故只渲染德语部分
         const t = log.querySelector("#typing");
         if (t) t.innerHTML = linkWords(splitTipText(full).text);
         log.scrollTop = log.scrollHeight;
       }, persona().id).then(full => splitTipText(full))
         .catch(err => {
+          if (!current()) return null;
           backendErr = err;
           return window.LD.LLM.reply(sc, history, text);   // 流式失败 → 直连/本地降级（原因会写进点评）
         })
       : window.LD.LLM.reply(sc, history, text);
 
     replyP.then(async r => {
+      if (!current()) return;
       if (!r || !String(r.text || "").trim()) throw new Error("空回复");
       const issues = await checkP;
+      if (!current()) return;
       const real = normIssues(issues.issues);
       userMsg.issues = real;
       let tip = r.tip || "";
@@ -18984,11 +18993,14 @@ window.LD_PATH = [
       window.LD.Store.logAnswer({ type: "chat", ability: "speaking", ok: real.length === 0, ms: 20000, item: sceneId, skill: "chat:" + sceneId });
       sending = false;
     }).catch(async e => {
+      if (!current()) return;
       try {
         const issues = await checkP;
+        if (!current()) return;
         userMsg.issues = normIssues(issues.issues);
         window.LD.Store.save();
       } catch (_) { /* 连本地规则都失败时不阻塞对话 */ }
+      if (!current()) return;
       const t = host.querySelector("#typing"); if (t) t.remove();
       toast("回复失败：" + e.message, "err");
       sending = false;
@@ -19622,6 +19634,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   };
 
   let mode = "choice", stack = [], i = 0, rate = 0.9, right = 0, wrong = 0, cur = null, finished = false, recHandle = null, recStarted = 0, activeAudio = null, taskApplied = "", roundSaved = false;
+  let audioToken = 0;
   let remoteAudioAssets = [];
   let shadowLevel = "pause", showText = false;
 
@@ -19638,11 +19651,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   function playPrompt(item, speed) {
+    const token = ++audioToken;
     if (activeAudio) { try { activeAudio.pause(); } catch (e) { /* 已停止 */ } activeAudio = null; }
     if (window.LD.UI && window.LD.UI.pauseAllAudio) window.LD.UI.pauseAllAudio();
     if (item && /^https?:$/.test(location.protocol)) {
       /* 三级回落：Tatoeba 实人录音 → 后端 TTS 合成 → 浏览器语音合成 */
       return Promise.resolve(item.audioUrl || window.LD.Backend.tts(item.de)).then(url => {
+        if (token !== audioToken) return;
         if (!url) return window.LD.SpeechUtil.say(item.de, speed || 1);
         const audio = new Audio(url);
         if (window.LD.UI && window.LD.UI.registerAudio) window.LD.UI.registerAudio(audio);
@@ -19748,6 +19763,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "听力训练",
     desc: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读六题型",
     render(host, ctx) {
+      audioToken++;
       window.LD.Store.visit("listening");
       const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("listening") : null;
       const saved = taskCtx && taskCtx.data && taskCtx.data.listening;
@@ -20216,6 +20232,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 
   /* 双人对话判题：错题沉淀带完整对话原文，便于复盘 */
   function judgeDlg(st, host, ctx, ok, whyText, itemId) {
+    if (st.querySelector('#next')) return;
     right += ok ? 1 : 0; wrong += ok ? 0 : 1;
     window.LD.Store.logAnswer({ type: "listening", ability: "listening", ok, ms: 30000, item: cur.scene, skill: "hear:dialog:" + (itemId || "") });
     if (!ok) window.LD.Store.addWrong({
@@ -20238,6 +20255,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   function judge(st, host, ctx, ok, whyText, ability) {
+    if (st.querySelector('#next')) return;
     right += ok ? 1 : 0; wrong += ok ? 0 : 1;
     window.LD.Store.logAnswer({ type: ability || "listening", ability: ability === "listening" ? "listening" : "listening", ok, ms: 9000, item: cur.de, skill: "hear:" + cur.key });
     if (!ok) window.LD.Store.addWrong({ module: "听力训练", type: MODES[mode].nm, wrong: cur.zh, right: whyText, source: cur.de, why: "听力题未答对，建议反复精听原句" });
@@ -22197,11 +22215,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   ];
 
   let curTask = TASKS[0], lastReport = null, draftTimer = null, ocrRef = null;
+  let submitToken = 0;
 
   const Mod = {
     title: "写作批改",
     desc: "Telc / TestDaF 写作题库，四维度评分（任务完成度·连贯性·词汇·语法）+ 逐句批注 + 范文对照",
     render(host, ctx) {
+      submitToken++;
       window.LD.Store.visit("writing");
       host.innerHTML = `
         <div class="page-head"><h1>写作批改</h1>
@@ -22399,13 +22419,17 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   function submit(host, ctx) {
+    const token = ++submitToken;
+    const task = curTask;
+    const button = host.querySelector("#wSubmit");
     const text = host.querySelector("#wIn").value.trim();
     const out = host.querySelector("#wOut");
+    const current = () => token === submitToken && task === curTask && host.querySelector("#wSubmit") === button;
     ocrRef = null;
     const wc = text.split(/\s+/).filter(Boolean).length;
     if (wc < 3) { toast("先写至少一句话再批改", "err"); return; }
     out.innerHTML = `<div class="hint">正在批改……</div>`;
-    const local = localEvaluate(text, curTask);
+    const local = localEvaluate(text, task);
     if (!window.LD.LLM.ready()) {
       out.innerHTML = reportHTML(local, text);
       bindReport(out, host, text);
@@ -22415,9 +22439,11 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 {"total":0-100,"task":分数,"coherence":分数,"vocab":分数,"grammar":分数,
  "strengths":["中文短语"],"issues":[{"sentence":"问题句原文","why":"中文讲解","fix":"修改建议"}],
  "advice":["中文建议"],"rewrite":"针对最弱段落的德语改写示范"}`;
-    const body = `题目：${curTask.title}\n要求：${curTask.prompt}\n评分要点：${curTask.points.join("、")}\n\n学生作文：\n${text}`;
+    const body = `题目：${task.title}\n要求：${task.prompt}\n评分要点：${task.points.join("、")}\n\n学生作文：\n${text}`;
+    button.disabled = true;
     window.LD.LLM.chat([{ role: "system", content: sys }, { role: "user", content: body }], { temperature: 0.3 })
       .then(t => {
+        if (!current()) return;
         const j = window.LD.LLM.safeJSON(t);
         if (!j || typeof j !== "object") throw new Error("解析失败");
         const normalized = normalizeModelReport(j, local);
@@ -22425,7 +22451,12 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         out.innerHTML = reportHTML(normalized, text);
         bindReport(out, host, text);
       })
-      .catch(() => { out.innerHTML = reportHTML(local, text); bindReport(out, host, text); });
+      .catch(() => {
+        if (!current()) return;
+        out.innerHTML = reportHTML(local, text);
+        bindReport(out, host, text);
+      })
+      .finally(() => { if (current()) button.disabled = false; });
   }
 
   function normalizeModelReport(raw, fallback) {
@@ -22939,6 +22970,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   let deadline = 0;        // 考试模式的截止时间戳
   let rdFilter = { lv: "all", len: "all" };
   let rdTick = null;
+  let renderToken = 0;
 
   const words = p => (p.paras || []).reduce((a, x) => a + String(x.de || "").split(/\s+/).filter(Boolean).length, 0);
   /* 建议用时：读约 90 词/分钟，题目约 40 秒/题，向上取整到分钟 */
@@ -22948,6 +22980,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "阅读理解",
     desc: "TestDaF / 歌德题型：小标题匹配 / 判断正误 / 细节理解，配中文译文与逐题解析",
     render(host, ctx) {
+      renderToken++;
       window.LD.Store.visit("reading");
       const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
       if (taskCtx && taskApplied !== taskCtx.taskId) {
@@ -23073,23 +23106,31 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     });
     const aiBtn = host.querySelector("#aiReadGen");
     if (aiBtn) aiBtn.onclick = async () => {
+      const token = renderToken;
       const out = host.querySelector("#aiReadOut");
+      const current = () => token === renderToken && host.querySelector("#aiReadGen") === aiBtn;
       if (!window.LD.AIGen) { out.textContent = "AI 出题模块未加载"; return; }
       aiBtn.disabled = true;
       const old = aiBtn.textContent;
       aiBtn.textContent = "生成中…";
       out.textContent = "正在生成，通常需要 10–30 秒…";
-      const r = await LD.AIGen.generateReading({
-        level: host.querySelector("#aiReadLevel").value,
-        topic: host.querySelector("#aiReadTopic").value.trim()
-      });
-      aiBtn.disabled = false;
-      aiBtn.textContent = old;
-      if (!r.ok) { out.textContent = r.message || "生成失败"; return; }
-      out.textContent = `已生成《${r.item.titleZh}》；正在打开。`;
-      cur = r.item;
-      startPaper();
-      renderPaper(host, ctx);
+      try {
+        const r = await LD.AIGen.generateReading({
+          level: host.querySelector("#aiReadLevel").value,
+          topic: host.querySelector("#aiReadTopic").value.trim()
+        });
+        if (!current()) return;
+        if (!r.ok) { out.textContent = r.message || "生成失败"; return; }
+        out.textContent = `已生成《${r.item.titleZh}》；正在打开。`;
+        cur = r.item;
+        startPaper();
+        renderPaper(host, ctx);
+      } finally {
+        if (current()) {
+          aiBtn.disabled = false;
+          aiBtn.textContent = old;
+        }
+      }
     };
   }
 
@@ -23551,11 +23592,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   /* 模型生成的报告字段与用户口语转写都进 HTML，一律转义（2026-11-18 修复 S2） */
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let mode = "aps", list = [], idx = 0, answers = [], curQ = null, t0 = 0;
+  let routeToken = 0;
 
   const Mod = {
     title: "AI 模拟面试",
     desc: "APS 审核与入学面试真题 + 多轮追问，生成四维结构化评估报告",
     render(host, ctx) {
+      routeToken++;
       window.LD.Store.visit("interview");
       host.innerHTML = `
         <div class="page-head"><h1>AI 模拟面试</h1>
@@ -23693,11 +23736,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   function finish(host, ctx) {
+    const token = routeToken;
     const stage = host.querySelector("#stage");
     stage.innerHTML = `<div class="card card-pad" style="text-align:center;padding:40px 20px">
       <div class="fin-ico" style="color:var(--brand)">${window.LD.icon("chart")}</div><h3 style="margin:10px 0">正在生成评估报告……</h3>
       <div class="hint">${window.LD.LLM.ready() ? "大模型评估中" : "本地评估引擎计算中"}</div></div>`;
     window.LD.LLM.evaluateInterview(answers).then(rep => {
+      if (token !== routeToken) return;
       const rec = {
         t: Date.now(), mode, count: answers.length, total: rep.total,
         report: rep, items: answers
@@ -23812,6 +23857,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   let speakDone = 0, speakIdx = 0, speakPhase = "prep";
   let timerHandle = null, timerTick = null, deadline = 0, timerHost = null;
   let result = null;
+  let sectionFinishing = false;
 
   const Mod = {
     title: "TestDaF 全真模考",
@@ -23819,7 +23865,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     render(host, ctx) {
       window.LD.Store.visit("mockexam");
       stopTimer();
-      stage = "intro"; secIdx = 0; result = null;
+      stage = "intro"; secIdx = 0; result = null; sectionFinishing = false;
       paintIntro(host, ctx);
     }
   };
@@ -24068,6 +24114,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 
   /* ============ 节奏控制 ============ */
   function startSection(host, ctx) {
+    sectionFinishing = false;
     const sec = activeSections()[secIdx];
     stage = sec.id;
     answers = []; qi = 0; writeText = ""; speakDone = 0; speakIdx = 0;
@@ -24113,10 +24160,17 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         </div>
       </div>
       <div class="card card-pad">${inner}</div>`;
-    host.querySelector("#mxSkip").onclick = () => finishSection(host, ctx, false);
+    const skip = host.querySelector("#mxSkip");
+    skip.onclick = () => {
+      if (skip.disabled) return;
+      skip.disabled = true;
+      finishSection(host, ctx, false);
+    };
   }
 
   function finishSection(host, ctx, auto) {
+    if (sectionFinishing) return;
+    sectionFinishing = true;
     stopTimer();
     const sec = activeSections()[secIdx];
     const pct = gradeSection(sec.id);
@@ -24276,7 +24330,10 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       };
       oBox.appendChild(b);
     });
-    host.querySelector("#mxNext").onclick = () => {
+    const next = host.querySelector("#mxNext");
+    next.onclick = () => {
+      if (next.disabled) return;
+      next.disabled = true;
       answers[qi] = picked;
       qi++;
       paintQuiz(host, ctx);

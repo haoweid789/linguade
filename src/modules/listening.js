@@ -92,6 +92,7 @@
   };
 
   let mode = "choice", stack = [], i = 0, rate = 0.9, right = 0, wrong = 0, cur = null, finished = false, recHandle = null, recStarted = 0, activeAudio = null, taskApplied = "", roundSaved = false;
+  let audioToken = 0;
   let remoteAudioAssets = [];
   let shadowLevel = "pause", showText = false;
 
@@ -108,11 +109,13 @@
   }
 
   function playPrompt(item, speed) {
+    const token = ++audioToken;
     if (activeAudio) { try { activeAudio.pause(); } catch (e) { /* 已停止 */ } activeAudio = null; }
     if (window.LD.UI && window.LD.UI.pauseAllAudio) window.LD.UI.pauseAllAudio();
     if (item && /^https?:$/.test(location.protocol)) {
       /* 三级回落：Tatoeba 实人录音 → 后端 TTS 合成 → 浏览器语音合成 */
       return Promise.resolve(item.audioUrl || window.LD.Backend.tts(item.de)).then(url => {
+        if (token !== audioToken) return;
         if (!url) return window.LD.SpeechUtil.say(item.de, speed || 1);
         const audio = new Audio(url);
         if (window.LD.UI && window.LD.UI.registerAudio) window.LD.UI.registerAudio(audio);
@@ -218,6 +221,7 @@
     title: "听力训练",
     desc: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读六题型",
     render(host, ctx) {
+      audioToken++;
       window.LD.Store.visit("listening");
       const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("listening") : null;
       const saved = taskCtx && taskCtx.data && taskCtx.data.listening;
@@ -686,6 +690,7 @@
 
   /* 双人对话判题：错题沉淀带完整对话原文，便于复盘 */
   function judgeDlg(st, host, ctx, ok, whyText, itemId) {
+    if (st.querySelector('#next')) return;
     right += ok ? 1 : 0; wrong += ok ? 0 : 1;
     window.LD.Store.logAnswer({ type: "listening", ability: "listening", ok, ms: 30000, item: cur.scene, skill: "hear:dialog:" + (itemId || "") });
     if (!ok) window.LD.Store.addWrong({
@@ -708,6 +713,7 @@
   }
 
   function judge(st, host, ctx, ok, whyText, ability) {
+    if (st.querySelector('#next')) return;
     right += ok ? 1 : 0; wrong += ok ? 0 : 1;
     window.LD.Store.logAnswer({ type: ability || "listening", ability: ability === "listening" ? "listening" : "listening", ok, ms: 9000, item: cur.de, skill: "hear:" + cur.key });
     if (!ok) window.LD.Store.addWrong({ module: "听力训练", type: MODES[mode].nm, wrong: cur.zh, right: whyText, source: cur.de, why: "听力题未答对，建议反复精听原句" });

@@ -6,6 +6,7 @@
 (function () {
   const S = () => window.LD.Store.s;
   let sceneId = "aps", sending = false, clearArmed = false, voiceBound = false;
+  let routeToken = 0;
 
   /* 人设：提示词只在大模型通道生效；离线时影响开场白、朗读语速与提示口径 */
   const PERSONAS = [
@@ -40,6 +41,8 @@
     title: "德语对话室",
     desc: "人设 × 场景 × 音色：四种对话人设、点词与整句入库、中文输入（AI 通道）",
     render(host, ctx) {
+      routeToken++;
+      sending = false;
       window.LD.Store.visit("chat");
       const scenes = window.LD_SCENES || [];
       sceneId = (ctx.payload && ctx.payload.scene) || sceneId;
@@ -751,6 +754,7 @@
 
   function sendGerman(host, ctx, text, zhOrig) {
     if (sending) return;
+    const token = routeToken;
     const sess = ensureSession();
     const userMsg = { role: "user", content: text, orig: zhOrig || "", t: Date.now(), sid: sess.sid };
     const list = msgs();
@@ -760,6 +764,7 @@
 
     sending = true;
     const log = host.querySelector("#log");
+    const current = () => token === routeToken && host.querySelector("#log") === log;
     log.insertAdjacentHTML("beforeend", `<div class="msg ai" id="typing">…</div>`);
     log.scrollTop = log.scrollHeight;
 
@@ -772,20 +777,24 @@
     let backendErr = null;
     const replyP = useBackend
       ? window.LD.Backend.chatStream(sceneId, history, text, full => {
+        if (!current()) return;
         // 流式增量：后端约定以 --- 分隔德语回复与中文点评，故只渲染德语部分
         const t = log.querySelector("#typing");
         if (t) t.innerHTML = linkWords(splitTipText(full).text);
         log.scrollTop = log.scrollHeight;
       }, persona().id).then(full => splitTipText(full))
         .catch(err => {
+          if (!current()) return null;
           backendErr = err;
           return window.LD.LLM.reply(sc, history, text);   // 流式失败 → 直连/本地降级（原因会写进点评）
         })
       : window.LD.LLM.reply(sc, history, text);
 
     replyP.then(async r => {
+      if (!current()) return;
       if (!r || !String(r.text || "").trim()) throw new Error("空回复");
       const issues = await checkP;
+      if (!current()) return;
       const real = normIssues(issues.issues);
       userMsg.issues = real;
       let tip = r.tip || "";
@@ -810,11 +819,14 @@
       window.LD.Store.logAnswer({ type: "chat", ability: "speaking", ok: real.length === 0, ms: 20000, item: sceneId, skill: "chat:" + sceneId });
       sending = false;
     }).catch(async e => {
+      if (!current()) return;
       try {
         const issues = await checkP;
+        if (!current()) return;
         userMsg.issues = normIssues(issues.issues);
         window.LD.Store.save();
       } catch (_) { /* 连本地规则都失败时不阻塞对话 */ }
+      if (!current()) return;
       const t = host.querySelector("#typing"); if (t) t.remove();
       toast("回复失败：" + e.message, "err");
       sending = false;

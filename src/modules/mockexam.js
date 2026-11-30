@@ -52,6 +52,7 @@
   let speakDone = 0, speakIdx = 0, speakPhase = "prep";
   let timerHandle = null, timerTick = null, deadline = 0, timerHost = null;
   let result = null;
+  let sectionFinishing = false;
 
   const Mod = {
     title: "TestDaF 全真模考",
@@ -59,7 +60,7 @@
     render(host, ctx) {
       window.LD.Store.visit("mockexam");
       stopTimer();
-      stage = "intro"; secIdx = 0; result = null;
+      stage = "intro"; secIdx = 0; result = null; sectionFinishing = false;
       paintIntro(host, ctx);
     }
   };
@@ -308,6 +309,7 @@
 
   /* ============ 节奏控制 ============ */
   function startSection(host, ctx) {
+    sectionFinishing = false;
     const sec = activeSections()[secIdx];
     stage = sec.id;
     answers = []; qi = 0; writeText = ""; speakDone = 0; speakIdx = 0;
@@ -353,10 +355,17 @@
         </div>
       </div>
       <div class="card card-pad">${inner}</div>`;
-    host.querySelector("#mxSkip").onclick = () => finishSection(host, ctx, false);
+    const skip = host.querySelector("#mxSkip");
+    skip.onclick = () => {
+      if (skip.disabled) return;
+      skip.disabled = true;
+      finishSection(host, ctx, false);
+    };
   }
 
   function finishSection(host, ctx, auto) {
+    if (sectionFinishing) return;
+    sectionFinishing = true;
     stopTimer();
     const sec = activeSections()[secIdx];
     const pct = gradeSection(sec.id);
@@ -516,7 +525,10 @@
       };
       oBox.appendChild(b);
     });
-    host.querySelector("#mxNext").onclick = () => {
+    const next = host.querySelector("#mxNext");
+    next.onclick = () => {
+      if (next.disabled) return;
+      next.disabled = true;
       answers[qi] = picked;
       qi++;
       paintQuiz(host, ctx);

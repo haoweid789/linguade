@@ -289,6 +289,7 @@
   let deadline = 0;        // 考试模式的截止时间戳
   let rdFilter = { lv: "all", len: "all" };
   let rdTick = null;
+  let renderToken = 0;
 
   const words = p => (p.paras || []).reduce((a, x) => a + String(x.de || "").split(/\s+/).filter(Boolean).length, 0);
   /* 建议用时：读约 90 词/分钟，题目约 40 秒/题，向上取整到分钟 */
@@ -298,6 +299,7 @@
     title: "阅读理解",
     desc: "TestDaF / 歌德题型：小标题匹配 / 判断正误 / 细节理解，配中文译文与逐题解析",
     render(host, ctx) {
+      renderToken++;
       window.LD.Store.visit("reading");
       const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
       if (taskCtx && taskApplied !== taskCtx.taskId) {
@@ -423,23 +425,31 @@
     });
     const aiBtn = host.querySelector("#aiReadGen");
     if (aiBtn) aiBtn.onclick = async () => {
+      const token = renderToken;
       const out = host.querySelector("#aiReadOut");
+      const current = () => token === renderToken && host.querySelector("#aiReadGen") === aiBtn;
       if (!window.LD.AIGen) { out.textContent = "AI 出题模块未加载"; return; }
       aiBtn.disabled = true;
       const old = aiBtn.textContent;
       aiBtn.textContent = "生成中…";
       out.textContent = "正在生成，通常需要 10–30 秒…";
-      const r = await LD.AIGen.generateReading({
-        level: host.querySelector("#aiReadLevel").value,
-        topic: host.querySelector("#aiReadTopic").value.trim()
-      });
-      aiBtn.disabled = false;
-      aiBtn.textContent = old;
-      if (!r.ok) { out.textContent = r.message || "生成失败"; return; }
-      out.textContent = `已生成《${r.item.titleZh}》；正在打开。`;
-      cur = r.item;
-      startPaper();
-      renderPaper(host, ctx);
+      try {
+        const r = await LD.AIGen.generateReading({
+          level: host.querySelector("#aiReadLevel").value,
+          topic: host.querySelector("#aiReadTopic").value.trim()
+        });
+        if (!current()) return;
+        if (!r.ok) { out.textContent = r.message || "生成失败"; return; }
+        out.textContent = `已生成《${r.item.titleZh}》；正在打开。`;
+        cur = r.item;
+        startPaper();
+        renderPaper(host, ctx);
+      } finally {
+        if (current()) {
+          aiBtn.disabled = false;
+          aiBtn.textContent = old;
+        }
+      }
     };
   }
 
