@@ -189,6 +189,17 @@
       '<button class="btn btn-primary" id="importPacks">一键导入</button>');
   }
 
+  /* 算法沙盘引导：仅在诊断已完成、且从未访问过算法沙盘时展示一次；去过之后不再出现 */
+  function sandboxBanner() {
+    const s = S();
+    if (!s.diagnosed) return "";
+    if (((s.visited || {}).sandbox || 0) > 0) return "";
+    return homeBanner("sandboxBanner", "sandbox", "info", LD.icon("zap"),
+      "想亲眼验证「我们的复习算法更好」？",
+      "算法沙盘用同一个虚拟学生、同一批词，同时跑四套调度算法（HLR / SM-2 / Leitner / DSR），参数随手改、结果立即变——不是一句主张，是你可以亲自点开验证的实验。",
+      '<button class="btn btn-primary" id="goSandbox">去看算法沙盘</button>');
+  }
+
   /* B7 每日内容位：每日一句 + 每日听力（确定性轮换，纯展示不进复习队列） */
   function dailyCardsHtml() {
     if (!LD.Daily) return "";
@@ -402,6 +413,7 @@
         ${dueReminder()}
         ${contentPackBanner()}
         ${backupReminder()}
+        ${sandboxBanner()}
 
         ${fw ? LD.FirstWeek.render(fw.plan, {
           id: "homeFirstWeek",
@@ -568,6 +580,8 @@
       });
       const db = host.querySelector("#dueGoVocab");
       if (db) db.onclick = () => ctx.go("vocab");
+      const gs = host.querySelector("#goSandbox");
+      if (gs) gs.onclick = () => ctx.go("sandbox");
       const backupBtn = host.querySelector("#homeExportBackup");
       if (backupBtn) backupBtn.onclick = () => {
         LD.Store.markExported();
