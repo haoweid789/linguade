@@ -766,6 +766,10 @@ table.tbl tr:hover td{background:var(--panel-2)}
   input[type=text],input[type=password],input[type=number],select,textarea{font-size:16px}
   .mod-favorite{width:44px;height:44px}
   .home-banner .banner-acts{width:100%;justify-content:flex-start}
+  #sandboxBanner{gap:8px;padding:12px 14px;margin-bottom:8px}
+  #sandboxBanner .banner-main{min-width:0}
+  #sandboxBanner .banner-body{display:none}
+  #sandboxBanner .banner-acts{width:100%;gap:6px}
   .coverage-row{grid-template-columns:1fr}
   .mx-sections{grid-template-columns:1fr 1fr}
   .mx-section{border-top:1px solid var(--line-soft)}
