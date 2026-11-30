@@ -677,7 +677,8 @@
     if (nm) nm.classList.remove("show");
     const menu = document.getElementById("menuBtn");
     if (menu) menu.setAttribute("aria-expanded", "false");
-    LD.Store.visit(route === "home" ? "diagnose" : route);
+    /* 答辩演示是只读讲解路径，不记录访问，避免污染学习数据 */
+    if (route !== "demo") LD.Store.visit(route === "home" ? "diagnose" : route);
     host.classList.remove("view-enter");
     void host.offsetWidth;
     host.classList.add("view-enter");

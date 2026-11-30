@@ -56,3 +56,27 @@ def test_sandbox_banner_dismissal_controls(dist_page, selector, storage_key):
 
     dist_page.evaluate("() => LD.router.go('home')")
     assert dist_page.locator("#sandboxBanner").count() == 0
+
+
+def test_demo_is_hidden_and_read_only(page):
+    before = page.evaluate("() => JSON.stringify(LD.Store.s)")
+    page.evaluate("() => LD.router.go('demo')")
+    page.wait_for_selector("h1:text('答辩演示模式')")
+    assert page.locator("a[href='#demo'], button:text('答辩演示模式')").count() == 0
+    assert page.locator("[data-demo-route]").count() == 4
+    assert "离线优先" in page.locator("#view").inner_text()
+    assert page.evaluate("() => JSON.stringify(LD.Store.s)") == before
+
+
+def test_demo_links_route_to_sandbox(page):
+    page.evaluate("() => LD.router.go('demo')")
+    page.locator("[data-demo-route='sandbox']").click()
+    page.wait_for_function("document.body.dataset.route === 'sandbox'")
+
+
+def test_demo_repeated_entry_keeps_state(page):
+    before = page.evaluate("() => JSON.stringify(LD.Store.s)")
+    page.evaluate("() => { LD.router.go('demo'); LD.router.go('demo'); }")
+    page.wait_for_selector("h1:text('答辩演示模式')")
+    assert page.locator("#view .card").count() == 5
+    assert page.evaluate("() => JSON.stringify(LD.Store.s)") == before
