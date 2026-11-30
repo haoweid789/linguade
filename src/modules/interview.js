@@ -4,6 +4,7 @@
   /* 模型生成的报告字段与用户口语转写都进 HTML，一律转义（2026-11-18 修复 S2） */
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let mode = "aps", list = [], idx = 0, answers = [], curQ = null, t0 = 0;
+  let sessionMode = null;
   let routeToken = 0, evaluationPending = false, questionToken = 0, interviewStage = "intro";
 
   const Mod = {
@@ -29,7 +30,14 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <div id="stage"></div>
         <div id="history"></div>`;
 
-      [...host.querySelectorAll("[data-m]")].forEach(c => c.onclick = () => { mode = c.dataset.m; paintHome(host, ctx); });
+      [...host.querySelectorAll("[data-m]")].forEach(c => c.onclick = () => {
+        if (interviewStage === "active" || interviewStage === "pending-evaluation") {
+          toast("面试进行中，类型已锁定", "info");
+          return;
+        }
+        mode = c.dataset.m;
+        paintHome(host, ctx);
+      });
       const startBtn = host.querySelector("#startBtn");
       const token = routeToken;
       startBtn.onclick = () => {
@@ -40,10 +48,10 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     }
   };
 
-  function bank() {
+  function bank(modeValue = mode) {
     const B = window.LD_INTERVIEW_BANK || [];
-    if (mode === "mix") return [...B.filter(x => x.role === "aps").slice(0, 3), ...B.filter(x => x.role === "zulassung").slice(0, 2)];
-    return B.filter(x => x.role === mode);
+    if (modeValue === "mix") return [...B.filter(x => x.role === "aps").slice(0, 3), ...B.filter(x => x.role === "zulassung").slice(0, 2)];
+    return B.filter(x => x.role === modeValue);
   }
 
   function paintHome(host, ctx) {
@@ -70,7 +78,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   function start(host, ctx) {
     if (evaluationPending || (interviewStage !== "intro" && interviewStage !== "finished") || !host.isConnected) return;
     interviewStage = "active";
-    list = bank().slice(0, 5);
+    sessionMode = mode;
+    list = bank(sessionMode).slice(0, 5);
     idx = 0; answers = []; t0 = Date.now();
     paintQuestion(host, ctx);
   }
@@ -172,7 +181,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     interviewStage = "pending-evaluation";
     const token = routeToken;
     const evaluationItems = answers.slice();
-    const evaluationMode = mode;
+    const evaluationMode = sessionMode || mode;
     evaluationPending = true;
     const startBtn = host.querySelector("#startBtn");
     if (startBtn) startBtn.disabled = true;

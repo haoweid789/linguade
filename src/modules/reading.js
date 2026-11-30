@@ -289,7 +289,7 @@
   let deadline = 0;        // 考试模式的截止时间戳
   let rdFilter = { lv: "all", len: "all" };
   let rdTick = null;
-  let renderToken = 0;
+  let renderToken = 0, paperRenderToken = 0;
 
   const words = p => (p.paras || []).reduce((a, x) => a + String(x.de || "").split(/\s+/).filter(Boolean).length, 0);
   /* 建议用时：读约 90 词/分钟，题目约 40 秒/题，向上取整到分钟 */
@@ -483,6 +483,7 @@
 
   /* ---------- 试卷页 ---------- */
   function renderPaper(host, ctx) {
+    const token = ++paperRenderToken;
     const p = cur;
     const total = p.headings.length + p.tfng.length + p.mcq.length;
     const sc = scoreOf(p);
@@ -577,7 +578,7 @@
     }
     host.querySelector("#resetBtn").onclick = () => { startPaper(); renderPaper(host, ctx); };
     const sb = host.querySelector("#submitBtn");
-    if (sb) sb.onclick = () => submit(host, ctx);
+    if (sb) sb.onclick = () => submit(host, ctx, p.id, token, sb);
 
     // 绑定题型控件
     host.querySelectorAll("[data-h]").forEach(sel => sel.onchange = () => {
@@ -660,9 +661,10 @@
   const mark = ok => `<span style="margin-left:8px;color:${ok ? "var(--ok)" : "var(--danger)"};font-weight:700">${ok ? "✓" : "✕"}</span>`;
 
   /* ---------- 批改 ---------- */
-  function submit(host, ctx) {
+  function submit(host, ctx, paperId, token, button) {
     const p = cur;
-    if (!p || submitted) return;
+    if (!p || submitted || token !== paperRenderToken || p.id !== paperId ||
+        !host.isConnected || !button || !host.contains(button) || host.querySelector("#submitBtn") !== button) return;
     const sc = scoreOf(p);
     if (!sc.total) { toast("这篇短文没有可提交的题目", "err"); return; }
     if (!sc.answered) { toast("至少回答一题再提交；空卷不会记入任务完成", "err"); return; }

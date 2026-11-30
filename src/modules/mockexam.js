@@ -53,6 +53,8 @@
   let timerHandle = null, timerTick = null, deadline = 0, timerHost = null;
   let result = null;
   let sectionFinishing = false, sectionToken = 0;
+  // sectionToken 标识一整节；controlToken 标识每一次实际渲染，防止保留的旧控件操作新题。
+  let controlToken = 0;
 
   const Mod = {
     title: "TestDaF 全真模考",
@@ -92,6 +94,7 @@
 
   /* ============ 首页 / 历史 ============ */
   function paintIntro(host, ctx) {
+    const token = ++controlToken;
     const hist = (S().mockexams || []).slice(0, 6);
     const secs = activeSections();
     const def = examDef(examId);
@@ -144,14 +147,14 @@
           <div class="empty"><div class="big">◷</div><strong>还没有模考记录</strong><p>完成一次整卷后，这里会保存四节正确率与 TDN 估分。</p></div>
         </div>`}`;
     const start = host.querySelector("#mxStart");
-    const token = sectionToken;
     start.onclick = () => {
-      if (token !== sectionToken || stage !== "intro" || !host.isConnected || !host.contains(start)) return;
+      if (token !== controlToken || stage !== "intro" || !host.isConnected || !host.contains(start) || host.querySelector("#mxStart") !== start) return;
       secIdx = 0;
       startSection(host, ctx);
     };
     const examSel = host.querySelector("#mxExam");
     if (examSel) examSel.onchange = () => {
+      if (token !== controlToken || stage !== "intro" || !host.isConnected || !host.contains(examSel) || host.querySelector("#mxExam") !== examSel) return;
       examId = examSel.value;
       // 切考试即重绘首页：时长、说明、历史筛选与资料库定位一起更新
       paintIntro(host, ctx);
@@ -345,7 +348,7 @@
       if (left <= 0) {
         stopTimer();
         const host = (timerHost && document.contains(timerHost)) ? timerHost : null;
-        if (host) finishSection(host, null, true, token);
+        if (host) finishSection(host, null, true, token, controlToken);
       }
     };
     timerTick();
@@ -356,7 +359,8 @@
 
   function sectionShell(host, ctx, inner) {
     const sec = activeSections()[secIdx];
-    const token = sectionToken;
+    const section = sectionToken;
+    const token = ++controlToken;
     host.innerHTML = `
       <div class="page-head" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <div><h1 style="font-size:19px">${window.LD.icon(sec.ic)} 第 ${secIdx + 1}/4 节 · ${sec.nm}</h1>
@@ -370,22 +374,25 @@
     const skip = host.querySelector("#mxSkip");
     skip.onclick = e => {
       if (skip.disabled || (e && e.detail > 1)) return;
+      if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(skip) || host.querySelector("#mxSkip") !== skip) return;
       skip.disabled = true;
-      finishSection(host, ctx, false, token);
+      finishSection(host, ctx, false, section, token);
     };
     return token;
   }
 
   function bindSectionSubmit(host, ctx, token) {
+    const section = sectionToken;
     const submit = host.querySelector("#mxSubmitSec");
     if (submit) submit.onclick = e => {
       if (e && e.detail > 1) return;
-      finishSection(host, ctx, false, token);
+      if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(submit) || host.querySelector("#mxSubmitSec") !== submit) return;
+      finishSection(host, ctx, false, section, token);
     };
   }
 
-  function finishSection(host, ctx, auto, token) {
-    if (token !== sectionToken || sectionFinishing) return;
+  function finishSection(host, ctx, auto, token, control) {
+    if (token !== sectionToken || sectionFinishing || (control != null && control !== controlToken)) return;
     sectionFinishing = true;
     stopTimer();
     const sec = activeSections()[secIdx];
@@ -496,8 +503,8 @@
   }
 
   function paintQuiz(host, ctx) {
-    const token = sectionToken;
-    if (qi >= qs.length) return finishSection(host, ctx, false, token);
+    const section = sectionToken;
+    if (qi >= qs.length) return finishSection(host, ctx, false, section, controlToken);
     const questionIndex = qi;
     const q = qs[questionIndex];
     const inner = `
@@ -520,7 +527,7 @@
         <button class="btn btn-primary" id="mxNext" disabled>下一题</button>
         <button class="btn" id="mxSubmitSec">提前交本节</button>
       </div>`;
-    sectionShell(host, ctx, inner);
+    const token = sectionShell(host, ctx, inner);
     const play = host.querySelector("#mxPlay");
     if (play) play.onclick = () => {
       if (!q.audioUrl || !/^https?:$/.test(location.protocol)) return window.LD.SpeechUtil.say(q.audio || q.why.replace(/^原句：/, ""), 0.95);
@@ -542,7 +549,7 @@
       b.className = "list-item"; b.style.cursor = "pointer";
       b.innerHTML = `<div class="main"><div class="t1">${String.fromCharCode(65 + k)}. ${esc(o)}</div></div>`;
       b.onclick = () => {
-        if (token !== sectionToken || questionIndex !== qi || q !== qs[qi] || !host.isConnected || !host.contains(b)) return;
+        if (token !== controlToken || section !== sectionToken || questionIndex !== qi || q !== qs[qi] || !host.isConnected || !host.contains(b)) return;
         picked = k;
         [...oBox.children].forEach((c, j) => c.style.background = j === k ? "var(--brand-soft)" : "");
         host.querySelector("#mxNext").disabled = false;
@@ -551,7 +558,7 @@
     });
     const next = host.querySelector("#mxNext");
     next.onclick = () => {
-      if (next.disabled || token !== sectionToken || questionIndex !== qi || !host.isConnected || !host.contains(next)) return;
+      if (next.disabled || token !== controlToken || section !== sectionToken || questionIndex !== qi || !host.isConnected || !host.contains(next) || host.querySelector("#mxNext") !== next) return;
       next.disabled = true;
       answers[questionIndex] = picked;
       qi++;
@@ -591,9 +598,11 @@
         <span class="hint" id="mxWC" style="margin:0">0 词</span>
         <button class="btn btn-primary" id="mxSubmitSec">提交本节（写作）</button>
       </div>`;
+    const section = sectionToken;
     const token = sectionShell(host, ctx, inner);
     const ta = host.querySelector("#mxWrite");
     ta.addEventListener("input", () => {
+      if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(ta) || host.querySelector("#mxWrite") !== ta) return;
       writeText = ta.value;
       host.querySelector("#mxWC").textContent = (writeText.trim().match(/\S+/g) || []).length + " 词";
     });
@@ -617,8 +626,10 @@
       <div style="margin-top:16px;display:flex;gap:8px">
         <button class="btn btn-primary" id="mxSubmitSec">提交本节（口语）</button>
       </div>`;
+    const section = sectionToken;
     const token = sectionShell(host, ctx, inner);
     host.querySelectorAll("[data-mxdone]").forEach(b => b.onclick = () => {
+      if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(b)) return;
       const k = +b.dataset.mxdone;
       if (speakDone <= k) speakDone = k + 1;
       b.textContent = "✓ 已完成"; b.classList.remove("btn-primary");

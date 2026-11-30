@@ -779,7 +779,6 @@ table.tbl tr:hover td{background:var(--panel-2)}
   .home-banner .banner-acts{width:100%;justify-content:flex-start}
   #sandboxBanner{gap:8px;padding:12px 14px;margin-bottom:8px}
   #sandboxBanner .banner-main{min-width:0}
-  #sandboxBanner .banner-body{display:none}
   #sandboxBanner .banner-acts{width:100%;gap:6px}
   .coverage-row{grid-template-columns:1fr}
   .mx-sections{grid-template-columns:1fr 1fr}
@@ -16033,13 +16032,13 @@ window.LD_PATH = [
         ${dueReminder()}
         ${contentPackBanner()}
         ${backupReminder()}
-        ${sandboxBanner()}
 
         ${fw ? LD.FirstWeek.render(fw.plan, {
           id: "homeFirstWeek",
           title: "今日任务",
           subtitle: `按每日约 ${fw.daily} 分钟安排`
         }) : ""}
+        ${sandboxBanner()}
         ${dailyCardsHtml()}
 
         ${examDate ? `<div class="home-exam card">
@@ -23029,7 +23028,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   let deadline = 0;        // 考试模式的截止时间戳
   let rdFilter = { lv: "all", len: "all" };
   let rdTick = null;
-  let renderToken = 0;
+  let renderToken = 0, paperRenderToken = 0;
 
   const words = p => (p.paras || []).reduce((a, x) => a + String(x.de || "").split(/\s+/).filter(Boolean).length, 0);
   /* 建议用时：读约 90 词/分钟，题目约 40 秒/题，向上取整到分钟 */
@@ -23223,6 +23222,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 
   /* ---------- 试卷页 ---------- */
   function renderPaper(host, ctx) {
+    const token = ++paperRenderToken;
     const p = cur;
     const total = p.headings.length + p.tfng.length + p.mcq.length;
     const sc = scoreOf(p);
@@ -23317,7 +23317,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     }
     host.querySelector("#resetBtn").onclick = () => { startPaper(); renderPaper(host, ctx); };
     const sb = host.querySelector("#submitBtn");
-    if (sb) sb.onclick = () => submit(host, ctx);
+    if (sb) sb.onclick = () => submit(host, ctx, p.id, token, sb);
 
     // 绑定题型控件
     host.querySelectorAll("[data-h]").forEach(sel => sel.onchange = () => {
@@ -23400,9 +23400,10 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   const mark = ok => `<span style="margin-left:8px;color:${ok ? "var(--ok)" : "var(--danger)"};font-weight:700">${ok ? "✓" : "✕"}</span>`;
 
   /* ---------- 批改 ---------- */
-  function submit(host, ctx) {
+  function submit(host, ctx, paperId, token, button) {
     const p = cur;
-    if (!p || submitted) return;
+    if (!p || submitted || token !== paperRenderToken || p.id !== paperId ||
+        !host.isConnected || !button || !host.contains(button) || host.querySelector("#submitBtn") !== button) return;
     const sc = scoreOf(p);
     if (!sc.total) { toast("这篇短文没有可提交的题目", "err"); return; }
     if (!sc.answered) { toast("至少回答一题再提交；空卷不会记入任务完成", "err"); return; }
@@ -23652,6 +23653,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   /* 模型生成的报告字段与用户口语转写都进 HTML，一律转义（2026-11-18 修复 S2） */
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   let mode = "aps", list = [], idx = 0, answers = [], curQ = null, t0 = 0;
+  let sessionMode = null;
   let routeToken = 0, evaluationPending = false, questionToken = 0, interviewStage = "intro";
 
   const Mod = {
@@ -23677,7 +23679,14 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <div id="stage"></div>
         <div id="history"></div>`;
 
-      [...host.querySelectorAll("[data-m]")].forEach(c => c.onclick = () => { mode = c.dataset.m; paintHome(host, ctx); });
+      [...host.querySelectorAll("[data-m]")].forEach(c => c.onclick = () => {
+        if (interviewStage === "active" || interviewStage === "pending-evaluation") {
+          toast("面试进行中，类型已锁定", "info");
+          return;
+        }
+        mode = c.dataset.m;
+        paintHome(host, ctx);
+      });
       const startBtn = host.querySelector("#startBtn");
       const token = routeToken;
       startBtn.onclick = () => {
@@ -23688,10 +23697,10 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     }
   };
 
-  function bank() {
+  function bank(modeValue = mode) {
     const B = window.LD_INTERVIEW_BANK || [];
-    if (mode === "mix") return [...B.filter(x => x.role === "aps").slice(0, 3), ...B.filter(x => x.role === "zulassung").slice(0, 2)];
-    return B.filter(x => x.role === mode);
+    if (modeValue === "mix") return [...B.filter(x => x.role === "aps").slice(0, 3), ...B.filter(x => x.role === "zulassung").slice(0, 2)];
+    return B.filter(x => x.role === modeValue);
   }
 
   function paintHome(host, ctx) {
@@ -23718,7 +23727,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   function start(host, ctx) {
     if (evaluationPending || (interviewStage !== "intro" && interviewStage !== "finished") || !host.isConnected) return;
     interviewStage = "active";
-    list = bank().slice(0, 5);
+    sessionMode = mode;
+    list = bank(sessionMode).slice(0, 5);
     idx = 0; answers = []; t0 = Date.now();
     paintQuestion(host, ctx);
   }
@@ -23820,7 +23830,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     interviewStage = "pending-evaluation";
     const token = routeToken;
     const evaluationItems = answers.slice();
-    const evaluationMode = mode;
+    const evaluationMode = sessionMode || mode;
     evaluationPending = true;
     const startBtn = host.querySelector("#startBtn");
     if (startBtn) startBtn.disabled = true;
@@ -23948,6 +23958,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   let timerHandle = null, timerTick = null, deadline = 0, timerHost = null;
   let result = null;
   let sectionFinishing = false, sectionToken = 0;
+  // sectionToken 标识一整节；controlToken 标识每一次实际渲染，防止保留的旧控件操作新题。
+  let controlToken = 0;
 
   const Mod = {
     title: "TestDaF 全真模考",
@@ -23987,6 +23999,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 
   /* ============ 首页 / 历史 ============ */
   function paintIntro(host, ctx) {
+    const token = ++controlToken;
     const hist = (S().mockexams || []).slice(0, 6);
     const secs = activeSections();
     const def = examDef(examId);
@@ -24039,14 +24052,14 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           <div class="empty"><div class="big">◷</div><strong>还没有模考记录</strong><p>完成一次整卷后，这里会保存四节正确率与 TDN 估分。</p></div>
         </div>`}`;
     const start = host.querySelector("#mxStart");
-    const token = sectionToken;
     start.onclick = () => {
-      if (token !== sectionToken || stage !== "intro" || !host.isConnected || !host.contains(start)) return;
+      if (token !== controlToken || stage !== "intro" || !host.isConnected || !host.contains(start) || host.querySelector("#mxStart") !== start) return;
       secIdx = 0;
       startSection(host, ctx);
     };
     const examSel = host.querySelector("#mxExam");
     if (examSel) examSel.onchange = () => {
+      if (token !== controlToken || stage !== "intro" || !host.isConnected || !host.contains(examSel) || host.querySelector("#mxExam") !== examSel) return;
       examId = examSel.value;
       // 切考试即重绘首页：时长、说明、历史筛选与资料库定位一起更新
       paintIntro(host, ctx);
@@ -24240,7 +24253,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       if (left <= 0) {
         stopTimer();
         const host = (timerHost && document.contains(timerHost)) ? timerHost : null;
-        if (host) finishSection(host, null, true, token);
+        if (host) finishSection(host, null, true, token, controlToken);
       }
     };
     timerTick();
@@ -24251,7 +24264,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 
   function sectionShell(host, ctx, inner) {
     const sec = activeSections()[secIdx];
-    const token = sectionToken;
+    const section = sectionToken;
+    const token = ++controlToken;
     host.innerHTML = `
       <div class="page-head" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <div><h1 style="font-size:19px">${window.LD.icon(sec.ic)} 第 ${secIdx + 1}/4 节 · ${sec.nm}</h1>
@@ -24265,22 +24279,25 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     const skip = host.querySelector("#mxSkip");
     skip.onclick = e => {
       if (skip.disabled || (e && e.detail > 1)) return;
+      if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(skip) || host.querySelector("#mxSkip") !== skip) return;
       skip.disabled = true;
-      finishSection(host, ctx, false, token);
+      finishSection(host, ctx, false, section, token);
     };
     return token;
   }
 
   function bindSectionSubmit(host, ctx, token) {
+    const section = sectionToken;
     const submit = host.querySelector("#mxSubmitSec");
     if (submit) submit.onclick = e => {
       if (e && e.detail > 1) return;
-      finishSection(host, ctx, false, token);
+      if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(submit) || host.querySelector("#mxSubmitSec") !== submit) return;
+      finishSection(host, ctx, false, section, token);
     };
   }
 
-  function finishSection(host, ctx, auto, token) {
-    if (token !== sectionToken || sectionFinishing) return;
+  function finishSection(host, ctx, auto, token, control) {
+    if (token !== sectionToken || sectionFinishing || (control != null && control !== controlToken)) return;
     sectionFinishing = true;
     stopTimer();
     const sec = activeSections()[secIdx];
@@ -24391,8 +24408,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   function paintQuiz(host, ctx) {
-    const token = sectionToken;
-    if (qi >= qs.length) return finishSection(host, ctx, false, token);
+    const section = sectionToken;
+    if (qi >= qs.length) return finishSection(host, ctx, false, section, controlToken);
     const questionIndex = qi;
     const q = qs[questionIndex];
     const inner = `
@@ -24415,7 +24432,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <button class="btn btn-primary" id="mxNext" disabled>下一题</button>
         <button class="btn" id="mxSubmitSec">提前交本节</button>
       </div>`;
-    sectionShell(host, ctx, inner);
+    const token = sectionShell(host, ctx, inner);
     const play = host.querySelector("#mxPlay");
     if (play) play.onclick = () => {
       if (!q.audioUrl || !/^https?:$/.test(location.protocol)) return window.LD.SpeechUtil.say(q.audio || q.why.replace(/^原句：/, ""), 0.95);
@@ -24437,7 +24454,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       b.className = "list-item"; b.style.cursor = "pointer";
       b.innerHTML = `<div class="main"><div class="t1">${String.fromCharCode(65 + k)}. ${esc(o)}</div></div>`;
       b.onclick = () => {
-        if (token !== sectionToken || questionIndex !== qi || q !== qs[qi] || !host.isConnected || !host.contains(b)) return;
+        if (token !== controlToken || section !== sectionToken || questionIndex !== qi || q !== qs[qi] || !host.isConnected || !host.contains(b)) return;
         picked = k;
         [...oBox.children].forEach((c, j) => c.style.background = j === k ? "var(--brand-soft)" : "");
         host.querySelector("#mxNext").disabled = false;
@@ -24446,7 +24463,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     });
     const next = host.querySelector("#mxNext");
     next.onclick = () => {
-      if (next.disabled || token !== sectionToken || questionIndex !== qi || !host.isConnected || !host.contains(next)) return;
+      if (next.disabled || token !== controlToken || section !== sectionToken || questionIndex !== qi || !host.isConnected || !host.contains(next) || host.querySelector("#mxNext") !== next) return;
       next.disabled = true;
       answers[questionIndex] = picked;
       qi++;
@@ -24486,9 +24503,11 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <span class="hint" id="mxWC" style="margin:0">0 词</span>
         <button class="btn btn-primary" id="mxSubmitSec">提交本节（写作）</button>
       </div>`;
+    const section = sectionToken;
     const token = sectionShell(host, ctx, inner);
     const ta = host.querySelector("#mxWrite");
     ta.addEventListener("input", () => {
+      if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(ta) || host.querySelector("#mxWrite") !== ta) return;
       writeText = ta.value;
       host.querySelector("#mxWC").textContent = (writeText.trim().match(/\S+/g) || []).length + " 词";
     });
@@ -24512,8 +24531,10 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       <div style="margin-top:16px;display:flex;gap:8px">
         <button class="btn btn-primary" id="mxSubmitSec">提交本节（口语）</button>
       </div>`;
+    const section = sectionToken;
     const token = sectionShell(host, ctx, inner);
     host.querySelectorAll("[data-mxdone]").forEach(b => b.onclick = () => {
+      if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(b)) return;
       const k = +b.dataset.mxdone;
       if (speakDone <= k) speakDone = k + 1;
       b.textContent = "✓ 已完成"; b.classList.remove("btn-primary");

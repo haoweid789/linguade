@@ -413,13 +413,13 @@
         ${dueReminder()}
         ${contentPackBanner()}
         ${backupReminder()}
-        ${sandboxBanner()}
 
         ${fw ? LD.FirstWeek.render(fw.plan, {
           id: "homeFirstWeek",
           title: "今日任务",
           subtitle: `按每日约 ${fw.daily} 分钟安排`
         }) : ""}
+        ${sandboxBanner()}
         ${dailyCardsHtml()}
 
         ${examDate ? `<div class="home-exam card">

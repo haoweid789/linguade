@@ -29,6 +29,35 @@ def test_sandbox_banner_absent_before_diagnosis(dist_page):
     assert dist_page.locator("#sandboxBanner").count() == 0
 
 
+def test_sandbox_banner_follows_first_week_and_precedes_daily_cards(dist_page):
+    _open_diagnosed_home(dist_page)
+    order = dist_page.evaluate("""() => {
+        const view = document.getElementById('view');
+        const firstWeek = view.querySelector('#homeFirstWeek');
+        const sandbox = view.querySelector('#sandboxBanner');
+        const daily = view.querySelector('#dailySentCard');
+        const legacyBanners = ['dueBanner', 'packBanner', 'backupBanner']
+            .map(id => view.querySelector('#' + id)).filter(Boolean);
+        return {
+            firstWeek: !!firstWeek,
+            sandbox: !!sandbox,
+            daily: !!daily,
+            legacyBefore: legacyBanners.every(el =>
+                !!(el.compareDocumentPosition(firstWeek) & Node.DOCUMENT_POSITION_FOLLOWING)),
+            sandboxAfter: !!(firstWeek.compareDocumentPosition(sandbox) & Node.DOCUMENT_POSITION_FOLLOWING),
+            sandboxBeforeDaily: !!(sandbox.compareDocumentPosition(daily) & Node.DOCUMENT_POSITION_FOLLOWING)
+        };
+    }""")
+    assert order == {
+        "firstWeek": True,
+        "sandbox": True,
+        "daily": True,
+        "legacyBefore": True,
+        "sandboxAfter": True,
+        "sandboxBeforeDaily": True,
+    }
+
+
 def test_sandbox_banner_stays_hidden_after_visit_and_reload(dist_page):
     _open_diagnosed_home(dist_page)
     assert dist_page.locator("#sandboxBanner").count() == 1
@@ -340,6 +369,38 @@ def test_reading_double_submit_records_once(page):
     })""") == {"log": before + 1, "sessions": 1, "times": 1}
 
 
+def test_reading_stale_submit_from_previous_paper_cannot_grade_current_paper(page):
+    page.evaluate("""() => {
+        LD.Store.s.log = []; LD.Store.s.sessions = []; LD.Store.s.readingDone = {};
+        LD.Store.save();
+        LD.router.go('reading');
+        document.querySelectorAll('[data-p]')[0].click();
+        let select = document.querySelector('[data-h]');
+        select.value = '0'; select.dispatchEvent(new Event('change'));
+        window.__staleReadingSubmit = document.querySelector('#submitBtn');
+        document.querySelector('#back').click();
+        document.querySelectorAll('[data-p]')[1].click();
+        select = document.querySelector('[data-h]');
+        select.value = '0'; select.dispatchEvent(new Event('change'));
+    }""")
+    current_title = page.locator("#view h1").inner_text()
+    before = page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        sessions: LD.Store.s.sessions.length,
+        readingDone: JSON.stringify(LD.Store.s.readingDone)
+    })""")
+
+    page.evaluate("() => window.__staleReadingSubmit.click()")
+
+    assert page.locator("#view h1").inner_text() == current_title
+    assert page.locator("#submitBtn").is_enabled()
+    assert page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        sessions: LD.Store.s.sessions.length,
+        readingDone: JSON.stringify(LD.Store.s.readingDone)
+    })""") == before
+
+
 @pytest.mark.parametrize("llm", [False, True], ids=["local", "llm"])
 def test_writing_submit_burst_records_once(page, llm):
     page.evaluate("""llm => {
@@ -480,6 +541,45 @@ def test_mockexam_stale_option_cannot_enable_current_next(page):
     page.evaluate("() => window.__staleMockexamOption.click()")
     assert page.locator("#mxNext").is_disabled()
     assert "第 2 /" in page.locator("#view").inner_text()
+
+
+@pytest.mark.parametrize("selector", ["#mxSkip", "#mxSubmitSec"])
+def test_mockexam_stale_question_control_cannot_finish_later_question(page, selector):
+    page.evaluate("""selector => {
+        LD.Store.s.log = []; LD.Store.s.sessions = []; LD.Store.save();
+        LD.router.go('mockexam');
+        document.querySelector('#mxStart').click();
+        window.__staleMockexamQuestionControl = document.querySelector(selector);
+    }""", selector)
+    page.locator("#mxOpts .list-item").first.click()
+    page.locator("#mxNext").click()
+    assert "第 2 /" in page.locator("#view").inner_text()
+    before = page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        sessions: LD.Store.s.sessions.length
+    })""")
+
+    page.evaluate("() => window.__staleMockexamQuestionControl.click()")
+
+    assert "第 2 /" in page.locator("#view").inner_text()
+    assert page.evaluate("""() => ({
+        log: LD.Store.s.log.length,
+        sessions: LD.Store.s.sessions.length
+    })""") == before
+
+
+def test_mockexam_stale_intro_select_cannot_repaint_active_exam(page):
+    page.evaluate("""() => {
+        LD.router.go('mockexam');
+        window.__staleMockexamSelect = document.querySelector('#mxExam');
+        document.querySelector('#mxStart').click();
+        const select = window.__staleMockexamSelect;
+        select.value = 'GOETHE_B1';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+    }""")
+    assert page.locator("#mxStart").count() == 0
+    assert page.locator("#mxExam").count() == 0
+    assert "第 1 /" in page.locator("#view").inner_text()
 
 
 @pytest.mark.parametrize("section,selector", [
@@ -701,6 +801,24 @@ def test_interview_evaluation_uses_answer_and_mode_snapshot(page):
     assert rec["count"] == 5
     assert len(rec["items"]) == 5
     assert page.locator("#startBtn").is_enabled()
+
+
+def test_interview_mode_chip_cannot_change_active_session(page):
+    _defer_interview_evaluations(page)
+    page.locator("#startBtn").click()
+    page.locator('[data-m="zulassung"]').click()
+    assert "active" in page.locator('[data-m="aps"]').get_attribute("class")
+    assert "active" not in page.locator('[data-m="zulassung"]').get_attribute("class")
+
+    for _ in range(5):
+        page.locator("#giveup").click()
+    page.wait_for_function("() => window.__ivEvaluations.length === 1")
+    page.evaluate("(report) => window.__ivEvaluations[0].resolve(report)", _interview_report(84))
+    page.wait_for_function("() => LD.Store.s.interviews.length === 1")
+
+    rec = page.evaluate("() => LD.Store.s.interviews[0]")
+    assert rec["mode"] == "aps"
+    assert "APS 面谈" in page.locator("#stage").inner_text()
 
 
 def test_interview_restart_invalidates_old_evaluation(page):
