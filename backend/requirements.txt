@@ -1,0 +1,12 @@
+# 2026-11-18 修复 M4：全部钉精确版本（与 .venv 实测一致），保证构建可复现。
+# 升级时应逐项评估并更新此处，不使用 >=（否则上游投毒/回归会直接进生产镜像）。
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+sqlalchemy[asyncio]==2.1.6
+asyncpg==0.32.0          # RDS for PostgreSQL 驱动（生产）
+aiosqlite==0.22.1        # 本地开发默认 SQLite
+pydantic==2.14.1
+pydantic-settings==2.16.1
+redis==8.1.0
+httpx==0.28.1
+python-multipart==0.0.32

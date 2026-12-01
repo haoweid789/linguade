@@ -1,0 +1,66 @@
+"""Pydantic 请求 / 响应模型"""
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+
+class SyncPayload(BaseModel):
+    open_id: str = Field(min_length=6, max_length=64)
+    profile: dict = {}
+    ability: dict = {}
+    log: list[dict] = []
+    snapshot: dict = {}   # 全量学习快照（前端剔除凭据后上传，供跨设备恢复）
+    base_revision: str = Field(default="", max_length=100)
+
+
+class ChatTurn(BaseModel):
+    open_id: str
+    scene_id: str = "aps"
+    history: list[dict] = []
+    text: str = Field(min_length=1, max_length=2000)
+    persona: str = ""            # 对话室人设：strict / buddy / slow / travel（可选）
+
+
+class TranslateReq(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+class CorrectReq(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class AnswerIn(BaseModel):
+    open_id: str
+    module: str
+    item: str = ""
+    ok: bool
+    ms: int = 0
+    detail: dict = {}
+
+
+class InterviewEvalReq(BaseModel):
+    open_id: str
+    items: list[dict]  # [{q, a}]
+
+
+class PhonemeAssessReq(BaseModel):
+    """音素级发音评估（3.7.0 可选通道）：默认 rule，配好后走 acoustic"""
+    open_id: str = Field(min_length=6, max_length=64)
+    ref: str = Field(min_length=1, max_length=2000)
+    hyp: str = Field(min_length=1, max_length=2000)
+    meta: dict = {}
+
+
+class KTPredictReq(BaseModel):
+    """知识追踪预测（3.7.0 可选通道）：默认 bkt，配好后走 dkt"""
+    open_id: str = Field(min_length=6, max_length=64)
+    skill: str = Field(min_length=1, max_length=120)
+    history: list[dict] = []   # [{ok: bool}, ...]
+
+
+class RoundSyncIn(BaseModel):
+    """单词轮次进度（2026-11-18）：按 open_id + module + round_id upsert。"""
+    open_id: str = Field(min_length=6, max_length=64)
+    round_id: str = Field(min_length=1, max_length=40)
+    module: str = Field(default="vocab", max_length=24)
+    payload: dict = {}
