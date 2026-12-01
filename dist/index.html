@@ -14210,12 +14210,12 @@ window.LD_PATH = [
         const reader = new FileReader();
         reader.onload = () => {
           const r = LD.Store.importData(String(reader.result || ""), kind);
-          if (!r.ok) { toast(r.error || "导入失败", "err"); return; }
+          if (!r.ok) { toast("导入没有完成：请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。", "err"); return; }
           if (r.kind === "tsv") toast(`已导入 ${r.imported} 个生词`, "ok");
           else { toast("数据已恢复，正在刷新……", "ok"); setTimeout(() => location.reload(), 600); }
           importFile.value = "";
         };
-        reader.onerror = () => toast("文件读取失败", "err");
+        reader.onerror = () => toast("导入没有完成：请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。", "err");
         reader.readAsText(f, "utf-8");
       };
     }
@@ -14232,7 +14232,7 @@ window.LD_PATH = [
         if (!confirm(`云端与本机会合并：新增 ${merged.stats.added} 条 · 更新 ${merged.stats.updated} 条。\n\n本机设置与设备标识保留，任何一侧的学习记录都不会被删除。继续？`)) return;
         if (LD.Store.restoreSnapshot(merged.state)) { toast("已合并云端数据，正在刷新……", "ok"); setTimeout(() => location.reload(), 600); }
         else toast("快照格式异常，合并失败", "err");
-      }).catch(e => { pullBtn.disabled = false; toast("恢复失败：" + e.message, "err"); });
+      }).catch(() => { pullBtn.disabled = false; toast("云端恢复没有完成：请检查网络和后端配置，或改用「恢复本地快照」。本机学习记录未被删除。", "err"); });
     };
 
     document.getElementById("exportBtn").onclick = () => {
@@ -14272,7 +14272,7 @@ window.LD_PATH = [
           else toast(`已导入 ${r.added} 词（跳过 ${r.skipped} 重复）`, "ok");
           lxYamlFile.value = "";
         };
-        reader.onerror = () => toast("文件读取失败", "err");
+        reader.onerror = () => toast("导入没有完成：请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。", "err");
         reader.readAsText(f, "utf-8");
       };
     }
@@ -14993,7 +14993,7 @@ window.LD_PATH = [
         scene: opts.scene || opts.module || ""
       });
       if (item) toast(`已收藏「${item.de}」${hit && hit.zh ? " · " + hit.zh : ""}到生词本`, "ok");
-      else toast("收藏失败", "err");
+      else toast("收藏没有完成：请检查浏览器存储权限后重试；词条仍可继续查看。", "err");
       return;
     }
     openCard(sp, word, opts);
@@ -15048,7 +15048,7 @@ window.LD_PATH = [
     const acts = pop.querySelector("#ldWordActs");
     if (!rec) {
       if (meta) meta.textContent = "词库未收录";
-      if (body) body.innerHTML = `<div class="hint" style="margin:0">${LD.LLM && LD.LLM.ready() ? "AI 释义暂不可用，可稍后再试。" : "配置直连大模型后可查 AI 释义；也可以先加入生词本。"}</div>`;
+      if (body) body.innerHTML = `<div class="hint" style="margin:0">${LD.LLM && LD.LLM.ready() ? "AI 释义没有返回：请稍后再试，或先加入生词本。" : "配置直连大模型后可查 AI 释义；也可以先加入生词本。"}</div>`;
     } else {
       if (meta) meta.innerHTML = sourceTag(rec) + (rec.lvl ? ` <span class="tag">${esc(rec.lvl)}</span>` : "");
       const genCls = { der: "gen-m", die: "gen-f", das: "gen-n" }[String(rec.art || "").toLowerCase()] || "";
@@ -15069,13 +15069,13 @@ window.LD_PATH = [
         scene: (opts && (opts.module || opts.scene)) || ""
       });
       if (item) toast(`已收藏「${item.de}」到生词本`, "ok");
-      else toast("收藏失败", "err");
+      else toast("收藏没有完成：请检查浏览器存储权限后重试；词条仍可继续查看。", "err");
       closeCard();
     };
     const say = acts && acts.querySelector("#ldWordSay");
     if (say) say.onclick = () => {
       if (LD.SpeechUtil && LD.SpeechUtil.say) LD.SpeechUtil.say(rec && rec.de ? rec.de : word);
-      else toast("当前浏览器不支持发音", "err");
+      else toast("当前浏览器不支持发音：请换用 Chrome/Edge，或安装浏览器语音包后再试。", "err");
     };
   }
 
@@ -19309,7 +19309,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         host.querySelector("#trans").innerHTML = `<div class="hint">本地录音已完成。播放后可在下方手动填写识别文本进行评分。</div>${player}`;
         host.querySelector("#manualWrap").style.display = "block";
       }).catch(e => {
-        toast("录音处理失败：" + e.message, "err");
+        toast("录音没有保存成功：请检查麦克风权限后重新录音；也可以在下方手动输入文本完成评分。", "err");
         host.querySelector("#manualWrap").style.display = "block";
       }).finally(() => {
         stopUI(host);
@@ -19324,7 +19324,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       host.querySelector("#micHint").textContent = "正在本地录音（不会上传）；再次点击结束并回放。";
       setTimeout(() => { if (recording && localRec === h) toggleLocalCapture(host); }, 20000);
     }).catch(e => {
-      toast("无法访问麦克风：" + e.message, "err");
+      toast("麦克风没有打开：请在浏览器地址栏允许麦克风权限（https 或 localhost），或改用下方手动输入文本评分。", "err");
       host.querySelector("#manualWrap").style.display = "block";
     });
   }
@@ -19343,7 +19343,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       host.querySelector("#micHint").textContent = "正在录音（后端 Whisper 转写）……再次点击结束";
       setTimeout(() => { if (recording && mrec) stopWhisper(host); }, 20000);
     }).catch(e => {
-      toast("无法访问麦克风：" + e.message, "err");
+      toast("麦克风没有打开：请在浏览器地址栏允许麦克风权限（https 或 localhost），或改用下方手动输入文本评分。", "err");
       host.querySelector("#manualWrap").style.display = "block";
     });
   }
@@ -19357,7 +19357,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       .then(r => { stopUI(host); useText(host, r.text, Date.now() - startTime, 2, r.source === "asr-direct" ? "asr-direct" : "whisper"); })
       .catch(e => {
         stopUI(host);
-        toast("转写失败：" + e.message, "err");
+        toast("转写没有完成：请检查后端转写通道或稍后重试；也可以在下方手动输入文本完成评分。", "err");
         host.querySelector("#manualWrap").style.display = "block";
       });
   }
@@ -19386,7 +19386,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       }
       host.querySelector("#trans").innerHTML = `<div>${esc(finalTxt)}<span style="color:var(--text-3)">${esc(interim)}</span></div>`;
     };
-    rec.onerror = ev => { stopUI(host); toast("识别失败：" + ev.error, "err"); host.querySelector("#manualWrap").style.display = "block"; };
+    rec.onerror = () => { stopUI(host); toast("语音识别没有完成：请检查麦克风与网络后重试，或改用下方手动输入文本评分。", "err"); host.querySelector("#manualWrap").style.display = "block"; };
     rec.onend = () => { stopUI(host); const txt = finalTxt.trim(); if (txt) scoreIt(host, txt, Date.now() - startTime, pauses, "browser"); else toast("未识别到有效文本，本次不计分", "err"); };
     try {
       rec.start();
@@ -19394,7 +19394,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       const b = host.querySelector("#micBtn"); b.classList.add("recording"); b.textContent = "■";
       host.querySelector("#micHint").textContent = "正在聆听……再次点击结束";
       setTimeout(() => { if (recording && rec) { try { rec.stop(); } catch (e) { } } }, 20000);
-    } catch (e) { toast("无法启动麦克风：" + e.message, "err"); }
+    } catch (e) { toast("麦克风没能启动：请检查浏览器麦克风权限后重试，或在下方手动输入文本评分。", "err"); }
   }
 
   function stopUI(host) {
@@ -25345,7 +25345,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     out.innerHTML = `<div class="card card-pad"><div class="hint" style="margin:0">正在识别与批改……（视觉模型通常需要数秒）</div></div>`;
     window.LD.LLM.ocrGrade(imageDataUrl, mode, { level: S().profile.level })
       .then(r => { lastResult = r; paintResult(host, ctx, r, false); })
-      .catch(e => { out.innerHTML = `<div class="card card-pad" style="background:var(--danger-soft)">批改失败：${esc(e.message)}</div>`; })
+      .catch(() => { out.innerHTML = `<div class="card card-pad" style="background:var(--danger-soft)">批改没有完成：请检查识别通道配置或稍后重试；也可以按下方校正后的文本重新批改。</div>`; })
       .finally(() => { btn.disabled = false; });
   }
 
@@ -25355,7 +25355,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       out.innerHTML = `
         <div class="card card-pad" style="border-color:var(--accent)">
           <div style="font-weight:600;margin-bottom:6px">暂时无法批改</div>
-          <div class="hint" style="margin:0">${esc((r && r.message) || "未获得结果")}</div>
+          <div class="hint" style="margin:0">识别没有返回结果：请确认视觉通道已配置并稍后重试；也可以按下方文本框校正后重新批改。</div>
         </div>`;
       return;
     }
@@ -25446,7 +25446,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           comments: (r.comments || "") + "（已按你校正后的文本重新批改）"
         });
         paintResult(host, ctx, r2, true);
-      }).catch(e => toast("重批失败：" + e.message, "err")).finally(() => { rc.disabled = false; });
+      }).catch(() => toast("重新批改没有完成：请稍后重试，或检查网络后再次提交。", "err")).finally(() => { rc.disabled = false; });
     };
 
     const cw = host.querySelector("#ocrCopyWords");
@@ -26246,9 +26246,9 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         };
       });
       paint();
-    }).catch(e => {
-      statEl.textContent = "目录加载失败：" + e.message;
-      listEl.innerHTML = `<div class="empty"><div class="big">⚠</div><strong>读不到题目库</strong><p>${esc(e.message)}。请确认后端已启动且 LINGUADE_EXAM_TEXT_DIR 指向题目目录。</p></div>`;
+    }).catch(() => {
+      statEl.textContent = "读不到真题正文：请检查题目库目录";
+      listEl.innerHTML = `<div class="empty"><div class="big">⚠</div><strong>题目库暂不可用</strong><p>读不到真题正文。请确认题目库已随部署安装，并联系管理员检查题目库目录；你仍可使用内置练习与模考。</p></div>`;
     });
   }
 
@@ -26287,10 +26287,10 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       j.text = cleanText(j.text || "");           /* 去控制符 / PUA / 替换符 */
       cur = Object.assign(cur, j);
       paintDetail(host, ctx, cur);
-    }).catch(e => {
+    }).catch(() => {
       if (!cur || cur.id !== id) return;
       host.innerHTML = pageHead(id)
-        + `<div class="card card-pad" style="background:var(--danger-soft)">加载失败：${esc(e.message)}</div>`;
+        + `<div class="card card-pad" style="background:var(--danger-soft)">读不到真题正文。请确认题目库已随部署安装，并联系管理员检查题目库目录；你仍可使用内置练习与模考。</div>`;
       bindBack(host, ctx);
     });
   }

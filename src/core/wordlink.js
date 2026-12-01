@@ -58,7 +58,7 @@
         scene: opts.scene || opts.module || ""
       });
       if (item) toast(`已收藏「${item.de}」${hit && hit.zh ? " · " + hit.zh : ""}到生词本`, "ok");
-      else toast("收藏失败", "err");
+      else toast("收藏没有完成：请检查浏览器存储权限后重试；词条仍可继续查看。", "err");
       return;
     }
     openCard(sp, word, opts);
@@ -113,7 +113,7 @@
     const acts = pop.querySelector("#ldWordActs");
     if (!rec) {
       if (meta) meta.textContent = "词库未收录";
-      if (body) body.innerHTML = `<div class="hint" style="margin:0">${LD.LLM && LD.LLM.ready() ? "AI 释义暂不可用，可稍后再试。" : "配置直连大模型后可查 AI 释义；也可以先加入生词本。"}</div>`;
+      if (body) body.innerHTML = `<div class="hint" style="margin:0">${LD.LLM && LD.LLM.ready() ? "AI 释义没有返回：请稍后再试，或先加入生词本。" : "配置直连大模型后可查 AI 释义；也可以先加入生词本。"}</div>`;
     } else {
       if (meta) meta.innerHTML = sourceTag(rec) + (rec.lvl ? ` <span class="tag">${esc(rec.lvl)}</span>` : "");
       const genCls = { der: "gen-m", die: "gen-f", das: "gen-n" }[String(rec.art || "").toLowerCase()] || "";
@@ -134,13 +134,13 @@
         scene: (opts && (opts.module || opts.scene)) || ""
       });
       if (item) toast(`已收藏「${item.de}」到生词本`, "ok");
-      else toast("收藏失败", "err");
+      else toast("收藏没有完成：请检查浏览器存储权限后重试；词条仍可继续查看。", "err");
       closeCard();
     };
     const say = acts && acts.querySelector("#ldWordSay");
     if (say) say.onclick = () => {
       if (LD.SpeechUtil && LD.SpeechUtil.say) LD.SpeechUtil.say(rec && rec.de ? rec.de : word);
-      else toast("当前浏览器不支持发音", "err");
+      else toast("当前浏览器不支持发音：请换用 Chrome/Edge，或安装浏览器语音包后再试。", "err");
     };
   }
 

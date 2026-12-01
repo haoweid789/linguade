@@ -1,7 +1,21 @@
 import json
+import pathlib
 import random
 
 import pytest
+
+
+# ---- 边界兜底文案：技术错误改为「发生了什么 + 下一步」的可执行提示 ----
+
+_ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+IMPORT_FAILED = "导入没有完成：请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。"
+CLOUD_RESTORE_FAILED = "云端恢复没有完成：请检查网络和后端配置，或改用「恢复本地快照」。本机学习记录未被删除。"
+EXAM_TEXT_FAILED = "读不到真题正文。请确认题目库已随部署安装，并联系管理员检查题目库目录；你仍可使用内置练习与模考。"
+
+
+def _src_text(rel):
+    return (_ROOT / rel).read_text(encoding="utf-8")
 
 
 @pytest.fixture
@@ -1534,3 +1548,22 @@ def test_interview_rerender_stops_active_recorder_without_breaking_dictation(pag
     stops_before = page.evaluate("() => window.__ivStops")
     page.evaluate("() => LD.router.go('interview')")
     assert page.evaluate("() => window.__ivStops") > stops_before
+
+
+def test_boundary_copy_is_actionable():
+    """导入、云端恢复、真题正文的兜底文案必须存在源码中，且不得向用户暴露环境变量名。"""
+    ui = _src_text("src/core/ui.js")
+    exam = _src_text("src/core/examtext.js")
+    assert IMPORT_FAILED in ui
+    assert CLOUD_RESTORE_FAILED in ui
+    assert EXAM_TEXT_FAILED in exam
+    assert "LINGUADE_EXAM_TEXT_DIR" not in exam
+
+
+def test_boundary_modules_do_not_render_raw_error_details():
+    """语音、拍照批改、词条卡片的不可用态不得把底层错误对象文案直接渲染给用户。"""
+    for rel in ("src/modules/speech.js", "src/modules/ocrgrade.js", "src/core/wordlink.js"):
+        text = _src_text(rel)
+        assert "e.message" not in text, rel
+        assert "ev.error" not in text, rel
+        assert "r.message" not in text, rel

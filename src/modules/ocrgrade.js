@@ -137,7 +137,7 @@
     out.innerHTML = `<div class="card card-pad"><div class="hint" style="margin:0">正在识别与批改……（视觉模型通常需要数秒）</div></div>`;
     window.LD.LLM.ocrGrade(imageDataUrl, mode, { level: S().profile.level })
       .then(r => { lastResult = r; paintResult(host, ctx, r, false); })
-      .catch(e => { out.innerHTML = `<div class="card card-pad" style="background:var(--danger-soft)">批改失败：${esc(e.message)}</div>`; })
+      .catch(() => { out.innerHTML = `<div class="card card-pad" style="background:var(--danger-soft)">批改没有完成：请检查识别通道配置或稍后重试；也可以按下方校正后的文本重新批改。</div>`; })
       .finally(() => { btn.disabled = false; });
   }
 
@@ -147,7 +147,7 @@
       out.innerHTML = `
         <div class="card card-pad" style="border-color:var(--accent)">
           <div style="font-weight:600;margin-bottom:6px">暂时无法批改</div>
-          <div class="hint" style="margin:0">${esc((r && r.message) || "未获得结果")}</div>
+          <div class="hint" style="margin:0">识别没有返回结果：请确认视觉通道已配置并稍后重试；也可以按下方文本框校正后重新批改。</div>
         </div>`;
       return;
     }
@@ -238,7 +238,7 @@
           comments: (r.comments || "") + "（已按你校正后的文本重新批改）"
         });
         paintResult(host, ctx, r2, true);
-      }).catch(e => toast("重批失败：" + e.message, "err")).finally(() => { rc.disabled = false; });
+      }).catch(() => toast("重新批改没有完成：请稍后重试，或检查网络后再次提交。", "err")).finally(() => { rc.disabled = false; });
     };
 
     const cw = host.querySelector("#ocrCopyWords");

@@ -228,7 +228,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         host.querySelector("#trans").innerHTML = `<div class="hint">本地录音已完成。播放后可在下方手动填写识别文本进行评分。</div>${player}`;
         host.querySelector("#manualWrap").style.display = "block";
       }).catch(e => {
-        toast("录音处理失败：" + e.message, "err");
+        toast("录音没有保存成功：请检查麦克风权限后重新录音；也可以在下方手动输入文本完成评分。", "err");
         host.querySelector("#manualWrap").style.display = "block";
       }).finally(() => {
         stopUI(host);
@@ -243,7 +243,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       host.querySelector("#micHint").textContent = "正在本地录音（不会上传）；再次点击结束并回放。";
       setTimeout(() => { if (recording && localRec === h) toggleLocalCapture(host); }, 20000);
     }).catch(e => {
-      toast("无法访问麦克风：" + e.message, "err");
+      toast("麦克风没有打开：请在浏览器地址栏允许麦克风权限（https 或 localhost），或改用下方手动输入文本评分。", "err");
       host.querySelector("#manualWrap").style.display = "block";
     });
   }
@@ -262,7 +262,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       host.querySelector("#micHint").textContent = "正在录音（后端 Whisper 转写）……再次点击结束";
       setTimeout(() => { if (recording && mrec) stopWhisper(host); }, 20000);
     }).catch(e => {
-      toast("无法访问麦克风：" + e.message, "err");
+      toast("麦克风没有打开：请在浏览器地址栏允许麦克风权限（https 或 localhost），或改用下方手动输入文本评分。", "err");
       host.querySelector("#manualWrap").style.display = "block";
     });
   }
@@ -276,7 +276,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       .then(r => { stopUI(host); useText(host, r.text, Date.now() - startTime, 2, r.source === "asr-direct" ? "asr-direct" : "whisper"); })
       .catch(e => {
         stopUI(host);
-        toast("转写失败：" + e.message, "err");
+        toast("转写没有完成：请检查后端转写通道或稍后重试；也可以在下方手动输入文本完成评分。", "err");
         host.querySelector("#manualWrap").style.display = "block";
       });
   }
@@ -305,7 +305,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       }
       host.querySelector("#trans").innerHTML = `<div>${esc(finalTxt)}<span style="color:var(--text-3)">${esc(interim)}</span></div>`;
     };
-    rec.onerror = ev => { stopUI(host); toast("识别失败：" + ev.error, "err"); host.querySelector("#manualWrap").style.display = "block"; };
+    rec.onerror = () => { stopUI(host); toast("语音识别没有完成：请检查麦克风与网络后重试，或改用下方手动输入文本评分。", "err"); host.querySelector("#manualWrap").style.display = "block"; };
     rec.onend = () => { stopUI(host); const txt = finalTxt.trim(); if (txt) scoreIt(host, txt, Date.now() - startTime, pauses, "browser"); else toast("未识别到有效文本，本次不计分", "err"); };
     try {
       rec.start();
@@ -313,7 +313,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       const b = host.querySelector("#micBtn"); b.classList.add("recording"); b.textContent = "■";
       host.querySelector("#micHint").textContent = "正在聆听……再次点击结束";
       setTimeout(() => { if (recording && rec) { try { rec.stop(); } catch (e) { } } }, 20000);
-    } catch (e) { toast("无法启动麦克风：" + e.message, "err"); }
+    } catch (e) { toast("麦克风没能启动：请检查浏览器麦克风权限后重试，或在下方手动输入文本评分。", "err"); }
   }
 
   function stopUI(host) {

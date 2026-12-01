@@ -390,12 +390,12 @@
         const reader = new FileReader();
         reader.onload = () => {
           const r = LD.Store.importData(String(reader.result || ""), kind);
-          if (!r.ok) { toast(r.error || "导入失败", "err"); return; }
+          if (!r.ok) { toast("导入没有完成：请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。", "err"); return; }
           if (r.kind === "tsv") toast(`已导入 ${r.imported} 个生词`, "ok");
           else { toast("数据已恢复，正在刷新……", "ok"); setTimeout(() => location.reload(), 600); }
           importFile.value = "";
         };
-        reader.onerror = () => toast("文件读取失败", "err");
+        reader.onerror = () => toast("导入没有完成：请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。", "err");
         reader.readAsText(f, "utf-8");
       };
     }
@@ -412,7 +412,7 @@
         if (!confirm(`云端与本机会合并：新增 ${merged.stats.added} 条 · 更新 ${merged.stats.updated} 条。\n\n本机设置与设备标识保留，任何一侧的学习记录都不会被删除。继续？`)) return;
         if (LD.Store.restoreSnapshot(merged.state)) { toast("已合并云端数据，正在刷新……", "ok"); setTimeout(() => location.reload(), 600); }
         else toast("快照格式异常，合并失败", "err");
-      }).catch(e => { pullBtn.disabled = false; toast("恢复失败：" + e.message, "err"); });
+      }).catch(() => { pullBtn.disabled = false; toast("云端恢复没有完成：请检查网络和后端配置，或改用「恢复本地快照」。本机学习记录未被删除。", "err"); });
     };
 
     document.getElementById("exportBtn").onclick = () => {
@@ -452,7 +452,7 @@
           else toast(`已导入 ${r.added} 词（跳过 ${r.skipped} 重复）`, "ok");
           lxYamlFile.value = "";
         };
-        reader.onerror = () => toast("文件读取失败", "err");
+        reader.onerror = () => toast("导入没有完成：请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。", "err");
         reader.readAsText(f, "utf-8");
       };
     }

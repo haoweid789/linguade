@@ -135,9 +135,9 @@
         };
       });
       paint();
-    }).catch(e => {
-      statEl.textContent = "目录加载失败：" + e.message;
-      listEl.innerHTML = `<div class="empty"><div class="big">⚠</div><strong>读不到题目库</strong><p>${esc(e.message)}。请确认后端已启动且 LINGUADE_EXAM_TEXT_DIR 指向题目目录。</p></div>`;
+    }).catch(() => {
+      statEl.textContent = "读不到真题正文：请检查题目库目录";
+      listEl.innerHTML = `<div class="empty"><div class="big">⚠</div><strong>题目库暂不可用</strong><p>读不到真题正文。请确认题目库已随部署安装，并联系管理员检查题目库目录；你仍可使用内置练习与模考。</p></div>`;
     });
   }
 
@@ -176,10 +176,10 @@
       j.text = cleanText(j.text || "");           /* 去控制符 / PUA / 替换符 */
       cur = Object.assign(cur, j);
       paintDetail(host, ctx, cur);
-    }).catch(e => {
+    }).catch(() => {
       if (!cur || cur.id !== id) return;
       host.innerHTML = pageHead(id)
-        + `<div class="card card-pad" style="background:var(--danger-soft)">加载失败：${esc(e.message)}</div>`;
+        + `<div class="card card-pad" style="background:var(--danger-soft)">读不到真题正文。请确认题目库已随部署安装，并联系管理员检查题目库目录；你仍可使用内置练习与模考。</div>`;
       bindBack(host, ctx);
     });
   }
