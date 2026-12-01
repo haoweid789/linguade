@@ -89,6 +89,13 @@
     });
   }
 
+  /* 启动反馈：只写真实阶段文案，不制造假等待。加载态由 index.html 内联在 #view 内，
+     路由首次渲染会替换其内容；这里按 id 取元素，取不到就是已被替换，静默跳过。 */
+  function setBootStatus(text) {
+    const el = document.getElementById("bootStatus");
+    if (el) el.textContent = text;
+  }
+
   function bootApp() {
     /* 启动合并后的反馈：reload 前写入的标记在这里消费，只提示一次 */
     try {
@@ -127,14 +134,20 @@
     /* 初始路由：优先取 hash 深链（#/vocab 直达单词页），未诊断时仍强制入学测试 */
     const initial = LD.router.routeFromHash();
     LD.router.go(LD.Store.s.diagnosed ? (initial || "home") : "diagnose");
+    /* 防御：路由渲染通常已换掉 #view 内容；若模块未清理，则在此移除加载态。 */
+    const loader = document.getElementById("bootLoader");
+    if (loader) loader.remove();
   }
 
   window.addEventListener("DOMContentLoaded", async () => {
+    setBootStatus("检查本机学习记录…");
     if (LD.Store.hydrate) await LD.Store.hydrate();
     // 部署形态需登录；file:// 单文件版与纯静态托管由 guard 直接放行
     const ok = LD.Auth ? await LD.Auth.guard() : true;
     if (!ok) return;
+    setBootStatus("恢复云端进度…");
     await restoreFromCloud();
+    setBootStatus("加载离线词库与模块…");
     bootApp();
   });
 

@@ -736,6 +736,14 @@ table.tbl tr:hover td{background:var(--panel-2)}
 @keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 #view.view-enter{animation:viewIn var(--dur-2) var(--ease-ui)}
 
+/* ---------- 启动反馈：真实阶段文案由 main.js 写入，路由渲染后移除 ----------
+   脉冲动画沿用全局 prefers-reduced-motion 规则（时长归零、仅一次）。 */
+@keyframes bootPulse{0%,100%{opacity:.45}50%{opacity:1}}
+.boot-loader{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:50vh;padding:32px 16px;text-align:center;color:var(--text-2)}
+.boot-loader .boot-mark{font-size:32px;line-height:1;color:var(--brand);animation:bootPulse 1.4s var(--ease-ui) infinite}
+.boot-loader .boot-title{font-size:18px;font-weight:700;color:var(--text)}
+.boot-loader .boot-status{font-size:12.5px;color:var(--text-3)}
+
 /* ---------- 可读性下限 ---------- */
 .hint{font-size:12.5px}
 .nav-group-title{font-size:12px}
@@ -1215,7 +1223,13 @@ body.learn-sheet-open{overflow:hidden}
     </nav>
 
     <!--pnid:GAtx69Ww4E1WUp087HV0P5--><!-- 主内容 -->
-    <main data-page-node-id="pwF4atjCea12TlEn1pLHpl" class="content" id="view" tabindex="-1"></main>
+    <main data-page-node-id="pwF4atjCea12TlEn1pLHpl" class="content" id="view" tabindex="-1">
+      <div class="boot-loader" id="bootLoader" role="status" aria-live="polite">
+        <span class="boot-mark" aria-hidden="true">◐</span>
+        <span class="boot-title">LinguaDE</span>
+        <span class="boot-status" id="bootStatus">正在启动…</span>
+      </div>
+    </main>
   </div>
 
   <!-- 本地存储写满的持久横幅（H6）：save() 失败时由 ui.js 显示，导出后自动消失 -->
@@ -1478,6 +1492,7 @@ body.learn-sheet-open{overflow:hidden}
         <input id="cfgSerif" type="checkbox" style="width:auto">
         <label for="cfgSerif" style="margin:0;font-size:12.5px;color:var(--text-2)">阅读页正文用衬线字体（印刷品质感 · 实验性）</label>
       </div>
+      <div class="hint" id="dataFreedomHint">数据属于你：学习档案默认只存本机，可随时导出 JSON；词库支持 Anki TSV，阶段报告支持 Markdown。换设备或换工具都能带走。</div>
       <div data-page-node-id="jKjK4oe1QTyOwue4cahgBm" class="btn-row">
         <button data-page-node-id="F5SaaqMlOsnRbY3j1FjZLC" class="btn btn-ghost" id="exportBtn"><!--pnid:NfnUplNmwQXXJZdGfL9HHU-->导出学习数据</button>
         <button class="btn btn-ghost" id="restoreLocalBackupBtn">恢复本地快照</button>
@@ -26956,6 +26971,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     });
   }
 
+  /* 启动反馈：只写真实阶段文案，不制造假等待。加载态由 index.html 内联在 #view 内，
+     路由首次渲染会替换其内容；这里按 id 取元素，取不到就是已被替换，静默跳过。 */
+  function setBootStatus(text) {
+    const el = document.getElementById("bootStatus");
+    if (el) el.textContent = text;
+  }
+
   function bootApp() {
     /* 启动合并后的反馈：reload 前写入的标记在这里消费，只提示一次 */
     try {
@@ -26994,14 +27016,20 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     /* 初始路由：优先取 hash 深链（#/vocab 直达单词页），未诊断时仍强制入学测试 */
     const initial = LD.router.routeFromHash();
     LD.router.go(LD.Store.s.diagnosed ? (initial || "home") : "diagnose");
+    /* 防御：路由渲染通常已换掉 #view 内容；若模块未清理，则在此移除加载态。 */
+    const loader = document.getElementById("bootLoader");
+    if (loader) loader.remove();
   }
 
   window.addEventListener("DOMContentLoaded", async () => {
+    setBootStatus("检查本机学习记录…");
     if (LD.Store.hydrate) await LD.Store.hydrate();
     // 部署形态需登录；file:// 单文件版与纯静态托管由 guard 直接放行
     const ok = LD.Auth ? await LD.Auth.guard() : true;
     if (!ok) return;
+    setBootStatus("恢复云端进度…");
     await restoreFromCloud();
+    setBootStatus("加载离线词库与模块…");
     bootApp();
   });
 

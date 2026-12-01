@@ -64,7 +64,13 @@
     </nav>
 
     <!--pnid:GAtx69Ww4E1WUp087HV0P5--><!-- 主内容 -->
-    <main data-page-node-id="pwF4atjCea12TlEn1pLHpl" class="content" id="view" tabindex="-1"></main>
+    <main data-page-node-id="pwF4atjCea12TlEn1pLHpl" class="content" id="view" tabindex="-1">
+      <div class="boot-loader" id="bootLoader" role="status" aria-live="polite">
+        <span class="boot-mark" aria-hidden="true">◐</span>
+        <span class="boot-title">LinguaDE</span>
+        <span class="boot-status" id="bootStatus">正在启动…</span>
+      </div>
+    </main>
   </div>
 
   <!-- 本地存储写满的持久横幅（H6）：save() 失败时由 ui.js 显示，导出后自动消失 -->
@@ -327,6 +333,7 @@
         <input id="cfgSerif" type="checkbox" style="width:auto">
         <label for="cfgSerif" style="margin:0;font-size:12.5px;color:var(--text-2)">阅读页正文用衬线字体（印刷品质感 · 实验性）</label>
       </div>
+      <div class="hint" id="dataFreedomHint">数据属于你：学习档案默认只存本机，可随时导出 JSON；词库支持 Anki TSV，阶段报告支持 Markdown。换设备或换工具都能带走。</div>
       <div data-page-node-id="jKjK4oe1QTyOwue4cahgBm" class="btn-row">
         <button data-page-node-id="F5SaaqMlOsnRbY3j1FjZLC" class="btn btn-ghost" id="exportBtn"><!--pnid:NfnUplNmwQXXJZdGfL9HHU-->导出学习数据</button>
         <button class="btn btn-ghost" id="restoreLocalBackupBtn">恢复本地快照</button>

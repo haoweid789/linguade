@@ -725,6 +725,14 @@ table.tbl tr:hover td{background:var(--panel-2)}
 @keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 #view.view-enter{animation:viewIn var(--dur-2) var(--ease-ui)}
 
+/* ---------- 启动反馈：真实阶段文案由 main.js 写入，路由渲染后移除 ----------
+   脉冲动画沿用全局 prefers-reduced-motion 规则（时长归零、仅一次）。 */
+@keyframes bootPulse{0%,100%{opacity:.45}50%{opacity:1}}
+.boot-loader{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:50vh;padding:32px 16px;text-align:center;color:var(--text-2)}
+.boot-loader .boot-mark{font-size:32px;line-height:1;color:var(--brand);animation:bootPulse 1.4s var(--ease-ui) infinite}
+.boot-loader .boot-title{font-size:18px;font-weight:700;color:var(--text)}
+.boot-loader .boot-status{font-size:12.5px;color:var(--text-3)}
+
 /* ---------- 可读性下限 ---------- */
 .hint{font-size:12.5px}
 .nav-group-title{font-size:12px}

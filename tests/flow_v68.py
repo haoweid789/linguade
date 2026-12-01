@@ -1,6 +1,7 @@
 import json
 import pathlib
 import random
+import re
 
 import pytest
 
@@ -1650,3 +1651,82 @@ def test_boundary_modules_do_not_render_raw_error_details():
         assert "e.message" not in text, rel
         assert "ev.error" not in text, rel
         assert "r.message" not in text, rel
+
+
+# ---- 启动反馈与数据归属提示 ----
+
+BOOT_STAGES = ["检查本机学习记录…", "恢复云端进度…", "加载离线词库与模块…"]
+
+
+def test_settings_data_ownership_hint(page):
+    """设置抽屉的数据管理区应说明数据归属，并列出可带走的导出格式。"""
+    page.locator("#settingsBtn").click()
+    page.wait_for_timeout(150)
+    hint = page.locator("#dataFreedomHint")
+    assert hint.count() == 1
+    text = hint.inner_text()
+    for token in ("数据属于你", "JSON", "Anki TSV"):
+        assert token in text, token
+    order = page.evaluate("""() => {
+        const hint = document.getElementById('dataFreedomHint');
+        const row = hint && hint.nextElementSibling;
+        return {
+            insideSettings: !!hint && !!hint.closest('#settingsDrawer'),
+            rowIsBtnRow: !!row && row.classList.contains('btn-row'),
+            hasExportBtn: !!document.getElementById('exportBtn'),
+            hasTsvBtn: !!document.getElementById('exportTsvBtn')
+        };
+    }""")
+    assert order == {
+        "insideSettings": True,
+        "rowIsBtnRow": True,
+        "hasExportBtn": True,
+        "hasTsvBtn": True,
+    }
+
+
+def test_boot_loader_removed_after_startup(page):
+    """启动完成后加载态必须让位给真实首屏，且加载态标记本身符合无障碍要求。"""
+    assert page.locator("#bootLoader").count() == 0
+    assert page.evaluate("() => document.getElementById('view').innerText.trim().length") > 0
+
+    html = _src_text("index.html")
+    match = re.search(r'<div[^>]*\bid="bootLoader"[^>]*>', html)
+    assert match, "index.html 应包含 #bootLoader"
+    attrs = match.group(0)
+    assert 'role="status"' in attrs
+    assert 'aria-live="polite"' in attrs
+    for cls in ("boot-mark", "boot-title", "boot-status"):
+        assert cls in html, cls
+
+
+def test_startup_stages_are_reported(browser, site_url):
+    """加载态文案必须在真实启动阶段更新，而不是用假等待堆时长。"""
+    from conftest import SEED
+
+    ctx = browser.new_context()
+    ctx.add_init_script(
+        "localStorage.setItem('linguade.v1', %s)" % json.dumps(json.dumps(SEED, ensure_ascii=False)))
+    ctx.add_init_script("""(() => {
+        window.__bootStages = [];
+        const desc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+        Object.defineProperty(Node.prototype, 'textContent', {
+            configurable: true,
+            get() { return desc.get.call(this); },
+            set(v) {
+                if (this.id === 'bootStatus' && typeof v === 'string') {
+                    window.__bootStages.push(v);
+                }
+                desc.set.call(this, v);
+            }
+        });
+    })();""")
+    pg = ctx.new_page()
+    try:
+        pg.goto(site_url + "/index.html")
+        pg.wait_for_selector(".nav-item", timeout=20000)
+        stages = pg.evaluate("() => window.__bootStages || []")
+        assert stages == BOOT_STAGES, stages
+        assert pg.locator("#bootLoader").count() == 0
+    finally:
+        ctx.close()
