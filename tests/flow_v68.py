@@ -1226,3 +1226,277 @@ def test_listening_repeated_grading_and_finish_record_once(page, mode, input_sel
     assert page.evaluate("() => LD.Store.s.log.length") == 1
     assert page.evaluate("() => LD.Store.s.wrong.length") == 1
     assert page.evaluate("() => LD.Store.s.sessions.length") == 1
+
+
+# ---- 终审收口：路由离开清理 + 控件绑定 originating render ----
+
+def test_listening_route_leave_invalidates_pending_tts(page):
+    """离开听力后迟到的 TTS 合成不得发声，也不得改写新页面。"""
+    page.evaluate("""() => {
+        window.__spoken = [];
+        window.__lateAudios = [];
+        window.__ttsResolvers = [];
+        window.Audio = class {
+            constructor(url) { this.src = url; this.paused = false; window.__lateAudios.push(this); }
+            play() { return new Promise((resolve, reject) => { this.reject = reject; }); }
+            pause() { this.paused = true; }
+            addEventListener() {}
+        };
+        LD.Backend.tts = () => new Promise(resolve => window.__ttsResolvers.push(resolve));
+        LD.SpeechUtil.say = text => window.__spoken.push(text);
+        sessionStorage.removeItem('linguade.taskRun.v1');
+        LD.router.go('listening');
+    }""")
+    page.wait_for_function("() => window.__ttsResolvers.length > 0", timeout=6000)
+    page.evaluate("() => LD.router.go('home')")
+    home_html = page.locator("#view").inner_html()
+    page.evaluate("() => window.__ttsResolvers[0]('/late.mp3')")
+    page.wait_for_timeout(120)
+    # 迟到响应被 token 校验拦下，连 Audio 都不该创建，更不该发声。
+    assert page.evaluate("() => window.__lateAudios.length") == 0
+    assert page.evaluate("() => window.__spoken") == []
+    assert page.evaluate("() => document.body.dataset.route") == "home"
+    assert page.locator("#view").inner_html() == home_html
+
+    # 另一路：Audio 在离开前已创建，离开时应被暂停，其失败兜底也不得发声。
+    page.evaluate("() => LD.router.go('listening')")
+    page.wait_for_function("() => window.__ttsResolvers.length > 1", timeout=6000)
+    page.evaluate("() => window.__ttsResolvers[1]('/before-leave.mp3')")
+    page.wait_for_function("() => window.__lateAudios.length === 1")
+    page.evaluate("() => LD.router.go('home')")
+    assert page.evaluate("() => window.__lateAudios[0].paused") is True
+    page.evaluate("() => window.__lateAudios[0].reject(new Error('stale'))")
+    page.wait_for_timeout(120)
+    assert page.evaluate("() => window.__spoken") == []
+
+
+def test_listening_route_leave_stops_active_recorder(page):
+    """离开听力时必须释放正在工作的录音器，麦克风不能跨页继续。"""
+    page.evaluate("""() => {
+        window.__stopped = 0;
+        LD.ASR.canRecord = () => true;
+        LD.ASR.createRecorder = () => Promise.resolve({
+            rec: { start() {}, stop() { window.__stopped++; } },
+            stream: { getTracks() { return []; } }, chunks: [], mime: 'audio/webm'
+        });
+        sessionStorage.removeItem('linguade.taskRun.v1');
+        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+            taskId: 'route-leave-recorder', date: LD.Store.dayKey(), route: 'listening',
+            text: 'repeat 2 题', min: 1, target: 2, spec: { mode: 'repeat' }, returnTo: 'home'
+        }));
+        LD.router.go('listening');
+    }""")
+    page.wait_for_selector("#rec")
+    page.locator("#rec").click()
+    page.wait_for_function("document.querySelector('#rec').classList.contains('recording')")
+    assert page.evaluate("() => window.__stopped") == 0
+    page.evaluate("() => LD.router.go('home')")
+    assert page.evaluate("() => window.__stopped") >= 1
+
+
+def test_listening_route_leave_transcription_cannot_grade(page):
+    """离开听力后迟到的转写不得计分或写入错题。"""
+    page.evaluate("""() => {
+        const s = LD.Store.s; s.log = []; s.wrong = []; s.sessions = []; LD.Store.save();
+        LD.ASR.canRecord = () => true;
+        LD.ASR.createRecorder = () => Promise.resolve({
+            rec: { start() {}, stop() {} }, stream: { getTracks() { return []; } },
+            chunks: [], mime: 'audio/webm'
+        });
+        LD.ASR.stopAndTranscribe = () => new Promise(resolve => { window.__listeningTranscribe = resolve; });
+        sessionStorage.removeItem('linguade.taskRun.v1');
+        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+            taskId: 'route-leave-transcription', date: LD.Store.dayKey(), route: 'listening',
+            text: 'repeat 2 题', min: 1, target: 2, spec: { mode: 'repeat' }, returnTo: 'home'
+        }));
+        LD.router.go('listening');
+    }""")
+    page.wait_for_selector("#rec")
+    page.locator("#rec").click()
+    page.wait_for_function("document.querySelector('#rec').classList.contains('recording')")
+    page.locator("#rec").click()
+    page.wait_for_function("() => !!window.__listeningTranscribe")
+    page.evaluate("() => LD.router.go('home')")
+    page.evaluate("() => window.__listeningTranscribe({ text: 'alte Antwort' })")
+    page.wait_for_timeout(120)
+    assert page.evaluate("() => LD.Store.s.log.length") == 0
+    assert page.evaluate("() => LD.Store.s.wrong.length") == 0
+
+
+def test_interview_route_leave_invalidates_pending_evaluation(page):
+    """面试评估进行中离开路由，评估报告落地后不得写进新页面。"""
+    _defer_interview_evaluations(page)
+    _finish_interview(page)
+    page.wait_for_function("() => window.__ivEvaluations.length === 1")
+    page.evaluate("() => LD.router.go('home')")
+    page.wait_for_selector("#homeTitle")
+    home_html = page.locator("#view").inner_html()
+    page.evaluate("(report) => window.__ivEvaluations[0].resolve(report)", _interview_report(88))
+    page.wait_for_timeout(150)
+    assert page.evaluate("() => document.body.dataset.route") == "home"
+    assert page.locator("#view").inner_html() == home_html
+    assert page.evaluate("() => LD.Store.s.interviews.length") == 0
+    assert page.evaluate("() => LD.Store.s.sessions.length") == 0
+
+
+def test_listening_stale_mode_chip_cannot_rebind_current_render(page):
+    page.evaluate("() => { sessionStorage.removeItem('linguade.taskRun.v1'); LD.router.go('listening'); }")
+    page.wait_for_selector('[data-m="choice"]')
+    page.locator('[data-m="choice"]').click()
+    page.wait_for_timeout(120)
+    page.evaluate("""() => {
+        window.__staleMode = document.querySelector('[data-m="diktat"]');
+        LD.router.go('listening');
+    }""")
+    page.wait_for_timeout(120)
+    assert "active" in (page.locator('[data-m="choice"]').get_attribute("class") or "")
+    page.evaluate("() => window.__staleMode.click()")
+    page.wait_for_timeout(120)
+    assert "active" in (page.locator('[data-m="choice"]').get_attribute("class") or "")
+    assert "active" not in (page.locator('[data-m="diktat"]').get_attribute("class") or "")
+
+
+def test_listening_stale_shadow_rate_and_show_text_cannot_mutate(page):
+    page.evaluate("() => LD.router.go('listening')")
+    page.wait_for_selector('[data-m="shadow"]')
+    page.locator('[data-m="shadow"]').click()
+    page.wait_for_selector("#showText")
+    page.evaluate("""() => {
+        window.__staleSl = document.querySelector('[data-sl="lag"]');
+        window.__staleShow = document.querySelector('#showText');
+        window.__staleRate = document.querySelector('#rate');
+        LD.router.go('listening');
+    }""")
+    page.wait_for_selector("#showText")
+    assert "active" in (page.locator('[data-sl="pause"]').get_attribute("class") or "")
+    rate_before = page.locator("#rateVal").inner_text()
+    checked_before = page.locator("#showText").is_checked()
+    page.evaluate("""() => {
+        const s = window.__staleShow; s.checked = !s.checked; s.dispatchEvent(new Event('change', { bubbles: true }));
+        const r = window.__staleRate; r.value = '125'; r.dispatchEvent(new Event('input', { bubbles: true }));
+        window.__staleSl.click();
+    }""")
+    page.wait_for_timeout(120)
+    assert "active" in (page.locator('[data-sl="pause"]').get_attribute("class") or "")
+    assert "active" not in (page.locator('[data-sl="lag"]').get_attribute("class") or "")
+    assert page.locator("#rateVal").inner_text() == rate_before
+    page.evaluate("() => LD.router.go('listening')")
+    page.wait_for_selector("#showText")
+    assert page.locator("#showText").is_checked() == checked_before
+    assert page.locator("#rateVal").inner_text() == rate_before
+
+
+def test_reading_stale_filter_chip_cannot_repaint_newer_list(page):
+    page.evaluate("() => LD.router.go('reading')")
+    page.wait_for_selector('[data-lv="B1"]')
+    page.evaluate("""() => {
+        window.__staleLv = document.querySelector('[data-lv="B1"]');
+        LD.router.go('reading');
+        document.querySelector('[data-lv="B1"]').dataset.sentinel = 'fresh';
+    }""")
+    page.evaluate("() => window.__staleLv.click()")
+    page.wait_for_timeout(120)
+    assert page.evaluate("() => document.querySelector('[data-lv=\"B1\"]').dataset.sentinel") == 'fresh'
+    assert "active" not in (page.locator('[data-lv="B1"]').get_attribute("class") or "")
+
+
+def test_reading_stale_filter_chip_after_leave_cannot_replace_home(page):
+    page.evaluate("""() => {
+        LD.router.go('reading');
+        window.__staleLv = document.querySelector('[data-lv="A2"]');
+        LD.router.go('home');
+    }""")
+    page.wait_for_selector("#homeTitle")
+    home_html = page.locator("#view").inner_html()
+    page.evaluate("() => window.__staleLv.click()")
+    page.wait_for_timeout(120)
+    assert page.locator("#view").inner_html() == home_html
+
+
+def test_writing_stale_clear_cannot_wipe_current_draft(page):
+    page.evaluate("""() => {
+        LD.router.go('writing');
+        window.__staleClear = document.querySelector('#wClear');
+        LD.router.go('writing');
+        document.querySelector('#wOut').innerHTML = '<div id="sentinel">current</div>';
+        document.querySelector('#wIn').value = 'Aktueller Text';
+    }""")
+    page.evaluate("() => window.__staleClear.click()")
+    page.wait_for_timeout(120)
+    assert page.evaluate("() => !!document.querySelector('#wOut #sentinel')")
+    assert page.locator("#wIn").input_value() == "Aktueller Text"
+
+
+def _interview_history_rec():
+    return {
+        "t": 1760000000000, "mode": "aps", "count": 1, "total": 72,
+        "report": _interview_report(72),
+        "items": [{"q": "Warum studieren Sie?", "a": "Weil ich Wirtschaft studieren möchte."}]
+    }
+
+
+def test_interview_stale_history_view_after_leave_cannot_open_report(page, errors):
+    page.evaluate("""rec => {
+        LD.Store.s.interviews = [rec]; LD.Store.save();
+        LD.router.go('interview');
+        window.__staleView = document.querySelector('[data-view]');
+        LD.router.go('home');
+    }""", _interview_history_rec())
+    page.wait_for_selector("#homeTitle")
+    home_html = page.locator("#view").inner_html()
+    page.evaluate("() => window.__staleView.click()")
+    page.wait_for_timeout(120)
+    assert errors == []
+    assert page.locator("#view").inner_html() == home_html
+
+
+def test_interview_stale_history_view_after_rerender_cannot_open_report(page, errors):
+    page.evaluate("""rec => {
+        LD.Store.s.interviews = [rec]; LD.Store.save();
+        LD.router.go('interview');
+        window.__staleView = document.querySelector('[data-view]');
+        LD.router.go('interview');
+        document.querySelector('[data-view]').dataset.sentinel = 'fresh';
+    }""", _interview_history_rec())
+    page.evaluate("() => window.__staleView.click()")
+    page.wait_for_timeout(120)
+    assert errors == []
+    assert page.evaluate("() => document.querySelector('[data-view]').dataset.sentinel") == 'fresh'
+    assert "面试评估报告" not in page.locator("#stage").inner_text()
+
+
+def _reach_mockexam_report(page):
+    page.evaluate("() => LD.router.go('mockexam')")
+    page.locator("#mxStart").click()
+    for selector in ("#mxSkip", "#mxSubmitSec", "#mxSubmitSec", "#mxSubmitSec"):
+        page.wait_for_selector(selector)
+        page.locator(selector).click()
+        page.wait_for_timeout(120)
+    page.wait_for_selector("#mxAgain")
+
+
+def test_mockexam_stale_again_after_leave_cannot_replace_home(page):
+    _reach_mockexam_report(page)
+    page.evaluate("""() => {
+        window.__staleAgain = document.querySelector('#mxAgain');
+        LD.router.go('home');
+    }""")
+    page.wait_for_selector("#homeTitle")
+    home_html = page.locator("#view").inner_html()
+    page.evaluate("() => window.__staleAgain.click()")
+    page.wait_for_timeout(120)
+    assert page.evaluate("() => document.body.dataset.route") == "home"
+    assert page.locator("#view").inner_html() == home_html
+
+
+def test_mockexam_stale_again_after_rerender_cannot_repaint_intro(page):
+    _reach_mockexam_report(page)
+    page.evaluate("""() => {
+        window.__staleAgain = document.querySelector('#mxAgain');
+        LD.router.go('mockexam');
+        document.querySelector('#mxExamNote').dataset.sentinel = 'fresh';
+    }""")
+    page.evaluate("() => window.__staleAgain.click()")
+    page.wait_for_timeout(120)
+    assert page.evaluate("() => document.querySelector('#mxExamNote').dataset.sentinel") == 'fresh'
+    assert page.locator("#mxStart").count() == 1

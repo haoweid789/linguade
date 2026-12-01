@@ -408,13 +408,18 @@
           <div>· 「原文未提及」≠ 错误：文中找不到依据时才选，忌主观推断</div>
         </div>
       </div>`;
+    /* 筛选控件属于生成它的那次列表渲染：重绘或离开路由后保留的旧按钮
+       不得用旧的 render token 覆盖当前列表。 */
+    const controlCurrent = el => token === renderToken && el.isConnected && host.isConnected && host.contains(el);
     [...host.querySelectorAll(".rd-chip")].forEach(c => c.onclick = () => {
+      if (!controlCurrent(c)) return;
       if (c.dataset.len) rdFilter.len = c.dataset.len;
       if (c.dataset.lv) rdFilter.lv = c.dataset.lv;
       list(host, ctx);
     });
     const examBtn = host.querySelector("#rdExamMode");
     if (examBtn) examBtn.onclick = () => {
+      if (!controlCurrent(examBtn) || host.querySelector("#rdExamMode") !== examBtn) return;
       examMode = !examMode;
       toast(examMode ? "考试模式已开：限时作答，提交前不给中文译文" : "考试模式已关：可看中文译文与导语", "info");
       list(host, ctx);

@@ -674,6 +674,7 @@
   function finishExam(host, ctx) {
     stopTimer();
     sectionToken++;
+    const token = controlToken;
     const secs = activeSections();
     const isTdn = examId === "TESTDAF";
     const tdn = {};
@@ -723,7 +724,13 @@
         <button class="btn" id="mxHome">返回首页</button>
       </div>`;
     const go = ctx && ctx.go ? ctx.go : window.LD.router.go;
-    host.querySelector("#mxAgain").onclick = () => Mod.render(host, ctx || { go });
+    /* 再考一次属于生成这份报告的那次 render；迟到点击不得重绘已离开或更新的页面。 */
+    const again = host.querySelector("#mxAgain");
+    if (again) again.onclick = () => {
+      if (token !== controlToken || !again.isConnected || !host.isConnected ||
+          !host.contains(again) || host.querySelector("#mxAgain") !== again) return;
+      Mod.render(host, ctx || { go });
+    };
     host.querySelector("#mxHome").onclick = () => go("home");
     host.querySelector("#mxWeakModule").onclick = () => go(weakModule[weak.id]);
     host.querySelector("#mxWeak").onclick = () => go("weak");

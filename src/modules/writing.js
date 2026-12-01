@@ -62,14 +62,16 @@
   ];
 
   let curTask = TASKS[0], lastReport = null, draftTimer = null, ocrRef = null;
-  let submitToken = 0, submitState = "idle";
+  let submitToken = 0, submitState = "idle", renderToken = 0;
 
   const Mod = {
     title: "写作批改",
     desc: "Telc / TestDaF 写作题库，四维度评分（任务完成度·连贯性·词汇·语法）+ 逐句批注 + 范文对照",
     render(host, ctx) {
+      renderToken++;
       submitToken++;
       submitState = "idle";
+      const render = renderToken;
       window.LD.Store.visit("writing");
       host.innerHTML = `
         <div class="page-head"><h1>写作批改</h1>
@@ -218,7 +220,11 @@
           button.textContent = "再看一篇真人评分样本";
         }
       };
-      host.querySelector("#wClear").onclick = () => {
+      const clearButton = host.querySelector("#wClear");
+      if (clearButton) clearButton.onclick = () => {
+        /* 清空只作用于生成它的那次 render；重绘后的旧按钮不得清掉新草稿。 */
+        if (render !== renderToken || !clearButton.isConnected || !host.isConnected ||
+            !host.contains(clearButton) || host.querySelector("#wClear") !== clearButton) return;
         submitToken++;
         submitState = "idle";
         input.value = ""; host.querySelector("#wOut").innerHTML = ""; host.querySelector("#wCount").textContent = "0 词";

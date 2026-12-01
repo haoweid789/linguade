@@ -35,7 +35,9 @@ def test_first_week_generated_after_diagnosis(browser, site_url):
 def test_first_week_plan_on_home_persists(page):
     """首页显示今日切片；勾选后刷新仍保留（localStorage planDone）"""
     page.wait_for_selector("#homeFirstWeek", timeout=5000)
-    assert page.locator("#homeFirstWeek .fw-day").count() == 7
+    # 两套周视图都在 DOM 中（CSS 按视口隐藏其一），各含 7 天。
+    assert page.locator("#homeFirstWeek .fw-days-desktop .fw-day").count() == 7
+    assert page.locator("#homeFirstWeek .fw-week-mobile .fw-day").count() == 7
     rows = page.locator("#homeFirstWeek .fw-task")
     assert rows.count() >= 1
     key = rows.first.get_attribute("data-fw-task")

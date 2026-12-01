@@ -6,11 +6,44 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   let mode = "aps", list = [], idx = 0, answers = [], curQ = null, t0 = 0;
   let sessionMode = null;
   let routeToken = 0, evaluationPending = false, questionToken = 0, interviewStage = "intro";
+  let activeWhisper = null, activeRecognition = null, routeCleanupBound = false;
+
+  /* 离开路由后报告 promise / 语音录入都可能才落地：统一作废旧 token 并收口录音，
+     避免把迟到报告写进别的页面、或让麦克风跨页继续工作。 */
+  function invalidateForRoute() {
+    routeToken++;
+    questionToken++;
+    evaluationPending = false;
+    interviewStage = "intro";
+    if (activeWhisper) {
+      try { activeWhisper.rec.stop(); } catch (e) { /* 已停止 */ }
+      if (activeWhisper.stream && typeof activeWhisper.stream.getTracks === "function") {
+        activeWhisper.stream.getTracks().forEach(t => { try { t.stop(); } catch (e) { /* 已停止 */ } });
+      }
+      activeWhisper = null;
+    }
+    if (activeRecognition) {
+      try { activeRecognition.stop(); } catch (e) { /* 已停止 */ }
+      activeRecognition = null;
+    }
+  }
+
+  /* 只注册一次 ROUTE 监听；重复注册会让同一次切页作废两次 token，破坏 session 快照。 */
+  function bindRouteCleanup() {
+    if (routeCleanupBound || !window.LD.bus || !window.LD.EVENTS) return;
+    routeCleanupBound = true;
+    window.LD.bus.on(window.LD.EVENTS.ROUTE, e => {
+      const route = e && e.detail && e.detail.route;
+      if (route === "interview") return;
+      invalidateForRoute();
+    });
+  }
 
   const Mod = {
     title: "AI 模拟面试",
     desc: "APS 审核与入学面试真题 + 多轮追问，生成四维结构化评估报告",
     render(host, ctx) {
+      bindRouteCleanup();
       routeToken++;
       questionToken++;
       evaluationPending = false;
@@ -71,7 +104,10 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
             <td><button class="btn btn-sm" data-view="${h.t}">查看报告</button></td></tr>`).join("")}
         </tbody></table>` : `<div class="empty"><div class="big">◌</div><strong>还没有面试记录</strong><p>第一次模拟大约需要 10 分钟，完成后这里会保存追问链与评估报告。</p></div>`}
       </div>`;
+    /* 历史行属于生成它的那次 render：离开路由或重绘后保留的旧按钮不得打开报告。 */
+    const token = routeToken;
     host2.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
+      if (token !== routeToken || !host.isConnected || !host2.isConnected || !host2.contains(b)) return;
       const rec = hist.find(h => h.t === +b.dataset.view); if (rec) showReport(host, ctx, rec.report, rec);
     });
   }
@@ -141,37 +177,58 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   function dictate(input, button) {
+    const guard = routeToken;
+    const current = () => guard === routeToken;
     if (window.LD.ASR && LD.ASR.canRecord()) {
       if (input._ldWhisper) {
         const h = input._ldWhisper; input._ldWhisper = null;
+        if (activeWhisper === h) activeWhisper = null;
+        if (!current()) return;
         if (button) button.textContent = "正在转写…";
-        LD.ASR.stopAndTranscribe(h).then(r => { input.value = String(r.text || "").trim(); toast("Whisper 转写完成", "ok"); })
-          .catch(e => toast("Whisper 转写失败：" + e.message, "err"))
-          .finally(() => { if (button) button.innerHTML = window.LD.icon("mic") + " 语音录入"; });
+        LD.ASR.stopAndTranscribe(h).then(r => {
+          if (!current()) return;
+          input.value = String(r.text || "").trim(); toast("Whisper 转写完成", "ok");
+        }).catch(e => { if (current()) toast("Whisper 转写失败：" + e.message, "err"); })
+          .finally(() => { if (current() && button) button.innerHTML = window.LD.icon("mic") + " 语音录入"; });
         return;
       }
       LD.ASR.createRecorder().then(h => {
-        input._ldWhisper = h; h.rec.start();
+        if (!current()) {
+          try { h.rec.stop(); } catch (e) { /* 已停止 */ }
+          return;
+        }
+        input._ldWhisper = h; activeWhisper = h; h.rec.start();
         if (button) button.textContent = "■ 点击结束";
         toast("正在录音（华为云/后端 Whisper 转写）；再次点击结束", "info");
-        setTimeout(() => { if (input._ldWhisper === h) button.click(); }, 25000);
-      }).catch(e => toast("无法访问麦克风：" + e.message, "err"));
+        setTimeout(() => { if (current() && input._ldWhisper === h) button.click(); }, 25000);
+      }).catch(e => { if (current()) toast("无法访问麦克风：" + e.message, "err"); });
       return;
     }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { toast("当前浏览器不支持内置识别；可连接华为云/后端 Whisper，或直接用键盘作答。", "info"); input.focus(); return; }
-    if (input._ldRecognition) { input._ldRecognition.stop(); input._ldRecognition = null; return; }
+    if (input._ldRecognition) {
+      const prev = input._ldRecognition; input._ldRecognition = null;
+      if (activeRecognition === prev) activeRecognition = null;
+      try { prev.stop(); } catch (e) { /* 已停止 */ }
+      return;
+    }
     const rec = new SR(); rec.lang = "de-DE"; rec.continuous = true; rec.interimResults = true;
-    input._ldRecognition = rec;
+    input._ldRecognition = rec; activeRecognition = rec;
     let acc = "";
     rec.onresult = ev => {
+      if (!current()) return;
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
         if (ev.results[i].isFinal) acc += ev.results[i][0].transcript + " ";
       }
       input.value = acc.trim();
     };
-    rec.onend = () => { input._ldRecognition = null; if (button) button.innerHTML = window.LD.icon("mic") + " 语音录入"; toast("录音结束", "ok"); };
-    rec.onerror = e => toast("识别失败：" + e.error, "err");
+    rec.onend = () => {
+      if (activeRecognition === rec) activeRecognition = null;
+      input._ldRecognition = null;
+      if (!current()) return;
+      if (button) button.innerHTML = window.LD.icon("mic") + " 语音录入"; toast("录音结束", "ok");
+    };
+    rec.onerror = e => { if (current()) toast("识别失败：" + e.error, "err"); };
     rec.start();
     if (button) button.textContent = "■ 点击结束";
     toast("请开始回答；再次点击按钮结束录音。", "info");

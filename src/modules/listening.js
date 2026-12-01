@@ -93,6 +93,7 @@
 
   let mode = "choice", stack = [], i = 0, rate = 0.9, right = 0, wrong = 0, cur = null, finished = false, recHandle = null, recStarted = 0, activeAudio = null, taskApplied = "", roundSaved = false;
   let audioToken = 0, questionToken = 0, renderToken = 0;
+  let activeRecognition = null, routeCleanupBound = false;
   let remoteAudioAssets = [];
   let shadowLevel = "pause", showText = false;
 
@@ -157,6 +158,41 @@
     }
   }
 
+  /* 录音句柄与浏览器原生识别实例都必须在离开路由时收口，
+     否则麦克风会在其它页面继续工作，迟到的转写又会写回已卸载的题面。 */
+  function releaseActiveRecording() {
+    if (recHandle) { releaseRecorder(recHandle); recHandle = null; }
+    if (activeRecognition) {
+      try { activeRecognition.stop(); } catch (e) { /* 已停止 */ }
+      activeRecognition = null;
+    }
+  }
+
+  /* 路由离开时统一作废旧回调：render/question/audio 三者任一变化都会让
+     contextCurrent 与 playPrompt 的 token 校验失败，避免跨页发声或计分。 */
+  function invalidateForRoute() {
+    renderToken++;
+    questionToken++;
+    audioToken++;
+    releaseActiveRecording();
+    if (activeAudio) {
+      try { activeAudio.pause(); } catch (e) { /* 已停止 */ }
+      activeAudio = null;
+    }
+  }
+
+  /* 监听器只注册一次；模块 IIFE 可能随不同入口被多次求值（测试/热更新），
+     用布尔闸门避免同一事件被处理两次。 */
+  function bindRouteCleanup() {
+    if (routeCleanupBound || !window.LD.bus || !window.LD.EVENTS) return;
+    routeCleanupBound = true;
+    window.LD.bus.on(window.LD.EVENTS.ROUTE, e => {
+      const route = e && e.detail && e.detail.route;
+      if (route === "listening") return;
+      invalidateForRoute();
+    });
+  }
+
   function scheduleAutoplay(host, st, render, question, fn) {
     const connected = host.isConnected;
     setTimeout(() => {
@@ -197,6 +233,7 @@
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { toast("当前浏览器没有内置语音识别。连接 Whisper 转写服务，或手动输入朗读文本。", "info"); st.querySelector("#rIn").focus(); return; }
     const rec = new SR(); rec.lang = "de-DE"; rec.continuous = kind === "shadow"; rec.interimResults = true;
+    activeRecognition = rec;
     let acc = "", t0 = Date.now();
     rec.onresult = ev => {
       if (!current()) return;
@@ -204,11 +241,15 @@
       st.querySelector("#rIn").value = acc.trim();
     };
     rec.onend = () => {
+      if (activeRecognition === rec) activeRecognition = null;
       if (!current()) return;
       st.querySelector("#rec").classList.remove("recording");
       if (acc.trim()) grade(st, host, ctx, acc.trim(), Date.now() - t0);
     };
-    rec.onerror = e => { if (current()) toast("识别失败：" + e.error, "err"); };
+    rec.onerror = e => {
+      if (activeRecognition === rec) activeRecognition = null;
+      if (current()) toast("识别失败：" + e.error, "err");
+    };
     rec.start(); st.querySelector("#rec").classList.add("recording"); st.querySelector("#hint").textContent = "正在聆听……再次点击结束";
   }
 
@@ -237,16 +278,22 @@
 
   /* 顺序播放一段对话：onend 链式衔接，逐句显示文稿 */
   function playDialogue(dlg, st, onDone) {
+    /* 对话链依赖 speechSynthesis 的 onend 逐句推进；离开路由后 cancel() 触发的
+       onend 也必须停下，否则下一句会在别的页面继续播出。 */
+    const guardRender = renderToken, guardQuestion = questionToken;
+    const stale = () => guardRender !== renderToken || guardQuestion !== questionToken;
     const spk = pickSpeakers();
     const box = st.querySelector("#dlgTurns");
     let k = 0;
     const hint = st.querySelector("#dlgHint");
     const step = () => {
+      if (stale()) return;
       if (k >= dlg.turns.length) { if (hint) hint.textContent = "播放完毕，请作答"; if (onDone) onDone(); return; }
       const t = dlg.turns[k];
       if (hint) hint.textContent = `播放中 ${k + 1} / ${dlg.turns.length} 句…`;
       window.LD.SpeechUtil.say(t.de, rate, Object.assign({
         onend: () => {
+          if (stale()) return;
           if (box) {
             box.insertAdjacentHTML("beforeend",
               `<div class="wl-ctx" data-wctx="${window.LD.WordLink ? LD.WordLink.attr(t.de.slice(0, 120)) : ""}" style="padding:6px 0;border-bottom:1px solid var(--line-soft)"><b style="color:${t.s === "A" ? "var(--brand)" : "var(--accent)"}">${t.s}:</b> ${window.LD.WordLink ? LD.WordLink.linkHTML(t.de) : t.de}</div>`);
@@ -265,8 +312,9 @@
     title: "听力训练",
     desc: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读六题型",
     render(host, ctx) {
+      bindRouteCleanup();
       renderToken++;
-      if (recHandle) { releaseRecorder(recHandle); recHandle = null; }
+      releaseActiveRecording();
       audioToken++;
       window.LD.Store.visit("listening");
       const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("listening") : null;
@@ -350,15 +398,31 @@
             </div>
           </div>
         </div>`;
+      /* 这些控件直接改模块级设置并触发重绘：保留的旧控件（离开路由后点击、
+         或重绘前的连击）不得改写当前 render 的状态。 */
+      const render = renderToken;
+      const controlCurrent = el => render === renderToken && el.isConnected && host.isConnected && host.contains(el);
       [...host.querySelectorAll("[data-m]")].forEach(c => c.onclick = () => {
+        if (!controlCurrent(c)) return;
         if (taskCtx && c.dataset.m !== mode) { toast("今日任务已锁定题型；先退出计划练习再切换", "info"); return; }
         mode = c.dataset.m; ctx.go("listening");
       });
-      [...host.querySelectorAll("[data-sl]")].forEach(c => c.onclick = () => { shadowLevel = c.dataset.sl; ctx.go("listening"); });
+      [...host.querySelectorAll("[data-sl]")].forEach(c => c.onclick = () => {
+        if (!controlCurrent(c)) return;
+        shadowLevel = c.dataset.sl; ctx.go("listening");
+      });
       const st = host.querySelector("#showText");
-      if (st) st.onchange = () => { showText = st.checked; };
+      if (st) st.onchange = () => {
+        if (!controlCurrent(st) || host.querySelector("#showText") !== st) return;
+        showText = st.checked;
+      };
       const r = host.querySelector("#rate");
-      r.oninput = () => { rate = +r.value / 100; host.querySelector("#rateVal").textContent = rate.toFixed(2) + "×"; };
+      if (r) r.oninput = () => {
+        if (!controlCurrent(r) || host.querySelector("#rate") !== r) return;
+        const val = host.querySelector("#rateVal");
+        rate = +r.value / 100;
+        if (val) val.textContent = rate.toFixed(2) + "×";
+      };
       /* 语音包探测：无声包时整模块不可用，必须显式告知而非静默 */
       probeVoices().then(n => {
         const w = host.querySelector("#voiceWarn");

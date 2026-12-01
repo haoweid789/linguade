@@ -116,3 +116,43 @@ def test_dist_desktop_to_320_resize_keeps_banner_dom_order_without_rerender(dist
     dist_page.wait_for_selector("#packBanner")
     dist_page.locator('#packBanner [data-banner-close="pack"]').click()
     assert dist_page.locator("#packBanner").count() == 0
+
+
+def test_dist_first_week_both_week_views_follow_viewport_without_rerender(dist_page):
+    """两套周视图始终在 DOM 中，视口切换只由 CSS 决定显隐，节点身份不变。"""
+    dist_page.set_viewport_size({"width": 1440, "height": 900})
+    dist_page.evaluate("() => LD.router.go('home')")
+    dist_page.wait_for_selector("#homeFirstWeek .fw-days-desktop")
+    assert dist_page.locator("#homeFirstWeek .fw-week-mobile").count() == 1
+    desktop = dist_page.evaluate("""() => ({
+        d: getComputedStyle(document.querySelector('#homeFirstWeek .fw-days-desktop')).display,
+        m: getComputedStyle(document.querySelector('#homeFirstWeek .fw-week-mobile')).display
+    })""")
+    assert desktop["d"] != "none" and desktop["m"] == "none", desktop
+
+    dist_page.evaluate("""() => {
+        window.__fwNode = document.querySelector('#homeFirstWeek');
+        window.__fwDesktopNode = document.querySelector('#homeFirstWeek .fw-days-desktop');
+        window.__fwMobileNode = document.querySelector('#homeFirstWeek .fw-week-mobile');
+    }""")
+    dist_page.set_viewport_size({"width": 320, "height": 720})
+    dist_page.wait_for_timeout(120)
+    mobile = dist_page.evaluate("""() => ({
+        d: getComputedStyle(document.querySelector('#homeFirstWeek .fw-days-desktop')).display,
+        m: getComputedStyle(document.querySelector('#homeFirstWeek .fw-week-mobile')).display,
+        same: document.querySelector('#homeFirstWeek') === window.__fwNode &&
+              document.querySelector('#homeFirstWeek .fw-days-desktop') === window.__fwDesktopNode &&
+              document.querySelector('#homeFirstWeek .fw-week-mobile') === window.__fwMobileNode,
+        dCount: document.querySelectorAll('#homeFirstWeek .fw-days-desktop .fw-day').length,
+        mCount: document.querySelectorAll('#homeFirstWeek .fw-week-mobile .fw-day').length
+    })""")
+    assert mobile["d"] == "none" and mobile["m"] != "none", mobile
+    assert mobile["same"] is True, mobile
+    assert mobile["dCount"] == 7 and mobile["mCount"] == 7, mobile
+
+    dist_page.set_viewport_size({"width": 1440, "height": 900})
+    dist_page.wait_for_timeout(120)
+    assert dist_page.evaluate("""() =>
+        getComputedStyle(document.querySelector('#homeFirstWeek .fw-days-desktop')).display !== 'none' &&
+        getComputedStyle(document.querySelector('#homeFirstWeek .fw-week-mobile')).display === 'none' &&
+        document.querySelector('#homeFirstWeek') === window.__fwNode""")

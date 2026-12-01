@@ -705,13 +705,15 @@
       return `<button type="button" class="fw-day${cls ? " " + cls : ""}" data-fw-day="${d.date}" title="${d.date} · ${n}/${d.tasks.length} 完成">
         <b>${dt.wd}</b><span>${dt.md}</span><i>${n}/${d.tasks.length}</i></button>`;
     }).join("");
-    const compactWeek = !!(window.matchMedia && window.matchMedia("(max-width:680px)").matches);
+    /* 两套周视图始终都在 DOM 中，由 styles.css 按视口隐藏其中一套。
+       不再用 matchMedia 在渲染时二选一：视口变化（桌面→320px）时无需重绘，
+       节点身份与勾选状态都保持不变。 */
     const weekDesktop = `<div class="fw-days fw-days-desktop" aria-label="本周安排">${days}</div>`;
     const weekMobile = `<details class="fw-week-mobile">
       <summary><span>本周安排</span><b>${doneN}/${total} · 第 ${dayIndex} 天</b></summary>
       <div class="fw-days">${days}</div>
     </details>`;
-    const week = compactWeek ? weekMobile : weekDesktop;
+    const week = weekDesktop + weekMobile;
     const full = opts.full
       ? `<div class="fw-week-grid">${plan.map(d => fwDay(d)).join("")}</div>`
       : `<div class="fw-today">
