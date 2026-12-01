@@ -63,6 +63,29 @@
     setTimeout(() => { d.style.opacity = 0; d.style.transform = "translateX(20px)"; setTimeout(() => d.remove(), 300); }, 2600);
   }
 
+  /* 导入失败兜底文案：只透传白名单里的安全原因（校验和 / 授权等），
+     绝不把 JSON.parse 的原生异常文本或环境信息回显给用户。
+     白名单之外的 r.error 一律退回纯可执行提示。 */
+  const IMPORT_ACTION_HINT = "请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。";
+  const SAFE_IMPORT_ERRORS = new Set([
+    "内容包为空或格式无效",
+    "内容包含 NC/ND 授权音频，已拒绝导入",
+    "合成音源包为空或格式无效",
+    "合成音源包授权含 NC/ND，已拒绝导入",
+    "双语包为空或格式无效",
+    "语法包为空或格式无效",
+    "阅读包为空或格式无效",
+    "词库册为空或格式无效（无中文释义的条目不入库）",
+    "缺少有效导出校验和，已拒绝导入",
+    "校验和不匹配：导出文件可能被修改或截断，已拒绝导入",
+    "导出文件结构无效"
+  ]);
+  function importFailureToast(r) {
+    const safe = r && typeof r.error === "string" && SAFE_IMPORT_ERRORS.has(r.error)
+      ? r.error + "。" : "";
+    toast("导入没有完成：" + safe + IMPORT_ACTION_HINT, "err");
+  }
+
   /* 线性 SVG 图标库（Lucide 风格路径，stroke 随 currentColor）。
      取代散落在按钮/徽章里的 emoji 字符；router.js 的导航图标另有同名映射。 */
   const ICON_PATHS = {
@@ -390,12 +413,12 @@
         const reader = new FileReader();
         reader.onload = () => {
           const r = LD.Store.importData(String(reader.result || ""), kind);
-          if (!r.ok) { toast("导入没有完成：请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。", "err"); return; }
+          if (!r.ok) { importFailureToast(r); return; }
           if (r.kind === "tsv") toast(`已导入 ${r.imported} 个生词`, "ok");
           else { toast("数据已恢复，正在刷新……", "ok"); setTimeout(() => location.reload(), 600); }
           importFile.value = "";
         };
-        reader.onerror = () => toast("导入没有完成：请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。", "err");
+        reader.onerror = () => importFailureToast();
         reader.readAsText(f, "utf-8");
       };
     }
@@ -452,7 +475,7 @@
           else toast(`已导入 ${r.added} 词（跳过 ${r.skipped} 重复）`, "ok");
           lxYamlFile.value = "";
         };
-        reader.onerror = () => toast("导入没有完成：请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。", "err");
+        reader.onerror = () => importFailureToast();
         reader.readAsText(f, "utf-8");
       };
     }

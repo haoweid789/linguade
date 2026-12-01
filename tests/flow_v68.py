@@ -9,7 +9,11 @@ import pytest
 
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-IMPORT_FAILED = "导入没有完成：请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。"
+IMPORT_FAILED_PREFIX = "导入没有完成："
+IMPORT_ACTION_HINT = "请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。"
+IMPORT_FAILED = IMPORT_FAILED_PREFIX + IMPORT_ACTION_HINT
+SAFE_CHECKSUM_REASON = "校验和不匹配：导出文件可能被修改或截断，已拒绝导入"
+SAFE_LICENCE_REASON = "合成音源包授权含 NC/ND，已拒绝导入"
 CLOUD_RESTORE_FAILED = "云端恢复没有完成：请检查网络和后端配置，或改用「恢复本地快照」。本机学习记录未被删除。"
 EXAM_TEXT_FAILED = "读不到真题正文。请确认题目库已随部署安装，并联系管理员检查题目库目录；你仍可使用内置练习与模考。"
 
@@ -1554,10 +1558,56 @@ def test_boundary_copy_is_actionable():
     """导入、云端恢复、真题正文的兜底文案必须存在源码中，且不得向用户暴露环境变量名。"""
     ui = _src_text("src/core/ui.js")
     exam = _src_text("src/core/examtext.js")
-    assert IMPORT_FAILED in ui
+    assert IMPORT_FAILED_PREFIX in ui
+    assert IMPORT_ACTION_HINT in ui
+    assert SAFE_CHECKSUM_REASON in ui
+    assert SAFE_LICENCE_REASON in ui
+    assert "JSON 解析失败" not in ui
     assert CLOUD_RESTORE_FAILED in ui
     assert EXAM_TEXT_FAILED in exam
     assert "LINGUADE_EXAM_TEXT_DIR" not in exam
+
+
+def _import_file(page, name, text):
+    """通过隐藏的 file input 触发一次导入，返回出现的错误提示文本。"""
+    page.evaluate("() => { document.getElementById('toastWrap').innerHTML = ''; }")
+    page.locator("#importFile").set_input_files({
+        "name": name,
+        "mimeType": "application/json",
+        "buffer": text.encode("utf-8"),
+    })
+    page.wait_for_function(
+        "() => document.querySelectorAll('#toastWrap .toast.err').length > 0")
+    return page.locator("#toastWrap .toast.err").first.inner_text()
+
+
+def test_import_failure_preserves_safe_reason(page):
+    """白名单内的校验和 / 授权原因必须随可执行提示一起展示。"""
+    raw = page.evaluate("() => LD.Store.exportData()")
+    data = json.loads(raw)
+    data.setdefault("profile", {})["name"] = "被改动的姓名"
+    checksum_msg = _import_file(page, "tampered.json", json.dumps(data, ensure_ascii=False))
+    assert SAFE_CHECKSUM_REASON in checksum_msg
+    assert IMPORT_FAILED_PREFIX in checksum_msg
+    assert IMPORT_ACTION_HINT in checksum_msg
+
+    licence_pack = {
+        "pack": "audio", "license": "CC-BY-NC",
+        "items": [{"id": "x1", "text": "Haus", "file": "x1.mp3"}],
+    }
+    licence_msg = _import_file(page, "licence-pack.json", json.dumps(licence_pack, ensure_ascii=False))
+    assert SAFE_LICENCE_REASON in licence_msg
+    assert IMPORT_FAILED_PREFIX in licence_msg
+    assert IMPORT_ACTION_HINT in licence_msg
+
+
+def test_import_failure_hides_raw_exception(page):
+    """原生 JSON 解析异常文本不得回显，只给通用可执行提示。"""
+    msg = _import_file(page, "broken.json", '{"_export":')
+    assert msg == IMPORT_FAILED
+    assert "JSON 解析失败" not in msg
+    assert "Unexpected" not in msg
+    assert "e.message" not in msg
 
 
 def test_boundary_modules_do_not_render_raw_error_details():
