@@ -1500,3 +1500,37 @@ def test_mockexam_stale_again_after_rerender_cannot_repaint_intro(page):
     page.wait_for_timeout(120)
     assert page.evaluate("() => document.querySelector('#mxExamNote').dataset.sentinel") == 'fresh'
     assert page.locator("#mxStart").count() == 1
+
+
+# ---- 收口：面试重绘也要释放正在工作的录音器 ----
+
+def test_interview_rerender_stops_active_recorder_without_breaking_dictation(page):
+    """留在面试路由重绘必须停止正在录的音；正常二次点击仍能完成转写。"""
+    page.evaluate("""() => {
+        window.__ivStops = 0;
+        window.__ivTranscribed = 0;
+        LD.ASR.canRecord = () => true;
+        LD.ASR.createRecorder = () => Promise.resolve({
+            rec: { start() {}, stop() { window.__ivStops++; } },
+            stream: { getTracks() { return []; } }, chunks: [], mime: 'audio/webm'
+        });
+        LD.ASR.stopAndTranscribe = () => {
+            window.__ivTranscribed++;
+            return Promise.resolve({ text: 'Guten Tag' });
+        };
+        LD.router.go('interview');
+    }""")
+    page.locator("#startBtn").click()
+    page.locator("#dictate").click()
+    page.wait_for_function("() => document.querySelector('#dictate').textContent.includes('结束')")
+    # 正常听写：再次点击结束并落盘转写文本，不能被清理逻辑破坏。
+    page.locator("#dictate").click()
+    page.wait_for_function("() => document.querySelector('#aIn').value === 'Guten Tag'")
+    assert page.evaluate("() => window.__ivTranscribed") == 1
+
+    # 重绘（路由未变，ROUTE 监听器不会触发 invalidateForRoute）：正在录的音必须停止。
+    page.locator("#dictate").click()
+    page.wait_for_function("() => document.querySelector('#dictate').textContent.includes('结束')")
+    stops_before = page.evaluate("() => window.__ivStops")
+    page.evaluate("() => LD.router.go('interview')")
+    assert page.evaluate("() => window.__ivStops") > stops_before

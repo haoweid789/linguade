@@ -6,15 +6,11 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   let mode = "aps", list = [], idx = 0, answers = [], curQ = null, t0 = 0;
   let sessionMode = null;
   let routeToken = 0, evaluationPending = false, questionToken = 0, interviewStage = "intro";
-  let activeWhisper = null, activeRecognition = null, routeCleanupBound = false;
+  let activeWhisper = null, activeRecognition = null;
 
-  /* 离开路由后报告 promise / 语音录入都可能才落地：统一作废旧 token 并收口录音，
-     避免把迟到报告写进别的页面、或让麦克风跨页继续工作。 */
-  function invalidateForRoute() {
-    routeToken++;
-    questionToken++;
-    evaluationPending = false;
-    interviewStage = "intro";
+  /* 录音句柄与浏览器原生识别实例都必须在重绘/离开路由时收口，
+     否则麦克风会在新题面或别的页面继续工作。 */
+  function releaseActiveRecording() {
     if (activeWhisper) {
       try { activeWhisper.rec.stop(); } catch (e) { /* 已停止 */ }
       if (activeWhisper.stream && typeof activeWhisper.stream.getTracks === "function") {
@@ -28,11 +24,23 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     }
   }
 
-  /* 只注册一次 ROUTE 监听；重复注册会让同一次切页作废两次 token，破坏 session 快照。 */
+  /* 离开路由后报告 promise / 语音录入都可能才落地：统一作废旧 token 并收口录音，
+     避免把迟到报告写进别的页面、或让麦克风跨页继续工作。 */
+  function invalidateForRoute() {
+    routeToken++;
+    questionToken++;
+    evaluationPending = false;
+    interviewStage = "intro";
+    releaseActiveRecording();
+  }
+
+  /* ROUTE 监听按模块只在 LD 上挂一次：标志放在 LD 而非 IIFE 局部变量，
+     模块被重复求值时不会重复注册，避免同一次切页被处理两次。 */
   function bindRouteCleanup() {
-    if (routeCleanupBound || !window.LD.bus || !window.LD.EVENTS) return;
-    routeCleanupBound = true;
-    window.LD.bus.on(window.LD.EVENTS.ROUTE, e => {
+    const LD = window.LD;
+    if (!LD || LD.__interviewRouteCleanupBound || !LD.bus || !LD.EVENTS) return;
+    LD.__interviewRouteCleanupBound = true;
+    LD.bus.on(LD.EVENTS.ROUTE, e => {
       const route = e && e.detail && e.detail.route;
       if (route === "interview") return;
       invalidateForRoute();
@@ -45,6 +53,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     render(host, ctx) {
       bindRouteCleanup();
       routeToken++;
+      releaseActiveRecording();
       questionToken++;
       evaluationPending = false;
       interviewStage = "intro";

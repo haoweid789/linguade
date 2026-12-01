@@ -93,7 +93,7 @@
 
   let mode = "choice", stack = [], i = 0, rate = 0.9, right = 0, wrong = 0, cur = null, finished = false, recHandle = null, recStarted = 0, activeAudio = null, taskApplied = "", roundSaved = false;
   let audioToken = 0, questionToken = 0, renderToken = 0;
-  let activeRecognition = null, routeCleanupBound = false;
+  let activeRecognition = null;
   let remoteAudioAssets = [];
   let shadowLevel = "pause", showText = false;
 
@@ -181,12 +181,13 @@
     }
   }
 
-  /* 监听器只注册一次；模块 IIFE 可能随不同入口被多次求值（测试/热更新），
-     用布尔闸门避免同一事件被处理两次。 */
+  /* ROUTE 监听按模块只在 LD 上挂一次：标志放在 LD 而非 IIFE 局部变量，
+     模块被重复求值时不会重复注册，避免同一次切页被处理两次。 */
   function bindRouteCleanup() {
-    if (routeCleanupBound || !window.LD.bus || !window.LD.EVENTS) return;
-    routeCleanupBound = true;
-    window.LD.bus.on(window.LD.EVENTS.ROUTE, e => {
+    const LD = window.LD;
+    if (!LD || LD.__listeningRouteCleanupBound || !LD.bus || !LD.EVENTS) return;
+    LD.__listeningRouteCleanupBound = true;
+    LD.bus.on(LD.EVENTS.ROUTE, e => {
       const route = e && e.detail && e.detail.route;
       if (route === "listening") return;
       invalidateForRoute();
