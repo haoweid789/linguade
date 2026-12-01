@@ -657,6 +657,7 @@
        避免听力/跟读的录音或系统语音跨到下一页继续响 */
     if (LD.UI && LD.UI.pauseAllAudio) LD.UI.pauseAllAudio();
     closeLearnSheet();
+    /* 设计意图：诊断未过拉回 diagnose、已过则 diagnose 回 home；旧路由重定向后混淆入口不记访问。 */
     /* 入学诊断两端都锁：未完成 → 任何路由拉回测试；已完成 → 任何入口落回首页 */
     if (!S().diagnosed) route = "diagnose";
     else if (route === "diagnose") route = "home";

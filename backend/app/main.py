@@ -91,7 +91,7 @@ class AuthGate(BaseHTTPMiddleware):
         return resp
 
 
-app = FastAPI(title=settings.app_name, version="3.18.9", lifespan=lifespan)
+app = FastAPI(title=settings.app_name, version="3.35.0", lifespan=lifespan)
 
 app.add_middleware(AuthGate)
 

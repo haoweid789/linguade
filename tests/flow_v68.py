@@ -1753,3 +1753,68 @@ def test_python_dependency_locks_are_hashed_and_referenced():
     dockerfile = _src_text("deploy/Dockerfile.backend")
     assert "COPY deploy/requirements.lock" in dockerfile
     assert "--require-hashes" in dockerfile
+
+
+# ---- 3.35.0 发布事实与核心不变量（静态检查，不依赖浏览器） ----
+
+RELEASE_VERSION = "3.35.0"
+RELEASE_TEST_TOTAL = "595 passed"   # .venv/Scripts/python.exe -m pytest tests -q -o addopts=
+RELEASE_DIST_BYTES = "3326275"      # dist/index.html 实测字节数
+
+DESIGN_INTENT_MARKERS = [
+    ("src/engine.js", "设计意图：队列预算"),
+    ("src/store.js", "设计意图：保存失败不推进"),
+    ("src/core/router.js", "设计意图：诊断未过拉回"),
+    ("src/core/srs.js", "设计意图：Srs 是纯函数"),
+    ("src/core/placement.js", "设计意图：词汇量是"),
+    ("src/core/report.js", "设计意图：report-v1 口径"),
+]
+
+STALE_FACTS = [
+    ("README.md", "344 项"),
+    ("README.md", "344 passed"),
+    ("README.md", "2.76MB"),
+    ("README.md", "**第二十七轮（当前）**"),
+    ("README.md", "22 个功能模块"),
+    ("README.md", "14 个导航主入口"),
+    ("README.md", "251 e2e"),
+    ("README.md", "93 项 API/单元"),
+    ("README.md", "7 个仅路由可达"),
+    ("README.md", "其余 6 个模块保留路由可达"),
+    ("index.html", "19 个自适应学习模块"),
+    ("dist/landing.html", 'data-n="19">19<'),
+    ("backend/app/main.py", 'version="3.18.9"'),
+]
+
+
+def test_release_version_is_current():
+    changelog = _src_text("CHANGELOG.md")
+    assert changelog.splitlines()[2] == "## [3.35.0] — 比赛升级收口"
+    assert 'version="%s"' % RELEASE_VERSION in _src_text("backend/app/main.py")
+
+
+def test_release_changelog_entry_has_no_stale_counters():
+    head = _src_text("CHANGELOG.md").split("## [", 2)[1]
+    for stale in ("344", "2.76MB", "22 个", "14 个导航", "3.18.0", "19 个自适应"):
+        assert stale not in head, stale
+
+
+def test_release_counters_are_aligned():
+    readme = _src_text("README.md")
+    assert "21 个功能模块 = 9 个导航主入口 + 1 个一次性诊断 + 11 个仅路由可达" in readme
+    assert RELEASE_TEST_TOTAL in readme
+    assert RELEASE_DIST_BYTES in readme
+    assert "x86_64-manylinux_2_28" in readme
+    assert "uv pip compile" in readme
+    assert "21 个自适应学习模块" in _src_text("index.html")
+    assert 'data-n="21">21<' in _src_text("dist/landing.html")
+
+
+@pytest.mark.parametrize("rel,marker", DESIGN_INTENT_MARKERS)
+def test_design_intent_comment_present(rel, marker):
+    assert marker in _src_text(rel), rel
+
+
+@pytest.mark.parametrize("rel,stale", STALE_FACTS)
+def test_stale_release_fact_removed(rel, stale):
+    assert stale not in _src_text(rel), (rel, stale)

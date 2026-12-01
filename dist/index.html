@@ -5,7 +5,7 @@
 <meta data-page-node-id="6a7D0aXWv8E5sUBAskbxTV" charset="UTF-8">
 <meta data-page-node-id="dnG4nbc3UaWYmow64qtxfb" content="width=device-width, initial-scale=1.0" name="viewport">
 <meta name="theme-color" content="#2c3a55">
-<meta name="description" content="LinguaDE：面向 TestDaF / DSH / Telc / 歌德考试的 AI 多模态德语学习系统，19 个自适应学习模块，离线优先。">
+<meta name="description" content="LinguaDE：面向 TestDaF / DSH / Telc / 歌德考试的 AI 多模态德语学习系统，21 个自适应学习模块，离线优先。">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%232c3a55'/%3E%3Ctext%20x='32'%20y='43'%20font-family='Arial,sans-serif'%20font-size='28'%20font-weight='700'%20text-anchor='middle'%20fill='%23fff'%3EDE%3C/text%3E%3Ccircle%20cx='52'%20cy='12'%20r='5'%20fill='%23b08430'/%3E%3C/svg%3E">
 <title data-page-node-id="xsy1qfNfXvCmrs165fsKFK" data-pnid-children="PIyqbY5cyTu7M6yvnpNies">LinguaDE · AI 多模态双语留学自适应学习陪伴系统</title>
 <style>
@@ -9990,6 +9990,7 @@ window.LD_PATH = [
     return Math.min(S_MAX, Math.max(S_MIN, Math.min(sf, s)));
   }
 
+  /* 设计意图：Srs 是纯函数内核——只读卡片与评分算出新卡片，不碰 Store，持久化由调用方负责。 */
   /* 核心更新（纯函数）：card → rating → newCard
      opts.retention：目标保持率（0.5–0.99），缺省 0.9。 */
   function next(card, rating, now, opts) {
@@ -10290,6 +10291,7 @@ window.LD_PATH = [
     const gLevel = grammarLayer ? grammarLayer.lv : "A1";
     const level = idxOf(vLevel) <= idxOf(gLevel) ? vLevel : gLevel;
 
+    /* 设计意图：词汇量是「认识库里多少词」的诚实估算并给区间，对外只作参考级别，不冒充官方 CEFR 认定。 */
     /* 词汇量估算：Σ(该层正确率 × 该层词库条数)，
        封顶到词库实词总数——这是「认识库里多少词」，不是学习者的绝对词汇量 */
     let est = 0, floor = 0, poolTotal = 0;
@@ -10326,6 +10328,7 @@ window.LD_PATH = [
 <script>
 /* LinguaDE · C2 阶段成效报告（src/core/report.js）
  * 指标全部取自已落盘数据（log / daily / fsrs / bkt / wrong / placement / profile），不新增采集。
+ * 设计意图：report-v1 口径固定（掌握 ≥21 天 / 初步 ≥7 天 / 最近 4000 条），只统计已落盘数据不新增采集。
  * 口径 report-v1：掌握词 = FSRS 稳定性 ≥ 21 天；初步掌握 = ≥ 7 天；正确率基于最近 4000 条作答。
  * 对比基线：profile.lastReport 存上一次生成的紧凑快照；首次报告不给对比，明说「本次为基线」。
  * 顶部固定声明：过程数据，非考试分数；参数为默认档案，待真实数据校准。 */
@@ -10893,6 +10896,7 @@ window.LD_PATH = [
         }
       } catch (e2) { }
     }
+    /* 设计意图：保存失败不推进 updatedAt，保留旧时间戳让恢复流程用旧副本纠正；失败态只留内存不落盘。 */
     /* 只有写成功才推进时间戳与备份：失败时保留旧时间戳，让恢复流程仍能用旧副本纠正 */
     if (ok) {
       state.version = 4;
@@ -12109,6 +12113,7 @@ window.LD_PATH = [
     return 1.0;
   }
 
+  /* 设计意图：队列预算由「每日分钟」推导（下限 20 / 上限 120），到期与新词按配额分流，避免到期词挤空新词名额。 */
   /* 每日预算：由「设置 → 每日分钟」推导（约 1.2 分钟/张），下限 20、上限 120。
      写死 20 会让到期词把新词名额挤成 0 —— 见 docs/ux-report-3.17.0.md。 */
   function dailyBudget() {
@@ -16320,6 +16325,7 @@ window.LD_PATH = [
        避免听力/跟读的录音或系统语音跨到下一页继续响 */
     if (LD.UI && LD.UI.pauseAllAudio) LD.UI.pauseAllAudio();
     closeLearnSheet();
+    /* 设计意图：诊断未过拉回 diagnose、已过则 diagnose 回 home；旧路由重定向后混淆入口不记访问。 */
     /* 入学诊断两端都锁：未完成 → 任何路由拉回测试；已完成 → 任何入口落回首页 */
     if (!S().diagnosed) route = "diagnose";
     else if (route === "diagnose") route = "home";

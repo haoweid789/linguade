@@ -94,6 +94,7 @@
     return Math.min(S_MAX, Math.max(S_MIN, Math.min(sf, s)));
   }
 
+  /* 设计意图：Srs 是纯函数内核——只读卡片与评分算出新卡片，不碰 Store，持久化由调用方负责。 */
   /* 核心更新（纯函数）：card → rating → newCard
      opts.retention：目标保持率（0.5–0.99），缺省 0.9。 */
   function next(card, rating, now, opts) {

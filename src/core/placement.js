@@ -165,6 +165,7 @@
     const gLevel = grammarLayer ? grammarLayer.lv : "A1";
     const level = idxOf(vLevel) <= idxOf(gLevel) ? vLevel : gLevel;
 
+    /* 设计意图：词汇量是「认识库里多少词」的诚实估算并给区间，对外只作参考级别，不冒充官方 CEFR 认定。 */
     /* 词汇量估算：Σ(该层正确率 × 该层词库条数)，
        封顶到词库实词总数——这是「认识库里多少词」，不是学习者的绝对词汇量 */
     let est = 0, floor = 0, poolTotal = 0;
