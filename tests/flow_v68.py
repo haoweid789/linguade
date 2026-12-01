@@ -1808,6 +1808,8 @@ def test_release_counters_are_aligned():
     assert "uv pip compile" in readme
     assert "21 个自适应学习模块" in _src_text("index.html")
     assert 'data-n="21">21<' in _src_text("dist/landing.html")
+    # 三份答辩材料与上述发布事实同源，纳入同一条静态检查（不新增计数字段）
+    _assert_defense_materials_are_consistent()
 
 
 @pytest.mark.parametrize("rel,marker", DESIGN_INTENT_MARKERS)
@@ -1818,3 +1820,42 @@ def test_design_intent_comment_present(rel, marker):
 @pytest.mark.parametrize("rel,stale", STALE_FACTS)
 def test_stale_release_fact_removed(rel, stale):
     assert stale not in _src_text(rel), (rel, stale)
+
+
+# ---- 答辩材料的静态守护：存在 / 无占位 / 计数口径一致 ----
+# 由 test_release_counters_are_aligned 调用；保持已核实的 595 passed 基线不变。
+
+DEFENSE_DOCS = (
+    "docs/比赛升级-技术方案.md",
+    "docs/比赛升级-演示脚本.md",
+    "docs/比赛升级-答辩QA.md",
+)
+
+DEFENSE_VERIFIED_MARKERS = (
+    RELEASE_VERSION,                       # 3.35.0
+    "21 个功能模块",                        # 9 导航 + 1 诊断 + 11 仅路由
+    "9 个导航主入口",
+    "1 个一次性诊断",
+    "11 个仅路由可达",
+    RELEASE_TEST_TOTAL,                    # 595 passed
+    "3,326,275",                           # 文档采用带千位分隔符写法，实测 3326275 字节
+)
+
+DEFENSE_STALE_MARKERS = (
+    "3.29.3", "342", "59 个测试文件", "7 个功能模块", "19 个自适应",
+)
+
+
+def _assert_defense_materials_are_consistent():
+    """静态断言：三份答辩材料存在、无占位符，且只引用已核实的发布事实。"""
+    for rel in DEFENSE_DOCS:
+        path = _ROOT / rel
+        assert path.is_file(), rel
+        assert path.stat().st_size > 0, rel
+        text = path.read_text(encoding="utf-8")
+        assert "【待填】" not in text, rel
+        assert "TODO" not in text, rel
+        for marker in DEFENSE_VERIFIED_MARKERS:
+            assert marker in text, (rel, marker)
+        for stale in DEFENSE_STALE_MARKERS:
+            assert stale not in text, (rel, stale)
