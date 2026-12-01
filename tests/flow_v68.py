@@ -140,6 +140,39 @@ def test_demo_repeated_entry_keeps_state(dist_page):
     assert dist_page.evaluate("() => LD.Modules.demo.trackVisit") is False
 
 
+def test_notebook_route_visit_counted_once(page):
+    """路由是 visit 的唯一归属：进入错题本一次只计一次访问，模块不得重复计数。"""
+    assert page.evaluate("() => (LD.Store.s.visited || {}).notebook || 0") == 0
+    page.evaluate("() => LD.router.go('notebook')")
+    page.wait_for_function("document.body.dataset.route === 'notebook'")
+    assert page.evaluate("() => LD.Store.s.visited.notebook") == 1
+
+
+def test_notebook_search_debounced(page):
+    """三次快速输入只重绘一次列表（#list 变更 <=2），且搜索框始终保持焦点。"""
+    page.evaluate("""() => {
+        LD.Store.s.wrong = [
+            {id: 'w1', wrong: 'der Hund', right: '狗', why: '名词', module: '单词', type: 'vocab', t: Date.now(), times: 0, mastered: false},
+            {id: 'w2', wrong: 'gehen', right: '走', why: '动词', module: '单词', type: 'vocab', t: Date.now(), times: 0, mastered: false}
+        ];
+        LD.Store.save();
+        LD.router.go('notebook');
+    }""")
+    page.wait_for_selector("#nbSearch")
+    page.evaluate("""() => {
+        window.__nbMutations = 0;
+        window.__nbObserver = new MutationObserver(records => { window.__nbMutations += records.length; });
+        window.__nbObserver.observe(document.getElementById('list'), {childList: true, subtree: true, characterData: true});
+    }""")
+    search = page.locator("#nbSearch")
+    for text in ["Hund", "Hund ge", "gehen"]:
+        search.fill(text)
+    page.wait_for_timeout(400)
+    assert page.evaluate("() => window.__nbMutations") <= 2
+    assert search.evaluate("(el) => document.activeElement === el") is True
+    page.evaluate("() => window.__nbObserver.disconnect()")
+
+
 @pytest.mark.parametrize("viewport", [
     {"width": 1440, "height": 900},
     {"width": 320, "height": 720},

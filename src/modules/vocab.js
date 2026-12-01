@@ -42,7 +42,6 @@
     title: "单词练习",
     desc: "到期复习 + 自适应新词，HLR 半衰期模型 + SM-2 双调度，卡片显示记忆强度",
     render(host, ctx) {
-      window.LD.Store.visit("vocab");
       taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("vocab") : null;
       const due = E().dueCount();
       const orphans = E().orphanDue();

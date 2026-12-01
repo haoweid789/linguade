@@ -72,7 +72,6 @@
       submitToken++;
       submitState = "idle";
       const render = renderToken;
-      window.LD.Store.visit("writing");
       host.innerHTML = `
         <div class="page-head"><h1>写作批改</h1>
           <p>参照 Telc / TestDaF 写作维度提供练习反馈；本地规则或大模型评价均为参考分，不代表官方考试成绩。${window.LD.LLM.ready() ? ' <span class="tag tag-ok">大模型辅助评价已启用</span>' : ' <span class="tag">本地规则反馈</span>'}</p></div>

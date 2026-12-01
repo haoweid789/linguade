@@ -159,7 +159,6 @@
     title: "专项训练",
     desc: "听力 / 口语 / 阅读 / 翻译四项技能闭环；翻译页签内含冠词性别、动词变位、介词支配格",
     render(host, ctx) {
-      window.LD.Store.visit("special");
       const p = ctx && ctx.payload;
       if (p && TABS.some(t => t.k === p.tab)) tab = p.tab;
       if (p && p.sub) { tab = "translate"; sub = p.sub; }

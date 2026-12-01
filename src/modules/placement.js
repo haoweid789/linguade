@@ -35,7 +35,6 @@
     title: "分级测评",
     desc: "20 道词汇（按 A1–C2 分层）+ 30 道语法，给出参考级别与词汇量估算",
     render(host, ctx) {
-      window.LD.Store.visit("placement");
       /* 学情分析「重测」入口：直接开新卷，不先看说明页 */
       if (ctx && ctx.payload && ctx.payload.restart) { newPaper(); phase = "quiz"; }
       if (!paper) newPaper();

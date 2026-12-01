@@ -7,7 +7,6 @@
     title: "句法纠错",
     desc: "错误定位 + 中文讲解 + 改写建议，支持一句话即时诊断",
     render(host, ctx) {
-      window.LD.Store.visit("grammar");
       const lib = window.LD_GRAMMAR_LIBRARY || [];
       host.innerHTML = `
         <div class="page-head"><h1>德语句法纠错</h1>

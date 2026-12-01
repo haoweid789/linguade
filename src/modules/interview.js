@@ -57,7 +57,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       questionToken++;
       evaluationPending = false;
       interviewStage = "intro";
-      window.LD.Store.visit("interview");
       host.innerHTML = `
         <div class="page-head"><h1>AI 模拟面试</h1>
           <p>覆盖 APS 审核面谈与语言中心入学面试两类场景，含追问链条与评估报告。</p></div>

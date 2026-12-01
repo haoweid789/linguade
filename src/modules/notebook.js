@@ -3,6 +3,7 @@
   const S = () => window.LD.Store.s;
   let filter = "all", typeFilter = "all", view = [], baseView = [];
   let pageNo = 0, query = "";
+  let searchTimer = null;
   const PAGE = 20;
 
   /* 类型筛选后的全集；搜索实时在其上过滤（不重渲染整页，输入框保持焦点） */
@@ -26,7 +27,7 @@
     title: "错题本",
     desc: "单词、语法、口语、对话中的错题自动沉淀，可按错误类型组卷重练",
     render(host, ctx) {
-      window.LD.Store.visit("notebook");
+      clearTimeout(searchTimer);
       /* 3.25.0：跨模块直达预设（学情分析薄弱表 → 看错题）：module=场景筛选 / type=错误类型组卷 / q=搜索词 */
       const p = ctx && ctx.payload;
       if (p) {
@@ -125,8 +126,13 @@
       if (search) search.oninput = () => {
         query = search.value;
         pageNo = 0;
-        applyQuery();
-        paintList(host, ctx);   // 只重绘列表，输入框保持焦点
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          /* 已离开本模块：宿主已换成别的页面，丢弃这次过期重绘 */
+          if (!host.querySelector("#nbSearch")) return;
+          applyQuery();
+          paintList(host, ctx);   // 只重绘列表，输入框保持焦点
+        }, 120);
       };
     }
   };

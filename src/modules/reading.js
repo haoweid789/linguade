@@ -300,7 +300,6 @@
     desc: "TestDaF / 歌德题型：小标题匹配 / 判断正误 / 细节理解，配中文译文与逐题解析",
     render(host, ctx) {
       renderToken++;
-      window.LD.Store.visit("reading");
       const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
       if (taskCtx && taskApplied !== taskCtx.taskId) {
         taskApplied = taskCtx.taskId;

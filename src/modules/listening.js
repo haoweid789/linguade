@@ -317,7 +317,6 @@
       renderToken++;
       releaseActiveRecording();
       audioToken++;
-      window.LD.Store.visit("listening");
       const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("listening") : null;
       const saved = taskCtx && taskCtx.data && taskCtx.data.listening;
       if (taskCtx && taskApplied !== taskCtx.taskId) {

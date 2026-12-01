@@ -43,7 +43,6 @@
     title: "句法透视",
     desc: "句子成分拆解 + 格标记 + 动词框架可视化，直击德语语序与格变化盲区",
     render(host, ctx) {
-      window.LD.Store.visit("syntax");
       host.innerHTML = `
         <div class="page-head"><h1>句法透视</h1>
           <p>输入或选择一句德语，系统拆解为主语 / 谓语 / 宾语 / 状语 / 介词短语 / 从句，并标注格与动词框架。</p></div>

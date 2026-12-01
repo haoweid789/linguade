@@ -24,7 +24,6 @@
     title: "算法沙盘",
     desc: "可复现模拟 HLR / SM-2 / Leitner / DSR（自研简化）四种调度算法的记忆保持差异",
     render(host, ctx) {
-      window.LD.Store.visit("sandbox");
       lastSim = E().sandboxSim(cfg);
       host.innerHTML = `
         <div class="page-head"><h1>算法沙盘 · 调度算法对比实验台</h1>

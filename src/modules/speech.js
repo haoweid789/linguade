@@ -72,7 +72,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "口语测评",
     desc: "跟读录音 → 语音转写 → 重音/语调/流利度三维评分报告（辅助参考分）",
     render(host, ctx) {
-      window.LD.Store.visit("speech");
       const speechRun = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("speech") : null;
       const lastDe = speechRun && speechRun.data && speechRun.data.speech && speechRun.data.speech.last;
       /* 外部带入的句子（对话室「跟读这句」/ 阅读页「跟读这段」）优先于上次进度 */

@@ -60,7 +60,6 @@
     title: "发音专项",
     desc: "最小对立对与方言口音适应训练（发音对照 + 跟读评分）",
     render(host, ctx) {
-      window.LD.Store.visit("phonetics");
       host.innerHTML = `
         <div class="page-head"><h1>发音专项</h1>
           <p>德语发音的难点常常落在「最小对立对」上——差一个音，意思就完全变了。这里把 ü/u、ch 双读音、长短元音等拆成可练的小组，并附德国方言口音知识。</p></div>

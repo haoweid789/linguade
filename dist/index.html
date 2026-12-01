@@ -17222,7 +17222,6 @@ window.LD_PATH = [
     title: "单词练习",
     desc: "到期复习 + 自适应新词，HLR 半衰期模型 + SM-2 双调度，卡片显示记忆强度",
     render(host, ctx) {
-      window.LD.Store.visit("vocab");
       taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("vocab") : null;
       const due = E().dueCount();
       const orphans = E().orphanDue();
@@ -17852,7 +17851,6 @@ window.LD_PATH = [
     title: "句法纠错",
     desc: "错误定位 + 中文讲解 + 改写建议，支持一句话即时诊断",
     render(host, ctx) {
-      window.LD.Store.visit("grammar");
       const lib = window.LD_GRAMMAR_LIBRARY || [];
       host.innerHTML = `
         <div class="page-head"><h1>德语句法纠错</h1>
@@ -18247,7 +18245,6 @@ window.LD_PATH = [
     render(host, ctx) {
       routeToken++;
       sending = false;
-      window.LD.Store.visit("chat");
       const scenes = window.LD_SCENES || [];
       sceneId = (ctx.payload && ctx.payload.scene) || sceneId;
       clearArmed = false;
@@ -19176,7 +19173,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "口语测评",
     desc: "跟读录音 → 语音转写 → 重音/语调/流利度三维评分报告（辅助参考分）",
     render(host, ctx) {
-      window.LD.Store.visit("speech");
       const speechRun = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("speech") : null;
       const lastDe = speechRun && speechRun.data && speechRun.data.speech && speechRun.data.speech.last;
       /* 外部带入的句子（对话室「跟读这句」/ 阅读页「跟读这段」）优先于上次进度 */
@@ -19899,7 +19895,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       renderToken++;
       releaseActiveRecording();
       audioToken++;
-      window.LD.Store.visit("listening");
       const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("listening") : null;
       const saved = taskCtx && taskCtx.data && taskCtx.data.listening;
       if (taskCtx && taskApplied !== taskCtx.taskId) {
@@ -20710,7 +20705,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "专项训练",
     desc: "听力 / 口语 / 阅读 / 翻译四项技能闭环；翻译页签内含冠词性别、动词变位、介词支配格",
     render(host, ctx) {
-      window.LD.Store.visit("special");
       const p = ctx && ctx.payload;
       if (p && TABS.some(t => t.k === p.tab)) tab = p.tab;
       if (p && p.sub) { tab = "translate"; sub = p.sub; }
@@ -21017,7 +21011,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "弱点突破",
     desc: "按 BKT 掌握度、错题本与 HLR 濒危词自动组卷，专攻最薄弱的知识点",
     render(host, ctx) {
-      window.LD.Store.visit("weak");
       session = null;
       const sig = weakSignals();
       const wp = sig.wp;
@@ -21186,6 +21179,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   const S = () => window.LD.Store.s;
   let filter = "all", typeFilter = "all", view = [], baseView = [];
   let pageNo = 0, query = "";
+  let searchTimer = null;
   const PAGE = 20;
 
   /* 类型筛选后的全集；搜索实时在其上过滤（不重渲染整页，输入框保持焦点） */
@@ -21209,7 +21203,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "错题本",
     desc: "单词、语法、口语、对话中的错题自动沉淀，可按错误类型组卷重练",
     render(host, ctx) {
-      window.LD.Store.visit("notebook");
+      clearTimeout(searchTimer);
       /* 3.25.0：跨模块直达预设（学情分析薄弱表 → 看错题）：module=场景筛选 / type=错误类型组卷 / q=搜索词 */
       const p = ctx && ctx.payload;
       if (p) {
@@ -21308,8 +21302,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       if (search) search.oninput = () => {
         query = search.value;
         pageNo = 0;
-        applyQuery();
-        paintList(host, ctx);   // 只重绘列表，输入框保持焦点
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          /* 已离开本模块：宿主已换成别的页面，丢弃这次过期重绘 */
+          if (!host.querySelector("#nbSearch")) return;
+          applyQuery();
+          paintList(host, ctx);   // 只重绘列表，输入框保持焦点
+        }, 120);
       };
     }
   };
@@ -21538,7 +21537,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "学情分析",
     desc: "学习数据闭环：趋势、薄弱点雷达、分类正确率与学习时长分布",
     render(host, ctx) {
-      window.LD.Store.visit("analytics");
       const s = S();
       const recent = s.log.slice(-300);
       // 近 14 天趋势（按天聚合正确率）
@@ -21801,7 +21799,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "自适应计划",
     desc: "引擎依据能力画像与每日可用时长，生成并滚动更新训练日程",
     render(host, ctx) {
-      window.LD.Store.visit("plan");
       /* 从首页「查看本周计划」或日期格进入时，直接落到对应日期的日程。
          直接点侧栏仍先看学习路径，避免打断原有使用习惯。 */
       let focusDate = "";
@@ -22183,7 +22180,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "句法透视",
     desc: "句子成分拆解 + 格标记 + 动词框架可视化，直击德语语序与格变化盲区",
     render(host, ctx) {
-      window.LD.Store.visit("syntax");
       host.innerHTML = `
         <div class="page-head"><h1>句法透视</h1>
           <p>输入或选择一句德语，系统拆解为主语 / 谓语 / 宾语 / 状语 / 介词短语 / 从句，并标注格与动词框架。</p></div>
@@ -22424,7 +22420,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       submitToken++;
       submitState = "idle";
       const render = renderToken;
-      window.LD.Store.visit("writing");
       host.innerHTML = `
         <div class="page-head"><h1>写作批改</h1>
           <p>参照 Telc / TestDaF 写作维度提供练习反馈；本地规则或大模型评价均为参考分，不代表官方考试成绩。${window.LD.LLM.ready() ? ' <span class="tag tag-ok">大模型辅助评价已启用</span>' : ' <span class="tag">本地规则反馈</span>'}</p></div>
@@ -23205,7 +23200,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     desc: "TestDaF / 歌德题型：小标题匹配 / 判断正误 / 细节理解，配中文译文与逐题解析",
     render(host, ctx) {
       renderToken++;
-      window.LD.Store.visit("reading");
       const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("reading") : null;
       if (taskCtx && taskApplied !== taskCtx.taskId) {
         taskApplied = taskCtx.taskId;
@@ -23660,7 +23654,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "算法沙盘",
     desc: "可复现模拟 HLR / SM-2 / Leitner / DSR（自研简化）四种调度算法的记忆保持差异",
     render(host, ctx) {
-      window.LD.Store.visit("sandbox");
       lastSim = E().sandboxSim(cfg);
       host.innerHTML = `
         <div class="page-head"><h1>算法沙盘 · 调度算法对比实验台</h1>
@@ -23884,7 +23877,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       questionToken++;
       evaluationPending = false;
       interviewStage = "intro";
-      window.LD.Store.visit("interview");
       host.innerHTML = `
         <div class="page-head"><h1>AI 模拟面试</h1>
           <p>覆盖 APS 审核面谈与语言中心入学面试两类场景，含追问链条与评估报告。</p></div>
@@ -24210,7 +24202,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "TestDaF 全真模考",
     desc: "读听写说四节限时整卷 + TDN 估分报告",
     render(host, ctx) {
-      window.LD.Store.visit("mockexam");
       stopTimer();
       sectionToken++;
       stage = "intro"; secIdx = 0; result = null; sectionFinishing = false;
@@ -24933,7 +24924,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "分级测评",
     desc: "20 道词汇（按 A1–C2 分层）+ 30 道语法，给出参考级别与词汇量估算",
     render(host, ctx) {
-      window.LD.Store.visit("placement");
       /* 学情分析「重测」入口：直接开新卷，不先看说明页 */
       if (ctx && ctx.payload && ctx.payload.restart) { newPaper(); phase = "quiz"; }
       if (!paper) newPaper();
@@ -25247,7 +25237,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "拍照批改",
     desc: "手写/印刷德语照片 → 识别转录 → 语法纠错 / 练习批改 / 写作批改",
     render(host, ctx) {
-      window.LD.Store.visit("ocrgrade");
       /* 徽标口径：只有真的探到视觉通道才写「已就绪」。
          旧实现只看「后端是否可达」，后端可达但没配 LLM/OCR 时也会显示就绪 —— 那是误报。 */
       const aiTagHtml = () => {
@@ -25557,7 +25546,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     title: "发音专项",
     desc: "最小对立对与方言口音适应训练（发音对照 + 跟读评分）",
     render(host, ctx) {
-      window.LD.Store.visit("phonetics");
       host.innerHTML = `
         <div class="page-head"><h1>发音专项</h1>
           <p>德语发音的难点常常落在「最小对立对」上——差一个音，意思就完全变了。这里把 ü/u、ch 双读音、长短元音等拆成可练的小组，并附德国方言口音知识。</p></div>

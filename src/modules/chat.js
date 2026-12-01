@@ -43,7 +43,6 @@
     render(host, ctx) {
       routeToken++;
       sending = false;
-      window.LD.Store.visit("chat");
       const scenes = window.LD_SCENES || [];
       sceneId = (ctx.payload && ctx.payload.scene) || sceneId;
       clearArmed = false;

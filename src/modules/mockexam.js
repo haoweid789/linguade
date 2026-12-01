@@ -60,7 +60,6 @@
     title: "TestDaF 全真模考",
     desc: "读听写说四节限时整卷 + TDN 估分报告",
     render(host, ctx) {
-      window.LD.Store.visit("mockexam");
       stopTimer();
       sectionToken++;
       stage = "intro"; secIdx = 0; result = null; sectionFinishing = false;

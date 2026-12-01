@@ -8,7 +8,6 @@
     title: "学情分析",
     desc: "学习数据闭环：趋势、薄弱点雷达、分类正确率与学习时长分布",
     render(host, ctx) {
-      window.LD.Store.visit("analytics");
       const s = S();
       const recent = s.log.slice(-300);
       // 近 14 天趋势（按天聚合正确率）

@@ -16,7 +16,6 @@
     title: "拍照批改",
     desc: "手写/印刷德语照片 → 识别转录 → 语法纠错 / 练习批改 / 写作批改",
     render(host, ctx) {
-      window.LD.Store.visit("ocrgrade");
       /* 徽标口径：只有真的探到视觉通道才写「已就绪」。
          旧实现只看「后端是否可达」，后端可达但没配 LLM/OCR 时也会显示就绪 —— 那是误报。 */
       const aiTagHtml = () => {
