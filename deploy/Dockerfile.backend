@@ -9,8 +9,9 @@ ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
 ENV PIP_INDEX_URL=${PIP_INDEX_URL}
 ENV PIP_TRUSTED_HOST=mirrors.aliyun.com
 
-COPY backend/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+# 锁文件面向 Python 3.12 / x86_64-manylinux_2_28（与 CI 一致），逐包带 sha256 校验
+COPY deploy/requirements.lock ./requirements.lock
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
 COPY backend/ ./backend/
 

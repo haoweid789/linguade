@@ -12,7 +12,7 @@
 |---|---|---|
 | **单文件版（推荐）** | 直接用浏览器打开 `dist/index.html` | 无需任何环境，双击即用，可离线、可拷走分发 |
 | 源码版 | 工程根目录 `python -m http.server 8899` 后访问 `http://127.0.0.1:8899/index.html` | 开发调试（可加载 `src/**` 并接后端） |
-| 完整版（含后端） | `cd backend && pip install -r requirements.txt && uvicorn app.main:app`，前端设置里填写后端地址 | 云端大模型 / 语音转写 / 拍照批改 / 多端同步（后端可选，不配前端仍完整可用） |
+| 完整版（含后端） | `pip install --require-hashes -r deploy/requirements.lock && cd backend && uvicorn app.main:app`，前端设置里填写后端地址 | 云端大模型 / 语音转写 / 拍照批改 / 多端同步（后端可选，不配前端仍完整可用） |
 
 > 首次进入会先做 10 题入学诊断，之后自动落到首页。学习档案默认保存在浏览器本地（localStorage + IndexedDB 镜像/快照），不上传、无追踪；若清理浏览器站点数据，本地快照也可能一并被清除，建议定期导出 JSON，或主动配置后端同步。
 
@@ -22,7 +22,7 @@
 python tools/build.py        # 同步模块脚本段 + 打包单文件 dist/index.html
 python tools/check.py        # 一致性校验：模块注册 / 元数据 / index 脚本 / 外链 / 闭合
 node tools/smoke.mjs         # 装配冒烟：在 Node 里按序执行全部内联脚本
-python -m pytest tests -q    # 全量回归（344 项：251 e2e + 93 API/单元；需先装 tests/requirements-dev.txt）
+python -m pytest tests -q    # 全量回归（344 项：251 e2e + 93 API/单元；需先装 tests/requirements-dev.lock）
 python tools/test_content.py             # 内容产物校验：内容包 schema / 授权红线 / 词库中文释义
 python tools/content_pipeline.py --all   # 外部语料管线：Tatoeba → 跟读内容包（幂等可重跑）
 python tools/fetch_audio.py --write --fetch  # 真人录音进包：Tatoeba 音频 → dist/audio + 单文件内联
@@ -34,7 +34,7 @@ python tools/ocr_eval.py --selftest   # OCR 评测自检（真实基线：--chan
 # 或一条命令：powershell -File tools/test.ps1   （任何一步失败都会终止并报退出码）
 ```
 
-e2e 需要开发依赖：`pip install -r tests/requirements-dev.txt && python -m playwright install chromium`（**仅测试用，不进入运行时产物**）。
+e2e 需要开发依赖：`pip install --require-hashes -r tests/requirements-dev.lock && python -m playwright install chromium`（**仅测试用，不进入运行时产物**）。
 
 ---
 

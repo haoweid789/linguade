@@ -1730,3 +1730,26 @@ def test_startup_stages_are_reported(browser, site_url):
         assert pg.locator("#bootLoader").count() == 0
     finally:
         ctx.close()
+
+
+# ---- 依赖锁定：可复现安装（CI / Docker 必须走带哈希的锁文件） ----
+
+def test_python_dependency_locks_are_hashed_and_referenced():
+    dev_lock = _src_text("tests/requirements-dev.lock")
+    deploy_lock = _src_text("deploy/requirements.lock")
+
+    for name, text in (("tests/requirements-dev.lock", dev_lock),
+                       ("deploy/requirements.lock", deploy_lock)):
+        assert "--hash=sha256:" in text, name
+        assert "--python-platform x86_64-manylinux_2_28" in text, name
+        assert "pyyaml==6.0.4" in text, name
+        assert "uvloop==" in text, name
+        assert "colorama" not in text, name
+
+    ci = _src_text(".github/workflows/ci.yml")
+    assert "tests/requirements-dev.lock" in ci
+    assert "--require-hashes" in ci
+
+    dockerfile = _src_text("deploy/Dockerfile.backend")
+    assert "COPY deploy/requirements.lock" in dockerfile
+    assert "--require-hashes" in dockerfile
