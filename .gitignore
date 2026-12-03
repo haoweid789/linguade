@@ -86,7 +86,8 @@ deploy/renew-domain-cert.sh
 deploy/nginx.conf
 docs/beian-checklist.md
 docs/ops-certificate.md
-docs/german-exam-db-integration.md
+tests/_artifacts/
+tests/__pycache__/
 
 # terraform 状态与变量文件
 *.tfstate

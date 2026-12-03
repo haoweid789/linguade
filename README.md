@@ -6,6 +6,23 @@
 
 ---
 
+## 提交材料索引
+
+| 材料项 | 位置 |
+| --- | --- |
+| 源代码（前端） | `src/`（71 个 JS 模块与样式、字体资源） |
+| 源代码（后端） | `backend/app/`（FastAPI 应用，可选组件） |
+| 构建与内容脚本 | `tools/` |
+| 依赖环境 | `backend/requirements.txt`、`deploy/requirements.lock`、`tests/requirements-dev.lock` |
+| 部署指导 | `docs/deploy-guide.md`、`docs/deploy-guide-ali-tencent.md`、`docker-compose.yml`、`deploy/` |
+| 使用文档 | 本文件、`PROJECT_STRUCTURE.md` |
+| 测试套件 | `tests/`（与 `pytest.ini` 配套） |
+| 开源许可证 | `LICENSE`（MIT） |
+
+说明：`dist/content-pack-lexicon.json` 为可选内容包，由 `tools/lexicon_enrich.py --pack` 按需生成，不随仓库分发；`dist/index.html` 为已构建的离线单文件版，可直接打开。
+
+---
+
 ## 一、快速开始
 
 | 方式 | 操作 | 适用场景 |
