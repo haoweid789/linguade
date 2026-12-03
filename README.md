@@ -19,7 +19,7 @@
 | 测试套件 | `tests/`（与 `pytest.ini` 配套） |
 | 开源许可证 | `LICENSE`（MIT） |
 
-说明：`dist/content-pack-lexicon.json` 为可选内容包，由 `tools/lexicon_enrich.py --pack` 按需生成，不随仓库分发；`dist/index.html` 为已构建的离线单文件版，可直接打开。
+说明：词库册内容包（dist/content-pack-lexicon.json）为可选产物，由 `tools/lexicon_enrich.py --pack` 按需生成，不随仓库分发；`dist/index.html` 为已构建的离线单文件版，可直接打开。
 
 ---
 
@@ -95,7 +95,7 @@ LD.define("ocrgrade", Object.assign({
 }, { label: "拍照批改", icon: "▨", group: "沉淀与复盘", priority: "P0", order: 98, ds: "拍照/上传手写德语 → 识别转录 → 批改" }));
 ```
 
-- **新增模块**：只写 `src/modules/x.js`，再跑 `python tools/build.py` —— 脚本引用、导航、首页与排序**全自动**（3.1.0 的「发音专项」与 3.3.0 的「拍照批改」都是这样加的）；
+- **新增模块**：只写一个模块文件（如 `src/modules/vocab.js`），再跑 `python tools/build.py` —— 脚本引用、导航、首页与排序**全自动**（3.1.0 的「发音专项」与 3.3.0 的「拍照批改」都是这样加的）；
 - **导航与首页**由 `LD.modulesByGroup()` 统一生成，不存在「两处维护」；
 - **一致性**由 `tools/check.py` 强制保障（模块文件 / `LD.define` / index 脚本 / 顺序 / 外链 / 闭合）。
 
@@ -113,7 +113,7 @@ LD.define("ocrgrade", Object.assign({
 
 > **导航减法**：3.15.0 引入「更多工具」折叠组，3.25.0 将其整体移除——侧栏只保留 9 个主入口；另有 11 个模块标记 `nav:"more"` 仅路由可达（口语测评/听力训练/弱点突破/发音专项在对应主模块页签与移动端学练面板，句法透视在 BKT 空态 CTA，阅读理解/拍照批改/分级测评/算法沙盘/AI 模拟面试/答辩演示模式从首页工具位或设置进入）。能力诊断只做一次，完成后不再占用导航位。
 
-> **内容底座**：内置 **6423 词条**（人工校订 572 + 机器对齐 5851；其中 `lexicon-10.js` 为考试词库 3906 条，覆盖 Goethe A1–B1 官方词表与词频派生 B2–C2，已做词性归一、去重、错义覆盖、例句严格校验与简繁统一）。3.20 起 A1–A2 首批 500 条机器词经结构与一致性校验，其中 498 条标为「自动结构校验 · 未人工审校」（**不是人工校订**），2 条转人工复核；词卡同时保留「AI 辅助释义 · 未人工审校」与「欢迎纠错」入口。另有 71 个语法点 + 12 个考试/48 条模块结构 + 170 纠错句 + 86 篇阅读包 + 300 句跟读包；部署版可一键导入 Tatoeba 德中双语包（CC BY 2.0 FR，当前 824 条，可增量刷新）。单文件版把 86 篇阅读 / 300 句跟读 / 824 条双语句对直接内联进 `dist/index.html`，`file://` 下也能一键导入。阅读、句法纠错、生词本三处支持配置大模型后按等级/知识点生成原创题与 B2-C2 专业词汇，生成内容标注「AI · 未人工审校」，离线时明确提示而不伪造。来源与许可见 `docs/knowledge-sources.md`、`docs/german-exam-db-integration.md` 与首页「关于」。
+> **内容底座**：内置 **6423 词条**（人工校订 572 + 机器对齐 5851；其中 `src/data/lexicon-10.js` 为考试词库 3906 条，覆盖 Goethe A1–B1 官方词表与词频派生 B2–C2，已做词性归一、去重、错义覆盖、例句严格校验与简繁统一）。3.20 起 A1–A2 首批 500 条机器词经结构与一致性校验，其中 498 条标为「自动结构校验 · 未人工审校」（**不是人工校订**），2 条转人工复核；词卡同时保留「AI 辅助释义 · 未人工审校」与「欢迎纠错」入口。另有 71 个语法点 + 12 个考试/48 条模块结构 + 170 纠错句 + 86 篇阅读包 + 300 句跟读包；部署版可一键导入 Tatoeba 德中双语包（CC BY 2.0 FR，当前 824 条，可增量刷新）。单文件版把 86 篇阅读 / 300 句跟读 / 824 条双语句对直接内联进 `dist/index.html`，`file://` 下也能一键导入。阅读、句法纠错、生词本三处支持配置大模型后按等级/知识点生成原创题与 B2-C2 专业词汇，生成内容标注「AI · 未人工审校」，离线时明确提示而不伪造。来源与许可见 `docs/knowledge-sources.md`、`docs/german-exam-db-integration.md` 与首页「关于」。
 
 ---
 
@@ -160,11 +160,11 @@ LD.define("ocrgrade", Object.assign({
 
 - `tools/check.py`：模块注册 / 元数据 / index 脚本 / 顺序 / 外链 / 脚本闭合；
 - `tools/smoke.mjs`：在 Node 中以最小 DOM 桩**按序执行全部内联脚本**，校验装配层（可捕获 `ReferenceError`、重复注册等静态检查发现不了的问题）；
-- `tools/test_content.py`：内容产物校验（内容包 schema / 授权红线 / 词库与词库册中文释义红线），已并入 `test.ps1` 第 3 步；
+- `tools/test_content.py`：内容产物校验（内容包 schema / 授权红线 / 词库与词库册中文释义红线），已并入 `tools/test.ps1` 第 3 步；
 - `tests/`：**全量 595 passed**（`.venv/Scripts/python.exe -m pytest tests -q -o addopts=`；e2e 与 API/单元合计，`flow` / `flow_landing` / `v06`–`v69` 与 `test_*.py`；含 `test_example_matcher`、`test_tts`、`test_srs`、`test_exercise`、`test_speech_metrics`、`test_ai_practice`、`test_content_yaml`、`test_data_interop` 等）——
   `v07` 浏览器内实测 HLR 公式一致性、`v08` 校验沙盘四方可复现 + 全域路由冒烟、`v09` 实证 AI 文本/语音链路真走后端、`v10` 实证图像批改链路、`v11` 实证学习者体验闭环（open_id 契约 / 诊断语义 / 数据迁移 / 移动端导航 / 模考 / 词库深度）、`v12` 实证内容池扩容（阅读包 / 词库册包导入契约）、`v13` 实证音素级发音诊断与 FSRS 目标保持率、`v14` 实证后端可选通道（音素评估 / 知识追踪）的契约与降级、`v19` 实证德语对话室（人设 / 音色语速 / 清空 / 生词快捷区 / 中文输入双路径）、`v20` 实证大模型连接诊断（未配置 / 已就绪 / 后端不可达 / 失败原因透出 / 顶部检测按钮成功与失败）、`v21` 实证 3.16.0 整改（首屏动作数 / 横幅今日忽略与次日重现 / 12px 小字下限 / 双语句对不内联 / 孤儿记录清理 / 错题按类型组卷 / 内联真人录音零请求播放）、`v26` 首周计划与词条复核标注、`v27` 320px 全路由巡检、`v28` 云端启动合并与作答自动推送、`v29` 任务稳定 ID / 每日预算 / 计划词汇一轮闭环、`v30` 阅读/听力/口语/对话任务的限额与确认回填、`v31` 移动首屏 / 任务恢复 / 计划单一数据源 / 跨端计划合并 / 证据保护、`v36` 学情合并表与错题本/专项训练直达、`v37` 德语三件套（性别训练器 / 易混字符 / 阴阳中性）、`v38` AI 练习契约、`v39` 游戏化层、`v40` 每日内容位、`v41` 端上 whisper POC、`v42` Anki/LibreLingo 数据互通、`v43` 分级测评（分层抽样/定级落库/320px 三态无溢出）、`v44` 阶段成效报告（空态引导/口径与模板残留/两次生成对比/导出零报错）；
-- `tools/lexicon_workbench.py`：人工审校工作台；逐条显示词头/词性/等级/释义/例句，认可或退回落独立台账，只有 `--write` 才更新 `lexicon-human.js`。自动结构校验不会自动通过任何词条。
-- `tools/mock_backend.py`：零依赖 mock 后端，使 e2e **不依赖任何云凭证**；其请求体校验与 `schemas.py` 必填字段**逐一对齐**（缺字段即 422），前端契约断裂会被 e2e 拦截。
+- `tools/lexicon_workbench.py`：人工审校工作台；逐条显示词头/词性/等级/释义/例句，认可或退回落独立台账，只有 `--write` 才更新 `src/data/lexicon-human.js`。自动结构校验不会自动通过任何词条。
+- `tools/mock_backend.py`：零依赖 mock 后端，使 e2e **不依赖任何云凭证**；其请求体校验与 `backend/app/schemas.py` 必填字段**逐一对齐**（缺字段即 422），前端契约断裂会被 e2e 拦截。
 
 `dist/index.html`（实测 **3326275 字节**（约 3.17 MB）单文件，含内联阅读/跟读/双语内容包与 3.25 计划/任务运行态/人工审校台账）在 `file://` 协议下全域路由冒烟零 JS 错误、零外部请求；内容包可一键导入，无需联网。
 
@@ -176,7 +176,7 @@ LD.define("ocrgrade", Object.assign({
 - **内容包（三种，同构「一键导入」契约）**：
   - 跟读 `dist/content-pack-speech.json`（Tatoeba 德语实句 300 条；实人录音仅保留授权明确且非 NC 的条目，其余 TTS 即读）— `python tools/content_pipeline.py --all`；
   - 阅读 `dist/content-pack-reading.json`（维基百科分级短文 **86 篇**，A2/B1/B2 同批相对分位，逐篇带 CC BY-SA 4.0 来源链接）— `python tools/reading_pipeline.py --all`；
-  - 词库册 `dist/content-pack-lexicon.json`（LLM 富化词条，**无中文释义不入库**）— `python tools/lexicon_enrich.py --pack`；
+  - 词库册内容包（dist/content-pack-lexicon.json，LLM 富化词条，**无中文释义不入库**）— `python tools/lexicon_enrich.py --pack`；
   导入后对应池即时扩容（阅读池 = 内置 5 篇 + 内容包；词库册幂等并入内存词表，刷新不丢）
 - 学习记录 → **CSV**（带 BOM，Excel 直接打开）
 - 全量数据 → JSON（设置抽屉导出），亦可**导入恢复**（保留本机设置与设备标识）
@@ -191,7 +191,7 @@ LD.define("ocrgrade", Object.assign({
 ## 八A、跨端体验
 
 - **移动端**：≤680px 侧栏抽屉化（汉堡按钮 + 遮罩），通勤背单词不再是「残缺导航」；
-- **PWA**：http(s) 部署形态下可「安装到桌面」并离线打开（`deploy/manifest.webmanifest` + `sw.js` 随前端镜像分发；`file://` 单文件版与 e2e 环境零请求零影响）；
+- **PWA**：http(s) 部署形态下可「安装到桌面」并离线打开（`deploy/manifest.webmanifest` + `deploy/sw.js` 随前端镜像分发；`file://` 单文件版与 e2e 环境零请求零影响）；
 - **复习提醒**：首页「隔日未复习」横幅 + 可选浏览器通知（濒危词积压且页面在后台时提醒，2 小时节流）。
 
 ---
@@ -224,7 +224,7 @@ LD.define("ocrgrade", Object.assign({
 | 第二十二轮 | 三接口适配 + 设置页检测（3.13.0） | 设置 → AI 配置组顶部 **「检测连接」** 一键真实调用模型并显示成功/失败；`llm_api_style` 支持 **OpenAI 兼容 / Azure OpenAI / 自定义完整地址** 三种接口（Bearer / api-key / 原样 URL），对话、流式、纠错、翻译、拍照批改共用；对话主页面移除连接状态条与「新增」标签，失败原因仍写进对话点评；e2e **100 项 / 十五套** |
 | 第二十三轮 | 发音合成 TTS 双通道（3.14.0） | `POST /api/tts` 支持硅基流动 / 华为云 SIS 双通道，前端「Tatoeba 实人录音 → 后端 TTS → 浏览器语音合成」三级回落；批量脚本 `tools/tts_generate.py` 与后端共用缓存键与降级语义；全量 `pytest tests` 119 passed |
 | 第二十四轮 | 长期使用报告落地（3.15.0） | 词库治理（词频定级、例句严格校验、简繁统一、复数/分词归一、内容报错入口、G2P 音标统一）；首页改为「今天学什么」+ 12 主入口 + 更多工具折叠；单文件内联 3 个内容包；口语拆分内容分/发音分并标注置信度；导出校验和 + 同步冲突提示；游戏化开关与字号可读性；学习路径补语法讲解/词表/验收 |
-| 第二十六轮 | 考试库接入（3.17.0） | `tools/import_german_exam_db.py` 把 `german_exam.db`（5,422 词条 / 15,554 例句 / 71 语法点 / 12 考试）ETL 成 `lexicon-10.js`（3,908 新词）+ `grammar-exam.js` + `exam-plan.js`；跳过网站已有 1,335 词、0 重复、0 繁体，A1–C2 高频错义人工覆盖 581 条；语法速查卡与模考考试结构表上线；全量 137 项 e2e+API 通过；报告 `docs/german-exam-db-integration.md` |
+| 第二十六轮 | 考试库接入（3.17.0） | `tools/import_german_exam_db.py` 把 `german_exam.db`（5,422 词条 / 15,554 例句 / 71 语法点 / 12 考试）ETL 成 `src/data/lexicon-10.js`（3,908 新词）+ `src/data/grammar-exam.js` + `src/data/exam-plan.js`；跳过网站已有 1,335 词、0 重复、0 繁体，A1–C2 高频错义人工覆盖 581 条；语法速查卡与模考考试结构表上线；全量 137 项 e2e+API 通过；报告 `docs/german-exam-db-integration.md` |
 | 第二十七轮 | 长期使用报告 P0 整改（3.18.0） | 每日任务全完成后的 `ReferenceError` 修复（`Store.s._questsPerfect`）；队列预算随「每日分钟」伸缩（20–120 张）+ 新词 30% 保底 + 积压可见与一键顺延；首页推荐卡按真实题量算用时、去掉 `fitToExam` 与做不到的承诺；坏记录元素级清洗与可自救错误边界；全部 <12px 字号抬到 12px（CSS/SVG/内联）+ 手机触摸目标 ≥40px；侧栏「今天学什么」入口与诊断选项键盘可达；dayKey 固定时区、`_snapAt` 随恢复保留、配额写满提示；例句内容红线扫描 `ex/exzh`；e2e 132 项 / 十九套 |
 | **比赛升级收口（当前）** | **3.35.0** | 沙盘/演示只读/重复与陈旧控件压力回归（P0）；边界文案/路由性能/文档事实对齐（P1）；数据归属/启动加载/依赖锁（P2）；核心模块设计意图注释与材料口径（P3）；全量 595 passed。 |
 | 第二十五轮 | 3.15.0 复核整改（3.16.0） | 词形标签三重闸门（误标从 4/121 收敛到 3/31）+ 粗口语域红线进质量门；首屏 CTA 6→2 + 三横幅「今天不再提示」；小字全部回 ≥12px；德中双语句对请出单文件（1704→1463 KB）+ `gzip_comp_level 6`（实测 667 KB）；孤儿到期词可见化与一键清理；错题按类型组卷；80 条真人录音进包（24 条打进单文件）；阅读长度筛选与考试模式限时；`tools/review_worklist.py` 人工复核清单；全量 134 项 e2e+API 通过 |
