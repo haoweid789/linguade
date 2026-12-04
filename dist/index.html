@@ -14843,9 +14843,48 @@ window.LD_PATH = [
     target: fwTarget, bump: fwBump, update: fwUpdate, evidence: fwEvidence,
     evidenceLabel: fwEvidenceLabel, attempt: c => c && c.attemptId
   };
+  /* 直连大模型配置弹窗（可复用）：填 apiBase/apiKey/model → 存 cfg。Key 只存本机。 */
+  function openAiConfig() {
+    return new Promise(resolve => {
+      const c = (window.LD.Store.s.cfg) || {};
+      const prevFocus = document.activeElement;
+      const mask = document.createElement("div");
+      mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999";
+      const card = document.createElement("div");
+      card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+      card.style.cssText = "background:var(--panel,#fff);color:var(--text,#111);border-radius:12px;padding:18px;width:min(92vw,430px);box-shadow:0 12px 40px rgba(0,0,0,.3);font-size:13.5px";
+      const field = (label, id, type, ph) => `<label style="display:block;margin-bottom:8px">${label}<input id="${id}"${type ? ` type="${type}"` : ""} style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--line,#ddd);border-radius:6px;background:transparent;color:inherit" placeholder="${ph}"></label>`;
+      card.innerHTML = `
+        <div style="font-weight:600;font-size:15px;margin-bottom:4px">语义批改配置（直连大模型）</div>
+        <div style="color:var(--text-3,#888);font-size:12px;margin-bottom:12px">OpenAI 兼容 /chat/completions。Key 仅存本机、不进导出/云同步；留空则用本地规则。</div>
+        ${field("API Base", "aiCfgBase", "", "https://api.openai.com/v1")}
+        ${field("API Key", "aiCfgKey", "password", "sk-...")}
+        ${field("Model", "aiCfgModel", "", "gpt-4o-mini")}
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+          <button class="btn" id="aiCfgCancel">取消</button>
+          <button class="btn btn-primary" id="aiCfgSave">保存</button>
+        </div>`;
+      mask.appendChild(card); document.body.appendChild(mask);
+      const base = card.querySelector("#aiCfgBase"), key = card.querySelector("#aiCfgKey"), model = card.querySelector("#aiCfgModel");
+      base.value = c.apiBase || ""; key.value = c.apiKey || ""; model.value = c.model || "";
+      const close = ok => { document.removeEventListener("keydown", onKey); mask.remove(); if (prevFocus && prevFocus.focus) { try { prevFocus.focus(); } catch (e) { } } resolve(ok); };
+      const onKey = e => { if (e.key === "Escape") close(false); };
+      document.addEventListener("keydown", onKey);
+      mask.addEventListener("click", e => { if (e.target === mask) close(false); });
+      card.querySelector("#aiCfgCancel").onclick = () => close(false);
+      card.querySelector("#aiCfgSave").onclick = () => {
+        const cc = window.LD.Store.s.cfg;
+        cc.apiBase = base.value.trim(); cc.apiKey = key.value.trim(); cc.model = model.value.trim() || "gpt-4o-mini";
+        window.LD.Store.save();
+        updateChips(); toast("已保存", "ok");
+        close(true);
+      };
+      setTimeout(() => base.focus(), 0);
+    });
+  }
   LD.UI = { toast, updateChips, bindSettings, bindShell, moduleTabs, netErr, bindReadingSerif,
              registerAudio, unregisterAudio, registerSpeech, unregisterSpeech, pauseAllAudio,
-             safeUrl };
+             safeUrl, openAiConfig };
   LD.icon = icon;
 })();
 
@@ -14853,7 +14892,7 @@ window.LD_PATH = [
 <script>
 /* LinguaDE · 轻量查词层
    顺序：词库精确命中 → 规则词形还原（只接受词库命中）→ 直连大模型释义（可选，带缓存）。
-   未命中时不伪造词典释义；UI 会明确标注「AI 释义，待校对」。 */
+   未命中时不伪造词典释义；UI 会明确标注「AI 释义 · 未人工审校」。 */
 (function () {
   const LD = (window.LD = window.LD || {});
   const CACHE_KEY = "linguade.lexCache.v1";
@@ -22390,7 +22429,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       points: ["明确立场", "至少两个论据", "举例或数据支撑", "结论段"],
       kw: [["meinung", "ansicht", "ich bin der", "ich teile"], ["einerseits", "andererseits", "zudem", "außerdem", "erstens", "zweitens"],
         ["beispiel", "zum beispiel", "beispielsweise", "studie", "daten"], ["deshalb", "zusammenfassend", "daher", "fazit", "abschließend"]],
-      sample: "Heutzutage lernen immer mehr Menschen online, und manche behaupten, dass digitale Kurse den Unterricht im Klassenzimmer vollständig ersetzen könnten. Ich teile diese Ansicht nur teilweise.\n\nEinerseits bietet das Lernen im Internet große Flexibilität: Man kann Zeit und Ort selbst bestimmen und spart den Weg zur Schule. Zudem sind hochwertige Materialien oft kostenlos verfügbar.\n\nAndererseits fehlt online das direkte Feedback. In der Diskussion mit anderen lernt man, seine Meinung zu begründen, und gerade beim Sprechen ist die Präsenz im Kurs kaum zu ersetzen.\n\nDeshalb bin ich der Meinung, dass Online-Kurse eine sinnvolle Ergänzung, aber kein vollständiger Ersatz sind."
+      sample: "Heutzutage lernen immer mehr Menschen online, und manche behaupten, dass digitale Kurse den Unterricht im Klassenzimmer vollständig ersetzen könnten. Ich teile diese Ansicht nur teilweise, denn beide Formen haben ihre Stärken.\n\nEinerseits bietet das Lernen im Internet große Flexibilität: Man kann Zeit und Ort selbst bestimmen und spart den langen Weg zur Schule. Zudem sind hochwertige Materialien wie Videos und Übungen oft kostenlos verfügbar, sodass man in seinem eigenen Tempo wiederholen kann.\n\nAndererseits fehlt online das direkte Feedback. In der Diskussion mit anderen lernt man, seine Meinung zu begründen, und gerade beim Sprechen ist die Präsenz im Kurs kaum zu ersetzen. Ein dritter Punkt ist die Motivation: Viele Lernende brauchen den festen Termin und die Gruppe, um am Ball zu bleiben.\n\nZum Beispiel fällt es mir leichter, wenn ein Lehrer meine Fehler sofort verbessert, statt sie wochenlang falsch zu wiederholen. Eine Studie der Universität Hamburg zeigt außerdem, dass Präsenzlerner im Schnitt schneller Fortschritte machen.\n\nDeshalb bin ich der Meinung, dass Online-Kurse eine sinnvolle Ergänzung, aber kein vollständiger Ersatz sind. Am besten kombiniert man beide Wege und nutzt digitale Angebote gezielt zum Nachbereiten."
     },
     {
       id: "w3", exam: "Telc B1", type: "论坛发帖", min: 100,
@@ -22408,7 +22447,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       points: ["数据描述", "趋势概括", "原因分析", "结构清晰"],
       kw: [["diagramm", "grafik", "zeigt", "zahl", "prozent"], ["gestiegen", "entwicklung", "zunahme", "verdoppelt", "trend"],
         ["ursache", "grund", "zurückzuführen", "liegt an", "weil"], ["zusammenfassend", "erstens", "zweitens", "deshalb", "abschließend"]],
-      sample: "Das Diagramm zeigt die Entwicklung der Zahl chinesischer Studierender an deutschen Hochschulen zwischen 2015 und 2025.\n\nAusgehend von rund 30.000 Personen im Jahr 2015 ist die Zahl bis 2020 auf etwa 42.000 und bis 2025 auf circa 55.000 gestiegen. Damit hat sich die Zahl in zehn Jahren fast verdoppelt.\n\nDiese Entwicklung lässt sich vor allem auf zwei Ursachen zurückführen: Erstens sind die Studiengebühren an den meisten deutschen Hochschulen sehr niedrig, was den Standort attraktiv macht. Zweitens werden die Abschlüsse international anerkannt.\n\nZusammenfassend ist ein weiterer Anstieg zu erwarten, sofern die Rahmenbedingungen unverändert bleiben."
+      sample: "Das Diagramm zeigt die Entwicklung der Zahl chinesischer Studierender an deutschen Hochschulen zwischen 2015 und 2025.\n\nAusgehend von rund 30.000 Personen im Jahr 2015 ist die Zahl bis 2020 auf etwa 42.000 und bis 2025 auf circa 55.000 gestiegen. Damit hat sich die Zahl in zehn Jahren fast verdoppelt, und der Trend zeigt weiterhin nach oben.\n\nDiese Entwicklung lässt sich vor allem auf zwei Ursachen zurückführen: Erstens sind die Studiengebühren an den meisten deutschen Hochschulen sehr niedrig, was den Standort besonders attraktiv macht. Zweitens werden die Abschlüsse international anerkannt, sodass ein Studium in Deutschland den späteren Berufseinstieg erleichtert.\n\nHinzu kommt, dass viele Studiengänge inzwischen auf Englisch angeboten werden, was die Sprachbarriere senkt. Auch die wachsende Wirtschaftskooperation zwischen China und Deutschland spielt eine Rolle.\n\nZusammenfassend ist ein weiterer Anstieg zu erwarten, sofern die Rahmenbedingungen unverändert bleiben. Sollten sich die geopolitischen Bedingungen jedoch ändern, könnte die Kurve künftig flacher verlaufen."
     },
     {
       id: "w5", exam: "DSH", type: "说明文", min: 150,
@@ -22417,7 +22456,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       points: ["定义", "必要性", "流程步骤", "准备建议"],
       kw: [["aps", "prüfstelle", "verfahren", "ist ein"], ["ohne", "nicht möglich", "pflicht", "voraussetzung", "müssen"],
         ["schritt", "ablauf", "zuerst", "danach", "schließlich"], ["vorbereitung", "empfehl", "üben", "wiederholen", "tipp"]],
-      sample: "Die APS-Prüfung ist ein Verfahren der Akademischen Prüfstelle, das alle Bewerber aus China durchlaufen müssen, bevor sie sich an einer deutschen Hochschule bewerben können.\n\nSie dient dazu, die Echtheit der eingereichten Unterlagen zu überprüfen und die fachliche Eignung festzustellen. Ohne APS-Zertifikat ist eine Bewerbung in der Regel nicht möglich.\n\nDer Ablauf besteht aus drei Schritten: Zuerst reicht man die beglaubigten Dokumente ein, danach folgt ein schriftlicher Test oder ein etwa zwanzigminütiges Gespräch, und schließlich erhält man das Zertifikat.\n\nZur Vorbereitung empfiehlt es sich, die eigenen Studieninhalte auf Deutsch zu wiederholen und typische Fragen laut zu üben."
+      sample: "Die APS-Prüfung ist ein Verfahren der Akademischen Prüfstelle, das alle Bewerber aus China durchlaufen müssen, bevor sie sich an einer deutschen Hochschule bewerben können.\n\nSie dient dazu, die Echtheit der eingereichten Unterlagen zu überprüfen und die fachliche Eignung festzustellen. Ohne APS-Zertifikat ist eine Bewerbung in der Regel nicht möglich, deshalb ist der Schritt für fast alle Studieninteressierten Pflicht.\n\nDer Ablauf besteht aus drei Schritten: Zuerst reicht man die beglaubigten Dokumente bei der Prüfstelle ein, danach folgt ein schriftlicher Test oder ein etwa zwanzigminütiges Gespräch, und schließlich erhält man das Zertifikat per Post.\n\nZwischen den einzelnen Schritten können mehrere Wochen vergehen, daher sollte man den Antrag frühzeitig stellen. Die Gebühr wird meist per Überweisung bezahlt, und die Bearbeitungszeit hängt stark von der aktuellen Auslastung ab.\n\nZur Vorbereitung empfiehlt es sich, die eigenen Studieninhalte auf Deutsch zu wiederholen und typische Fragen laut zu üben. Wer die wichtigsten Module und Fachbegriffe sicher benennen kann, geht deutlich entspannter in das Gespräch."
     },
     {
       id: "w6", exam: "Telc B1", type: "非正式邮件", min: 70,
@@ -22429,6 +22468,48 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       sample: "Hallo Tom,\n\nschön, dass du im nächsten Monat kommst! Ich freue mich schon sehr auf deinen Besuch.\n\nIch habe mir ein paar Ideen überlegt: Wir könnten am ersten Tag die Altstadt besichtigen, am zweiten Tag in die Berge fahren und abends ein typisches Restaurant ausprobieren. Wenn du lieber etwas anderes machen möchtest, sag mir einfach Bescheid.\n\nWann genau landest du? Schreib mir bitte deine Flugnummer, dann hole ich dich vom Flughafen ab.\n\nBis bald!\nLi Ming"
     }
   ];
+
+  /* 每个要点与 points 一一对应的证据线索：
+     strong = 能较明确证明该要点的短语/表达；weak = 只能算弱线索的宽泛词。
+     宽泛词（leider/du/grund/zahl/zeigt 等）不得作为独立强证据；同一词不同时出现在 strong 与 weak。 */
+  const RUBRIC = {
+    w1: [
+      { strong: ["überschneid", "konflikt", "kollidiert", "überschneidung", "nc-date"], weak: ["leider", "grund", "zeit"] },
+      { strong: ["umbuchen", "verschieben", "verschiebung", "ändern", "anderer kurs", "nächster kurs", "nächsten kurs"], weak: ["möchte", "bitte"] },
+      { strong: ["kosten", "gebühr", "unterlagen", "formular", "voraussetzung", "anmeldung"], weak: ["fragen", "wissen"] },
+      { strong: ["grüßen", "erreiche", "telefon", "kontakt", "schreiben sie mir", "meine mail"], weak: ["danke", "freundlich"] }
+    ],
+    w2: [
+      { strong: ["ich bin der meinung", "ich teile", "meiner ansicht nach", "ich vertrete", "ich stimme", "ich denke"], weak: ["meinung", "ansicht"] },
+      { strong: ["einerseits", "andererseits", "erstens", "zweitens", "zudem", "außerdem", "zum einen", "zum anderen"], weak: ["weil", "deshalb"], need: 2 },
+      { strong: ["beispiel", "zum beispiel", "beispielsweise", "studie", "daten", "statistik", "umfrage"], weak: ["etwa", "prozent"] },
+      { strong: ["zusammenfassend", "abschließend", "daher", "deshalb", "fazit", "meiner meinung nach"], weak: ["also"] }
+    ],
+    w3: [
+      { strong: ["schwierig", "problem", "schwer", "keine chance", "abgesagt", "zu teuer"], weak: ["anfang", "leider"] },
+      { strong: ["portal", "wg-gesucht", "gruppe", "facebook", "anzeige", "wohnungssuche", "immoscout"], weak: ["angebot", "online"] },
+      { strong: ["tipp", "empfehl", "am besten", "sollte", "erstens", "zweitens", "raten"], weak: ["rat", "wichtig"], need: 2 },
+      { strong: ["hallo", "ihr", "euch", "viel erfolg", "liebe grüße", "schreibt", "meldet euch"], weak: ["man", "auch"] }
+    ],
+    w4: [
+      { strong: ["diagramm", "grafik", "entwicklung", "30.000", "42.000", "55.000", "studierende", "chinesischen"], weak: ["zeigt", "zahl", "prozent"] },
+      { strong: ["gestiegen", "entwicklung", "zunahme", "verdoppelt", "trend", "rückgang", "mehr geworden"], weak: ["mehr", "weniger"] },
+      { strong: ["ursache", "zurückzuführen", "liegt an", "weil", "dafür", "verantwortlich"], weak: ["grund", "deshalb"] },
+      { strong: ["zusammenfassend", "erstens", "zweitens", "abschließend", "insgesamt", "daraus"], weak: ["außerdem", "deshalb"] }
+    ],
+    w5: [
+      { strong: ["aps", "prüfstelle", "verfahren", "ist ein", "bezeichnet", "akademischen prüfstelle"], weak: ["was", "erklärt"] },
+      { strong: ["ohne", "nicht möglich", "pflicht", "voraussetzung", "müssen", "braucht", "zwingend"], weak: ["wichtig", "nötig"] },
+      { strong: ["schritt", "ablauf", "zuerst", "danach", "schließlich", "dann", "folgt"], weak: ["prozess", "phase"] },
+      { strong: ["vorbereitung", "empfehl", "üben", "wiederholen", "tipp", "sollte", "bereit"], weak: ["lernen", "machen"] }
+    ],
+    w6: [
+      { strong: ["schön", "freue", "willkommen", "kommst", "besuch", "hallo tom"], weak: ["hallo", "dass"] },
+      { strong: ["besichtigen", "besuchen", "fahren", "ausprobieren", "idee", "wir könnten", "restaurant"], weak: ["machen", "gehen"] },
+      { strong: ["wann", "flug", "landest", "ankunft", "abhol", "flugnummer", "vom flughafen"], weak: ["kommst", "zeit"] },
+      { strong: ["dir", "dich", "bis bald", "liebe", "dein", "deine", "deinen"], weak: ["du", "ihr"] }
+    ]
+  };
 
   let curTask = TASKS[0], lastReport = null, draftTimer = null, ocrRef = null;
   let submitToken = 0, submitState = "idle", renderToken = 0;
@@ -22443,7 +22524,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       const render = renderToken;
       host.innerHTML = `
         <div class="page-head"><h1>写作批改</h1>
-          <p>参照 Telc / TestDaF 写作维度提供练习反馈；本地规则或大模型评价均为参考分，不代表官方考试成绩。${window.LD.LLM.ready() ? ' <span class="tag tag-ok">大模型辅助评价已启用</span>' : ' <span class="tag">本地规则反馈</span>'}</p></div>
+          <p>参照 Telc / TestDaF 写作维度提供练习反馈；本地规则或大模型评价均为参考分，不代表官方考试成绩。${window.LD.LLM.ready() ? ' <span class="tag tag-ok">语义批改已启用</span>' : ' <span class="tag">本地规则反馈</span>'}</p></div>
         ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("writing")) : ""}
         <div class="grid" style="grid-template-columns:1fr 300px">
           <div class="card card-pad">
@@ -22456,13 +22537,14 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
               <div class="zh" style="white-space:normal">${curTask.prompt}</div>
             </div>
             <div class="hint" style="margin-top:10px">评分要点：${curTask.points.join(" / ")}</div>
-            <div class="hint">本地评分会检查关键词线索、篇幅、句子和段落结构；它不理解完整论证，分数不能换算为正式考试成绩。</div>
+            <div class="hint">本地评分按四维逐项给出可解释依据：要点证据（强/弱线索）、篇幅与结构、相邻句衔接、实词多样度与等级覆盖、每百词确定错误数；短文本会被篇幅上限约束。它不理解完整论证，分数不能换算为正式考试成绩。</div>
             <textarea id="wIn" style="margin-top:12px;min-height:230px;font-family:inherit;line-height:1.8"
               aria-label="德语作文正文" placeholder="用德语写作……写完点击「提交批改」"></textarea>
             <div class="btn-row" style="margin-top:10px">
               <button class="btn btn-primary" id="wSubmit">提交批改</button>
               <button class="btn" id="wSample">查看范文</button>
               <button class="btn" id="wHumanSample" type="button">真人评分样本</button>
+              <button class="btn" id="wAiCfg" title="配置直连大模型 API Key，启用语义级批改">${window.LD.LLM.ready() ? "语义批改已启用 ⚙" : "配置语义批改 ⚙"}</button>
               <button class="btn" id="wClear">清空</button>
               <button class="btn" id="wImg" title="拍照/上传手写作文，自动识别转录">${window.LD.icon("camera")} 从图片导入</button>
               <span style="margin-left:auto;font-size:12.5px;color:var(--text-3)" id="wCount">0 词</span>
@@ -22480,7 +22562,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
               ${(S().writingHist || []).slice(-6).reverse().map((h, i) => `
                 <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line-soft);font-size:12.5px">
                   <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(h.task)}">${esc(h.task)}</span>
-                  <b style="color:${h.total >= 75 ? "var(--ok)" : h.total >= 60 ? "var(--accent)" : "var(--danger)"}">${h.total}</b>
+                  <b style="color:${h.total >= 70 ? "var(--ok)" : h.total >= 60 ? "var(--accent)" : "var(--danger)"}">${h.total}</b>
                   <span style="color:var(--text-3);flex-shrink:0">${new Date(h.t).toLocaleDateString("zh-CN")}</span>
                   <button class="btn btn-sm" type="button" data-history-i="${(S().writingHist || []).length - 1 - i}" ${h.text ? "" : "disabled title='旧记录没有保存作文正文'"}>查看</button>
                 </div>`).join("") || `<div class="hint" style="margin:0">还没有批改记录 —— 同一题改写重交，可看到分数对比徽标。</div>`}
@@ -22488,10 +22570,16 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
             <div class="card card-pad">
               <h2 style="margin:0 0 10px;font-size:13.5px">评分维度说明</h2>
               <div style="font-size:12.5px;line-height:1.9;color:var(--text-2)">
-                <div>· <b>任务完成度</b>：结合要点证据、篇幅与段落结构；本地估分会抑制关键词堆砌</div>
-                <div>· <b>连贯性</b>：连接词密度与段落结构</div>
-                <div>· <b>词汇</b>：词汇多样度（型例比）与高级表达</div>
-                <div>· <b>语法</b>：逐句规则引擎检出的问题密度</div>
+                <div>· <b>任务完成度</b>：每个要点按证据计分（强线索满分／两不同句弱线索满分／单弱线索半分），并逐句标出证据句</div>
+                <div>· <b>连贯性</b>：相邻句衔接率 + 段落完整度 + 逻辑标记密度；只有一句话时为 0</div>
+                <div>· <b>词汇</b>：实词多样度 + 目标等级覆盖 + 高级词(B2+)比例；不足 30 词最高 59</div>
+                <div>· <b>语法</b>：每百词确定错误密度（localCheck + 写作专项：介词格/主谓一致/英语词混入；info 不扣分）；不足 20 词最高 59</div>
+                <div>· <b>总分</b>：四维加权后套篇幅/证据上限，旁附置信度</div>
+                <div>· <b>篇章结构</b>：议论文「立场-论据≥2-例证-结论」/ 图表「数据-趋势-原因-总结」是否齐全（结论须在末段）</div>
+                <div>· <b>语义批改</b>：配置直连大模型后，按语义判定每个要点是否完成、逐句地道性批注、论证质量与语义 CEFR；分数仍由本地门槛兜底</div>
+                <div>· <b>语言画像</b>：按 6424 词分级词库估本文 CEFR 练习等级与高级词占比（非官方）</div>
+                <div>· <b>表达升级</b>：把文中 A1/A2 基础词替换为更高级的 B1/B2 表达</div>
+                <div>· <b>范文对照</b>：与参考范文比要点覆盖与段落结构，给「达成几成」</div>
                 <div class="hint">分数为辅助参考，正式考试以官方评分为准。</div>
               </div>
             </div>
@@ -22588,6 +22676,11 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           button.textContent = "再看一篇真人评分样本";
         }
       };
+      const aiCfgBtn = host.querySelector("#wAiCfg");
+      if (aiCfgBtn) aiCfgBtn.onclick = () => {
+        if (!window.LD.UI || !window.LD.UI.openAiConfig) { toast("配置入口未加载", "err"); return; }
+        window.LD.UI.openAiConfig().then(ok => { if (ok && ctx) ctx.go("writing"); });
+      };
       const clearButton = host.querySelector("#wClear");
       if (clearButton) clearButton.onclick = () => {
         /* 清空只作用于生成它的那次 render；重绘后的旧按钮不得清掉新草稿。 */
@@ -22669,10 +22762,15 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       complete();
       return;
     }
-    const sys = `你是 Telc/TestDaF 德语写作阅卷专家。请严格按 JSON 输出，不要输出其它内容：
-{"total":0-100,"task":分数,"coherence":分数,"vocab":分数,"grammar":分数,
- "strengths":["中文短语"],"issues":[{"sentence":"问题句原文","why":"中文讲解","fix":"修改建议"}],
- "advice":["中文建议"],"rewrite":"针对最弱段落的德语改写示范"}`;
+    const sys = `你是 Telc/TestDaF 德语写作阅卷专家，做语义级批改（不是关键词计数）。严格按 JSON 输出，不要输出其它内容：
+{
+ "pointVerdicts":[{"point":"要点原文","verdict":"done|partial|missing","evidence":"支撑该判定的德语原句(没有则空)","reason":"中文理由(为何判定 done/partial/missing)"}],
+ "sentenceNotes":[{"sentence":"问题句原文","note":"中文语义/地道性/搭配/时态批注","better":"更地道的德语表达(可选)"}],
+ "argument":{"depth":"论证深度中文评","evidence":"例证是否相关中文评","logic":"逻辑是否连贯中文评"},
+ "cefr":"A1|A2|B1|B2|C1|C2","cefrReason":"中文：为何是这个语义等级",
+ "strengths":["中文短语"],"advice":["中文建议"],"rewrite":"针对最弱段落的德语改写示范"
+}
+要求：pointVerdicts 必须覆盖题目给出的每个评分要点；只判断语义是否完成，不要因出现某个词就判 done；否定/跑题/自相矛盾要判 partial 或 missing。`;
     const body = `题目：${task.title}\n要求：${task.prompt}\n评分要点：${task.points.join("、")}\n\n学生作文：\n${text}`;
     window.LD.LLM.chat([{ role: "system", content: sys }, { role: "user", content: body }], { temperature: 0.3 })
       .then(t => {
@@ -22699,115 +22797,339 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       });
   }
 
-  function normalizeModelReport(raw, fallback) {
-    const score = key => Number.isFinite(Number(raw[key]))
-      ? Math.max(0, Math.min(100, Math.round(Number(raw[key]))))
-      : fallback[key];
-    const task = score("task"), coherence = score("coherence"), vocab = score("vocab"), grammar = score("grammar");
-    const total = Number.isFinite(Number(raw.total))
-      ? Math.max(0, Math.min(100, Math.round(Number(raw.total))))
-      : Math.round(task * .3 + coherence * .2 + vocab * .2 + grammar * .3);
+  /* 分数仍由本地门槛兜底（SPEC）；大模型贡献语义判定/批注/语义 CEFR/论证质量，
+     与本地关键词证据并列。模型说 done 但本地无强线索时标冲突，不把「未发现」改成「已完成」。 */
+  function normalizeModelReport(raw, local) {
+    const base = (local && typeof local === "object") ? local : localEvaluate("", curTask);
+    const verdicts = Array.isArray(raw.pointVerdicts)
+      ? raw.pointVerdicts.filter(v => v && typeof v.point === "string" && ["done", "partial", "missing"].includes(v.verdict)).slice(0, 8) : [];
+    const modelPoints = verdicts.map(v => {
+      const localCov = (base.coverage || []).find(c => c.point === v.point);
+      const conflict = v.verdict === "done" && localCov && localCov.status === "未发现";
+      return { point: v.point, verdict: v.verdict, evidence: String(v.evidence || "").slice(0, 200), reason: String(v.reason || "").slice(0, 200), conflict: !!conflict };
+    });
+    const notes = Array.isArray(raw.sentenceNotes)
+      ? raw.sentenceNotes.filter(n => n && typeof n.sentence === "string" && typeof n.note === "string").slice(0, 8)
+          .map(n => ({ sentence: n.sentence.slice(0, 200), note: n.note.slice(0, 200), better: String(n.better || "").slice(0, 200) })) : [];
+    const arg = (raw.argument && typeof raw.argument === "object") ? {
+      depth: String(raw.argument.depth || "").slice(0, 200),
+      evidence: String(raw.argument.evidence || "").slice(0, 200),
+      logic: String(raw.argument.logic || "").slice(0, 200)
+    } : null;
+    const cefrSemantic = (typeof raw.cefr === "string" && /^(A1|A2|B1|B2|C1|C2)$/.test(raw.cefr))
+      ? { level: raw.cefr, reason: String(raw.cefrReason || "").slice(0, 200) } : null;
     return {
-      source: "llm", total, task, coherence, vocab, grammar,
-      strengths: Array.isArray(raw.strengths) ? raw.strengths.filter(x => typeof x === "string").slice(0, 8) : [],
-      issues: Array.isArray(raw.issues) ? raw.issues.filter(x => x && typeof x.sentence === "string" && typeof x.why === "string").slice(0, 8) : [],
-      advice: Array.isArray(raw.advice) ? raw.advice.filter(x => typeof x === "string").slice(0, 8) : [],
-      rewrite: typeof raw.rewrite === "string" ? raw.rewrite.slice(0, 2000) : ""
+      ...base,
+      source: "llm",
+      modelPoints, modelNotes: notes, argument: arg, cefrSemantic,
+      strengths: Array.isArray(raw.strengths) && raw.strengths.length ? raw.strengths.filter(x => typeof x === "string").slice(0, 8) : base.strengths,
+      issues: base.issues,
+      advice: Array.isArray(raw.advice) && raw.advice.length ? raw.advice.filter(x => typeof x === "string").slice(0, 8) : base.advice,
+      rewrite: typeof raw.rewrite === "string" && raw.rewrite ? raw.rewrite.slice(0, 2000) : base.rewrite
     };
   }
 
-  /* ---------- 本地评分引擎 ---------- */
+  /* ---------- 本地评分引擎 ----------
+     四维均有可解释依据；短文本不再因型例比/无命中而拿高分。
+     总分 = 四维加权后依次套用篇幅与证据上限；置信度只表示本地可依据的样本量。 */
+  const STOPWORDS = new Set(("aber alle allem allen aller alles als also am an ander andere anderem anderen anderer anderes "
+    + "auch auf aus bei bin bis bist da dass dein deine dem den denn der des dich die dies diese diesem diesen dieser dieses "
+    + "dir doch du ein eine einem einen einer eines er es euer eure eurem euren eurer eures für hab habe haben hat hatte hier "
+    + "ich ihr im in ist ja kann kein keine mit nach nicht noch nun nur ob oder ohne sehr sein seine sich sie sind so über um "
+    + "und uns unser unter vom von vor war was weg weil wenn wer werden wie wieder wir wird wo zu zum zur zwar zwischen "
+    + "hätte würde könnte sollte müsste möchte einfach schon immer auch mal mehr sehr viel viele").split(/\s+/));
+  const LEVEL_ORDER = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
+  const CONNECTIVES = ["und", "aber", "denn", "weil", "deshalb", "trotzdem", "außerdem", "zwar",
+    "einerseits", "andererseits", "zudem", "daher", "damit", "obwohl", "wenn", "als", "nachdem",
+    "zuerst", "dann", "schließlich", "zusammenfassend", "erstens", "zweitens", "zum einen", "zum anderen"];
+  const LOGIC_MARKERS = ["deshalb", "trotzdem", "außerdem", "zwar", "einerseits", "andererseits", "zudem",
+    "daher", "damit", "obwohl", "zuerst", "schließlich", "zusammenfassend", "erstens", "zweitens",
+    "zum einen", "zum anderen", "insgesamt", "daraus", "abschließend"];
+
+  /* 常见 A1/A2 → B1/B2 表达升级（写作提分用）；词库同义回退作为补充 */
+  const UPGRADE = {
+    gut: "sinnvoll", machen: "durchführen", sagen: "erwähnen", wichtig: "bedeutend",
+    schön: "angenehm", groß: "umfangreich", klein: "gering", schwer: "anspruchsvoll",
+    bekommen: "erhalten", kaufen: "erwerben", brauchen: "benötigen", helfen: "unterstützen",
+    finden: "entdecken", denken: "überlegen", glauben: "annehmen", zeigen: "darstellen",
+    anfangen: "beginnen", aufhören: "beenden", versuchen: "sich bemühen", schaffen: "bewältigen",
+    passieren: "sich ereignen", verstehen: "nachvollziehen", wollen: "sich vornehmen",
+    oft: "häufig", immer: "stets", vielleicht: "möglicherweise", aber: "jedoch",
+    sehr: "außerordentlich", auch: "ebenfalls", nur: "ausschließlich", wieder: "erneut"
+  };
+
+  /* 词库索引（等级 + 中文同义词）只建一次，6424 词避免每次重建 */
+  let LEX_INDEX = null;
+  function lexIndex() {
+    if (LEX_INDEX) return LEX_INDEX;
+    const level = new Map(), zh = new Map();
+    (window.LD_LEX || []).forEach(x => {
+      const w = String(x[0] || "").toLowerCase(), lv = LEVEL_ORDER[x[4]] || 0, z = String(x[2] || "");
+      if (w && !level.has(w)) level.set(w, lv);
+      if (z && lv) { if (!zh.has(z)) zh.set(z, []); zh.get(z).push({ w: x[0], lv }); }
+    });
+    LEX_INDEX = { level, zh };
+    return LEX_INDEX;
+  }
+
+  /* 对一组句子按 rubric 逐要点打分，返回 pointScores（含证据句），供正文与范文对照复用 */
+  function scoreRubric(sentences, sentenceTokens, matches, rubric, points) {
+    return rubric.map((item, idx) => {
+      const need = item.need || 1;
+      let strongHits = 0, weakSentences = new Set(), weakHit = false, firstStrong = -1, firstWeak = -1;
+      for (let i = 0; i < sentences.length; i++) {
+        if (sentenceTokens[i].length < 5) continue;
+        if ((item.strong || []).some(k => matches(sentences[i], k))) { strongHits++; if (firstStrong < 0) firstStrong = i; }
+        if ((item.weak || []).some(k => matches(sentences[i], k))) { weakHit = true; weakSentences.add(i); if (firstWeak < 0) firstWeak = i; }
+      }
+      let score = 0;
+      if (strongHits >= need) score = 1;
+      else if (need === 2 && strongHits === 1) score = 0.5;
+      else if (weakSentences.size >= 2) score = 1;
+      else if (weakHit) score = 0.5;
+      const evIdx = score >= 1 ? (firstStrong >= 0 ? firstStrong : firstWeak) : (firstWeak >= 0 ? firstWeak : firstStrong);
+      return {
+        point: points[idx], score, strongHits, weakCount: weakSentences.size,
+        evidenceSentence: evIdx >= 0 ? sentences[evIdx] : "",
+        evidenceKind: score >= 1 ? (firstStrong >= 0 && strongHits >= need ? "strong" : "weak2") : (weakHit ? "weak" : "")
+      };
+    });
+  }
+
+  /* 篇章结构检测（议论文四功能 / 图表四要素）；结论/总结须落在最后一段 */
+  const STRUCTURE = {
+    w2: { type: "议论文", items: [
+      { func: "明确立场", strong: ["ich bin der meinung", "ich teile", "meiner ansicht", "ich vertrete", "ich denke", "ich stimme"] },
+      { func: "至少两个论据", strong: ["einerseits", "andererseits", "erstens", "zweitens", "drittens", "zudem", "außerdem", "zum einen", "zum anderen", "ein dritter"], need: 2 },
+      { func: "举例或数据", strong: ["beispiel", "zum beispiel", "beispielsweise", "studie", "daten", "umfrage", "statistik"] },
+      { func: "结论段", strong: ["deshalb", "zusammenfassend", "abschließend", "daher", "fazit", "insgesamt", "meiner meinung nach"], last: true }
+    ] },
+    w4: { type: "图表描述", items: [
+      { func: "数据描述", strong: ["diagramm", "grafik", "zeigt", "30.000", "42.000", "55.000", "personen", "studierende", "zahl"] },
+      { func: "趋势概括", strong: ["gestiegen", "entwicklung", "zunahme", "verdoppelt", "trend", "rückgang", "mehr geworden"] },
+      { func: "原因分析", strong: ["ursache", "zurückzuführen", "liegt an", "weil", "dafür", "zwei ursachen"] },
+      { func: "总结", strong: ["zusammenfassend", "insgesamt", "daraus", "abschließend", "zu erwarten"], last: true }
+    ] }
+  };
+
+  /* 写作专用高精确度语法专项（不改共享 LD_RULES，避免影响其他模块） */
+  function writingCheck(sentence) {
+    const out = [];
+    const add = (re, why, fix) => { const m = sentence.match(re); if (m) out.push({ why, fix: fix(m), sev: "warn", wrong: m[0] }); };
+    add(/\bmit (der|die|das)\b/i, "mit 支配第三格：der/die/das 应改为 dem/der/dem。", m => m[0].replace(/der|die|das/i, w => ({ der: "dem", die: "der", das: "dem" }[w.toLowerCase()])));
+    add(/\bnach (der|die|das)\b/i, "nach 支配第三格：der/die/das 应改为 dem/der/dem。", m => m[0].replace(/der|die|das/i, w => ({ der: "dem", die: "der", das: "dem" }[w.toLowerCase()])));
+    add(/\bfür (dem|der)\b/i, "für 支配第四格：dem/der 应改为 den/die。", m => m[0].replace(/dem|der/i, w => w.toLowerCase() === "dem" ? "den" : "die"));
+    add(/\bich (ist|sind|seid)\b/i, "ich 的 sein 变位应为 bin。", m => m[0].replace(/ist|sind|seid/i, "bin"));
+    add(/\bdu (ist|bin|sind|seid)\b/i, "du 的 sein 变位应为 bist。", m => m[0].replace(/ist|bin|sind|seid/i, "bist"));
+    add(/\b(er|es) (bin|sind|seid)\b/i, "er/es 的 sein 变位应为 ist。", m => m[0].replace(/bin|sind|seid/i, "ist"));
+    add(/\bsie (bin|seid)\b/i, "sie（他们/您）的 sein 变位应为 sind。", m => m[0].replace(/bin|seid/i, "sind"));
+    add(/\bwir (bin|ist|seid)\b/i, "wir 的 sein 变位应为 sind。", m => m[0].replace(/bin|ist|seid/i, "sind"));
+    add(/\bihr (bin|ist|sind)\b/i, "ihr 的 sein 变位应为 seid。", m => m[0].replace(/bin|ist|sind/i, "seid"));
+    add(/\b(the|is|are|was|were|people|with|this|that|and|have|has)\b/i, "出现英语词，德语作文应使用德语表达。", m => "（英语词：" + m[0] + "）");
+    return out;
+  }
+
   function localEvaluate(text, task) {
     const words = text.trim().split(/\s+/).filter(Boolean);
-    const sents = text.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > 2);
-
-    // 任务完成度：每个要点必须在完整句中出现；同一关键词反复堆叠不重复计分。
-    const low = text.toLowerCase();
-    const kwList = task.kw || [];
     const sentences = text.split(/[.!?\n]+/).map(s => s.trim()).filter(s => s.length > 2);
+    const paragraphs = text.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
     const tokensOf = value => value.toLowerCase().match(/[\p{L}äöüß]+/giu) || [];
     const sentenceTokens = sentences.map(tokensOf);
     const matches = (sentence, keyword) => {
       const k = keyword.toLowerCase().trim();
       if (!k) return false;
-      // 多词短语按整词匹配；派生词词干允许后缀，但必须从词首开始。
       if (/\s/.test(k)) return (` ${sentence.toLowerCase().replace(/[^\p{L}äöüß]+/giu, " ")} `).includes(` ${k} `);
       return tokensOf(sentence).some(token => token === k || (k.length >= 5 && token.startsWith(k)));
     };
-    const keyEvidence = kwList.map(list => {
-      for (let i = 0; i < sentences.length; i++) {
-        if (sentenceTokens[i].length < 5) continue;
-        const keyword = list.find(k => matches(sentences[i], k));
-        if (keyword) return { matched: true, keyword, sentence: sentences[i] };
-      }
-      return { matched: false, keyword: "", sentence: "" };
-    });
-    const keyHits = keyEvidence.map(x => x.matched ? 1 : 0);
-    const hitRate = kwList.length ? keyHits.reduce((a, b) => a + b, 0) / kwList.length : 0.5;
+    const rubric = RUBRIC[task.id] || task.points.map(() => ({ strong: [], weak: [] }));
+
+    /* 1. 任务完成度：逐要点按证据等级计分（强线索 / 两个不同弱线索 / 单一弱线索） */
+    const pointScores = scoreRubric(sentences, sentenceTokens, matches, rubric, task.points);
+    const pointRate = pointScores.reduce((a, p) => a + p.score, 0) / Math.max(1, pointScores.length);
     const lenRate = Math.min(1, words.length / task.min);
-    const paragraphs = text.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
-    const structure = Math.min(1, (Math.min(4, sentences.length) / 4 * 0.65) + (Math.min(3, paragraphs.length) / 3 * 0.35));
-    const matchedTokens = new Set();
-    kwList.flat().forEach(k => sentenceTokens.forEach(tokens => tokens.forEach(token => {
-      if (token === k.toLowerCase() || (k.length >= 5 && token.startsWith(k.toLowerCase()))) matchedTokens.add(token);
-    })));
-    const matchedRatio = matchedTokens.size / Math.max(1, words.length);
-    const shortSentenceRatio = sentences.length ? sentences.filter((_, i) => sentenceTokens[i].length < 5).length / sentences.length : 1;
-    const stuffingPenalty = matchedRatio > 0.2 ? Math.min(0.55, (matchedRatio - 0.2) * 1.8) : 0;
-    const taskScore = Math.round(Math.max(0, (hitRate * 0.4 + lenRate * 0.3 + structure * 0.3) * 100 - stuffingPenalty * 100 - shortSentenceRatio * 12));
+    const structureScore = task.min <= 100
+      ? 0.6 * Math.min(1, sentences.length / 4) + 0.4 * Math.min(1, paragraphs.length / 2)
+      : 0.6 * Math.min(1, sentences.length / 8) + 0.4 * Math.min(1, paragraphs.length / 3);
+    const taskScore = clamp(100 * (0.7 * pointRate + 0.2 * lenRate + 0.1 * structureScore), 0, 100);
+    const evidenceRate = pointRate;                          // 要点证据覆盖率
 
-    // 连贯性：连接词密度
-    const connectives = ["und", "aber", "denn", "weil", "deshalb", "trotzdem", "außerdem", "zwar",
-      "einerseits", "andererseits", "zudem", "daher", "damit", "obwohl", "wenn", "als", "nachdem",
-      "zuerst", "dann", "schließlich", "zusammenfassend", "erstens", "zweitens"];
-    const conCount = connectives.reduce((a, c) => a + (text.toLowerCase().match(new RegExp("\\b" + c + "\\b", "g")) || []).length, 0);
-    const coherence = clamp(Math.round(40 + conCount / Math.max(1, sents.length) * 55), 20, 100);
-
-    // 词汇：型例比（type-token ratio）+ 形容词副词占比
-    const tokens = words.map(w => w.toLowerCase().replace(/[^\p{L}äöüß]/giu, "")).filter(Boolean);
-    const win = Math.min(50, tokens.length);
-    let ttrSum = 0, ttrN = 0;
-    for (let i = 0; i + win <= tokens.length; i += Math.max(1, Math.floor(win / 2))) {
-      ttrSum += new Set(tokens.slice(i, i + win)).size / win; ttrN++;
+    /* 2. 连贯性：相邻句衔接率 + 段落 + 逻辑标记；单句为 0，无 40 分保底 */
+    const contentTokens = tokens => tokens.filter(t => !STOPWORDS.has(t) && t.length > 2);
+    const sentContent = sentenceTokens.map(contentTokens);
+    let linkedPairs = 0;
+    for (let i = 0; i + 1 < sentences.length; i++) {
+      const a = new Set(sentContent[i]), b = new Set(sentContent[i + 1]);
+      const overlap = [...b].some(t => a.has(t));
+      const connective = CONNECTIVES.some(c => matches(sentences[i], c) || matches(sentences[i + 1], c));
+      if (overlap || connective) linkedPairs++;
     }
-    const ttr = ttrN ? ttrSum / ttrN : new Set(tokens).size / Math.max(1, tokens.length);
-    const vocab = clamp(Math.round((ttr - 0.35) / 0.45 * 100), 20, 100);
+    const adjRate = sentences.length > 1 ? linkedPairs / (sentences.length - 1) : 0;
+    const targetParas = task.min <= 100 ? 2 : 3;
+    const paraScore = Math.min(1, paragraphs.length / targetParas);
+    const logicCount = LOGIC_MARKERS.reduce((a, m) => a + (text.toLowerCase().match(new RegExp("\\b" + m + "\\b", "g")) || []).length, 0);
+    const logicScore = Math.min(1, logicCount / Math.max(2, Math.round(sentences.length / 3)));
+    const coherence = sentences.length <= 1 ? 0
+      : clamp(100 * (0.5 * adjRate + 0.3 * paraScore + 0.2 * logicScore), 0, 100);
 
-    // 语法：逐句走规则引擎，统计问题密度
-    let issues = [], bad = 0;
-    sents.forEach(s => {
-      const r = window.LD.LLM.localCheck(s + ".");
-      const real = (r || []).filter(i => i && i.why);
-      if (real.length) { bad++; issues.push({ sentence: s.slice(0, 90), why: real[0].why, fix: real[0].fix || "" }); }
+    /* 3. 词汇：实词多样度 + 目标等级覆盖 + 高级表达比例，短样本回缩，<30 词最高 59 */
+    const allTokens = words.map(w => w.toLowerCase().replace(/[^\p{L}äöüß]/giu, "")).filter(Boolean);
+    const contentWords = allTokens.filter(t => !STOPWORDS.has(t) && t.length > 2);
+    const uniqueContent = new Set(contentWords).size;
+    const diversity = contentWords.length ? uniqueContent / contentWords.length : 0;
+    const targetLevel = (task.exam === "Telc B1") ? "B1" : "B2";
+    const targetIdx = LEVEL_ORDER[targetLevel] || 3;
+    const { level: lexLevel, zh: zhIndex } = lexIndex();
+    let levelKnown = 0, advanced = 0;
+    const levelDist = { A1: 0, A2: 0, B1: 0, B2: 0, C1: 0, C2: 0 };
+    const levelName = ["A1", "A2", "B1", "B2", "C1", "C2"];
+    contentWords.forEach(t => {
+      const lv = lexLevel.get(t);
+      if (lv) { levelDist[levelName[lv - 1]]++; if (lv <= targetIdx) levelKnown++; if (lv >= 4) advanced++; }
     });
-    const grammar = clamp(Math.round(100 - bad / Math.max(1, sents.length) * 130), 20, 100);
+    const levelCoverage = contentWords.length ? levelKnown / contentWords.length : 0;
+    const advancedRatio = contentWords.length ? advanced / contentWords.length : 0;
+    const levelScore = Math.min(1, levelCoverage / 0.20);
+    const advancedScore = Math.min(1, advancedRatio / 0.15);      // B2+ 实词占比达 15% 即满分
+    const rawVocab = 100 * (0.55 * diversity + 0.30 * levelScore + 0.15 * advancedScore);
+    let vocab = clamp(50 + (rawVocab - 50) * Math.min(1, words.length / 50), 0, 100);
+    if (words.length < 30) vocab = Math.min(vocab, 59);
 
-    const total = Math.round(taskScore * .3 + coherence * .2 + vocab * .2 + grammar * .3);
+    /* CEFR 等级画像：按平均等级给主导标签 + 高级词比例（只作练习反馈，非官方认定） */
+    const knownCount = levelName.reduce((a, n) => a + levelDist[n], 0);
+    const avgLevel = knownCount ? (levelName.reduce((a, n, i) => a + levelDist[n] * (i + 1), 0) / knownCount) : 0;
+    const knownRatio = knownCount / Math.max(1, contentWords.length);
+    const avgName = avgLevel ? levelName[Math.max(0, Math.min(5, Math.round(avgLevel) - 1))] : "—";
+    const cefr = {
+      label: (knownRatio >= 0.3 && words.length >= 30) ? `约 ${avgName}` : "样本不足",
+      dominant: avgName, avgLevel: +avgLevel.toFixed(1), advancedRatio: +advancedRatio.toFixed(2),
+      knownRatio: +knownRatio.toFixed(2), dist: levelDist
+    };
+
+    /* 表达升级清单：只采用人工精选的 UPGRADE 映射（避免同义词回退产生噪声） */
+    const upgrades = [];
+    const seen = new Set();
+    contentWords.forEach(t => {
+      if (upgrades.length >= 8) return;
+      const lv = lexLevel.get(t);
+      if (!lv || lv > 2 || seen.has(t)) return;
+      const to = UPGRADE[t];
+      const toLv = to ? (lexLevel.get(to.toLowerCase()) || lv + 1) : 0;
+      if (to && toLv > lv) { seen.add(t); upgrades.push({ from: t, fromLevel: levelName[lv - 1], to, toLevel: levelName[toLv - 1] }); }
+    });
+
+    /* 范文对照达成度：要点覆盖 + 段落结构（范文用同一 rubric 跑分） */
+    let sampleMatch = null;
+    if (task.sample) {
+      const sp = task.sample.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+      const ss = task.sample.split(/[.!?\n]+/).map(s => s.trim()).filter(s => s.length > 2);
+      const spScores = scoreRubric(ss, ss.map(tokensOf), matches, rubric, task.points);
+      const userHits = pointScores.filter(p => p.score >= 1).length;
+      const sampleHits = spScores.filter(p => p.score >= 1).length;
+      const covRatio = sampleHits ? Math.min(1, userHits / sampleHits) : 0;
+      const strRatio = sp.length ? Math.min(1, paragraphs.length / sp.length) : 0;
+      sampleMatch = {
+        userHits, sampleHits, userParas: paragraphs.length, sampleParas: sp.length,
+        coverageRatio: +covRatio.toFixed(2), structureRatio: +strRatio.toFixed(2),
+        overall: Math.round(100 * (0.6 * covRatio + 0.4 * strRatio))
+      };
+    }
+
+    /* 篇章结构：议论文四功能 / 图表四要素（结论/总结须落在最后一段） */
+    let structure = null;
+    const stDef = STRUCTURE[task.id];
+    if (stDef) {
+      const lastPara = paragraphs.length ? paragraphs[paragraphs.length - 1] : "";
+      const items = stDef.items.map(it => {
+        const need = it.need || 1;
+        let count = 0, firstIdx = -1;
+        for (let i = 0; i < sentences.length; i++) {
+          if (sentenceTokens[i].length < 5) continue;
+          if ((it.strong || []).some(k => matches(sentences[i], k))) { count++; if (firstIdx < 0) firstIdx = i; }
+        }
+        let ok, evIdx;
+        if (it.last) {
+          ok = (it.strong || []).some(k => matches(lastPara, k));
+          evIdx = ok ? sentences.length - 1 : firstIdx;
+        } else { ok = count >= need; evIdx = firstIdx; }
+        return { func: it.func, ok, need, count, last: !!it.last, sentence: evIdx >= 0 ? sentences[evIdx] : "" };
+      });
+      structure = { type: stDef.type, items, okCount: items.filter(i => i.ok).length, total: items.length };
+    }
+
+    /* 4. 语法：localCheck + 写作专项（均仅 sev!==info 计入），按每百词错误密度；<20 词最高 59 */
+    let issues = [], infoNotes = [], errorCount = 0;
+    const seenWhy = new Set();
+    sentences.forEach(s => {
+      const r = [...(window.LD.LLM.localCheck(s + ".") || []), ...writingCheck(s)];
+      r.forEach(i => {
+        if (!i || !i.why) return;
+        if (i.sev === "info") { infoNotes.push({ sentence: s.slice(0, 90), why: i.why, fix: i.fix || "" }); return; }
+        const key = i.why.slice(0, 40);
+        if (seenWhy.has(key) && issues.length >= 6) return;
+        seenWhy.add(key);
+        errorCount++;
+        if (issues.length < 6) issues.push({ sentence: s.slice(0, 90), why: i.why, fix: i.fix || "" });
+      });
+    });
+    const errorsPer100 = errorCount / Math.max(1, words.length) * 100;
+    const rawGrammar = clamp(100 - errorsPer100 * 12, 20, 100);
+    let grammar = clamp(50 + (rawGrammar - 50) * Math.min(1, words.length / 40), 0, 100);
+    if (words.length < 20) grammar = Math.min(grammar, 59);
+
+    /* 总分：加权后依次套用上限 */
+    const weighted = taskScore * 0.35 + coherence * 0.20 + vocab * 0.20 + grammar * 0.25;
+    const rawTotal = Math.round(weighted);
+    let total = rawTotal, capReason = "";
+    let cap = null;
+    if (words.length < task.min * 0.5) { cap = 49; capReason = "篇幅严重不足（不足建议词数的 50%），总分上限 49"; }
+    else if (words.length < task.min * 0.8 || evidenceRate < 0.5 || taskScore < 60) { cap = 69; capReason = "篇幅或要点证据不足，总分上限 69"; }
+    else if (words.length < task.min) { cap = 84; capReason = "篇幅未达建议词数，总分上限 84"; }
+    if (cap != null && total > cap) total = cap; else capReason = "";
+    const lengthHint = words.length < task.min
+      ? `篇幅不足建议词数（${words.length}/${task.min} 词），任务完成度与连贯性会受限` : "";
+    const confidence = (words.length < task.min * 0.5 || sentences.length <= 1) ? "低"
+      : (words.length < task.min || evidenceRate < 0.75) ? "中" : "高";
+
+    const basis = {
+      task: `要点证据 ${pointScores.filter(p => p.score >= 1).length}/${pointScores.length} · ${words.length}/${task.min} 词`,
+      coherence: `相邻句衔接 ${linkedPairs}/${Math.max(0, sentences.length - 1)} · ${paragraphs.length} 段`,
+      vocab: `实词多样度 ${diversity.toFixed(2)} · ${targetLevel}+ 覆盖 ${Math.round(levelCoverage * 100)}% · 高级词 ${Math.round(advancedRatio * 100)}%`,
+      grammar: `${errorCount} 处确定错误 / ${words.length} 词`
+    };
+    if (structure) basis.structure = `篇章结构 ${structure.okCount}/${structure.total}`;
+    const coverage = pointScores.map(p => {
+      const status = p.score >= 1 ? "明确证据" : p.score === 0.5 ? "弱线索" : "未发现";
+      return {
+        point: p.point, matched: p.score >= 1, status, strongHits: p.strongHits, weakCount: p.weakCount,
+        evidenceSentence: p.evidenceSentence, evidenceKind: p.evidenceKind
+      };
+    });
 
     return {
       source: "local", total, task: taskScore, coherence, vocab, grammar,
-      coverage: task.points.map((point, i) => ({ point, ...keyEvidence[i] })),
-      strengths: buildStrengths({ taskScore, coherence, vocab, grammar, words: words.length, conCount, taskMin: task.min }),
-      issues: issues.slice(0, 6),
-      advice: buildAdvice({ taskScore, coherence, vocab, grammar, words: words.length, conCount }),
-      rewrite: issues.length ? issues[0].fix ? `${issues[0].sentence} → ${issues[0].fix}` : "建议重写首句，确保谓语动词位置正确。" : ""
+      confidence, capReason, lengthHint, basis, coverage, cefr, upgrades, sampleMatch, structure,
+      strengths: buildStrengths({ taskScore, coherence, vocab, grammar, words: words.length, conCount: logicCount, taskMin: task.min, evidenceRate }),
+      issues, infoNotes: infoNotes.slice(0, 6),
+      advice: buildAdvice({ taskScore, coherence, vocab, grammar, words: words.length, conCount: logicCount, evidenceRate }),
+      rewrite: issues.length ? (issues[0].fix ? `${issues[0].sentence} → ${issues[0].fix}` : "建议重写首句，确保谓语动词位置正确。") : ""
     };
   }
 
   function buildStrengths(d) {
     const s = [];
     if (d.words >= d.taskMin) s.push(`字数达到 ${d.words} 词，篇幅达标`);
-    if (d.conCount >= 4) s.push(`使用了 ${d.conCount} 处连接词，行文连贯`);
-    if (d.vocab >= 70) s.push("词汇有一定多样性，避免大量重复");
+    if (d.evidenceRate >= 0.75) s.push("多数评分要点都有明确证据");
+    if (d.conCount >= 3) s.push(`使用了 ${d.conCount} 处逻辑标记，行文连贯`);
+    if (d.vocab >= 70) s.push("实词多样度较高，避免大量重复");
     if (d.grammar >= 70) s.push("多数句子句法框架正确");
     if (!s.length) s.push("能够完成写作任务，具备基本表达能力");
     return s;
   }
   function buildAdvice(d) {
     const a = [];
-    if (d.taskScore < 70) a.push("对照评分要点逐条检查，确保每个要点都在文中明确出现。");
-    if (d.conCount < 4) a.push("增加 deshalb / außerdem / einerseits … andererseits 等连接词，提升连贯性得分。");
-    if (d.vocab < 70) a.push("替换重复用词：把 gut 换成 sinnvoll / angemessen / vorteilhaft。");
+    if (d.evidenceRate < 0.75) a.push("对照评分要点逐条检查，确保每个要点都有明确证据（强线索或两处不同弱线索）。");
+    if (d.conCount < 3) a.push("增加 deshalb / außerdem / einerseits … andererseits 等逻辑标记，提升连贯性得分。");
+    if (d.vocab < 70) a.push("替换重复用词并补足篇幅：实词多样度和等级覆盖都依赖足够的有效内容。");
     if (d.grammar < 70) a.push("重点检查动词位置与完成时助动词，这两类是扣分重灾区。");
     if (!a.length) a.push("整体达标，建议限时重做一遍以训练考试节奏。");
     return a;
@@ -22816,33 +23138,65 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 
   function reportHTML(r, currentText) {
     const dims = [["任务完成度", r.task], ["连贯性", r.coherence], ["词汇", r.vocab], ["语法", r.grammar]];
+    const basis = r.basis || {};
     lastReport = r;
     /* 同题历史对比：上一份成绩 → 本份（首刷不显示徽标） */
     const prev = ((window.LD.Store.s.writingHist || []).filter(h => h.task === curTask.title).slice(-1)[0]) || null;
     const deltaHtml = prev ? `<span class="tag ${r.total >= prev.total ? "tag-ok" : "tag-warn"}" style="margin-left:8px">${r.total >= prev.total ? "↑" : "↓"} ${r.total - prev.total >= 0 ? "+" : ""}${r.total - prev.total} vs 上次 ${prev.total} 分</span>` : "";
     const compareHtml = prev && prev.text ? `<details class="writing-compare"><summary>展开对照上次作文（${new Date(prev.t).toLocaleDateString("zh-CN")}）</summary>
       <div class="grid g2" style="margin-top:10px"><div><b>上次</b><pre>${esc(prev.text)}</pre></div><div><b>本次</b><pre>${esc(currentText || "")}</pre></div></div></details>` : "";
+    const confColor = r.confidence === "高" ? "var(--ok)" : r.confidence === "中" ? "var(--accent)" : "var(--danger)";
+    const engineLabel = r.source === "llm" ? "大模型语义批改 + 本地门槛" : "本地规则估分";
+    const cefr = r.cefr || null;
+    const cefrTag = cefr && cefr.label !== "样本不足"
+      ? `<span class="tag tag-blue" style="margin-left:8px">语言画像 ${esc(cefr.label)}</span>` : "";
+    const upg = r.upgrades || [];
+    const sm = r.sampleMatch || null;
     return `
       <div class="card" style="margin-top:14px;background:var(--panel-2)">
         <div class="card-pad">
-          ${String(currentText || "").trim().split(/\s+/).filter(Boolean).length < 12
-            ? `<div class="hint" style="margin:0 0 10px">篇幅偏短（不足 12 词）：任务完成度与连贯性会被篇幅拉低，分数仅供参考，建议按题目要求写够长度再交。</div>` : ""}
+          ${r.capReason ? `<div class="hint" style="margin:0 0 10px;color:var(--danger)">⚠ ${esc(r.capReason)}（原始加权 ${Math.round(r.task * 0.35 + r.coherence * 0.2 + r.vocab * 0.2 + r.grammar * 0.25)} 分）</div>`
+            : r.lengthHint ? `<div class="hint" style="margin:0 0 10px">${esc(r.lengthHint)}</div>` : ""}
           <div class="score-ring">
             <div id="wRing"></div>
-            <div><div style="font-weight:600;font-size:16px">${r.total} 分 · ${grade(r.total)}${deltaHtml}</div>
-              <div style="font-size:12.5px;color:var(--text-3)">批改引擎：${r.source === "llm" ? "大模型辅助评价" : "本地训练估分"} · 非官方成绩，未对照正式阅卷样本校准</div></div>
+            <div><div style="font-weight:600;font-size:16px">${r.total} 分 · ${grade(r.total)}${deltaHtml}
+                <span class="tag" style="margin-left:8px;color:${confColor}">置信度 ${esc(r.confidence || "中")}</span>${cefrTag}</div>
+              <div style="font-size:12.5px;color:var(--text-3)">批改引擎：${engineLabel} · 非官方成绩，未对照正式阅卷样本校准 · 置信度仅表示本地可依据的样本量</div></div>
           </div>
           <div class="dims">
-            ${dims.map(([n, v]) => `<div class="dim-row"><div class="n">${n}</div>
-              <div class="dim-bar"><i style="width:${v}%"></i></div><div class="s">${v}</div></div>`).join("")}
+            ${dims.map(([n, v], i) => `<div class="dim-row" style="flex-wrap:wrap"><div class="n">${n}</div>
+              <div class="dim-bar"><i style="width:${v}%"></i></div><div class="s">${v}</div>
+              ${basis[["task", "coherence", "vocab", "grammar"][i]] ? `<div class="hint" style="flex-basis:100%;margin:2px 0 0">依据：${esc(basis[["task", "coherence", "vocab", "grammar"][i]])}</div>` : ""}</div>`).join("")}
           </div>
-          ${(r.coverage || []).length ? `<div class="report-sec"><h2>本地规则找到的要点线索</h2><div class="hint">这里只显示关键词线索，不代表语义判断或人工确认。</div>
-            ${r.coverage.map(c => `<div class="coverage-row"><span>${c.matched ? "✓" : "○"} ${esc(c.point)}</span><span class="tag ${c.matched ? "tag-ok" : "tag-warn"}">${c.matched ? `发现「${esc(c.keyword)}」` : "未发现预设关键词"}</span>${c.matched ? `<div class="de coverage-quote">${esc(c.sentence)}</div>` : ""}</div>`).join("")}</div>` : ""}
+          ${(r.coverage || []).length ? `<div class="report-sec"><h2>要点证据（逐句对齐）</h2><div class="hint">强线索=能较明确证明该要点；弱线索=宽泛词，需两处不同句子才计分。不代表语义判断或人工确认。</div>
+            ${r.coverage.map(c => `<div class="coverage-row"><span>${c.status === "明确证据" ? "✓" : c.status === "弱线索" ? "◐" : "○"} ${esc(c.point)}</span><span class="tag ${c.status === "明确证据" ? "tag-ok" : c.status === "弱线索" ? "tag-warn" : ""}">${esc(c.status)}${c.strongHits ? ` · 强线索 ${c.strongHits}` : c.weakCount ? ` · 弱线索 ${c.weakCount} 句` : ""}</span>${c.evidenceSentence ? `<div class="de coverage-quote">↳ ${esc(c.evidenceSentence)}</div>` : ""}</div>`).join("")}</div>` : ""}
+          ${(r.modelPoints || []).length ? `<div class="report-sec"><h2>模型语义判定（与本地证据并列）</h2><div class="hint">大模型按语义判断要点是否完成；与本地关键词证据冲突时以本地分数为准，仅作参考。</div>
+            ${r.modelPoints.map(p => `<div class="coverage-row"><span>${p.verdict === "done" ? "✓" : p.verdict === "partial" ? "◐" : "○"} ${esc(p.point)}</span><span class="tag ${p.conflict ? "tag-warn" : p.verdict === "done" ? "tag-ok" : ""}">${p.conflict ? "冲突：模型判已完成，本地未发现强线索" : p.verdict === "done" ? "模型：已完成" : p.verdict === "partial" ? "模型：部分完成" : "模型：缺失"}</span>${p.evidence ? `<div class="de coverage-quote">↳ ${esc(p.evidence)}</div>` : ""}${p.reason ? `<div class="why">${esc(p.reason)}</div>` : ""}</div>`).join("")}</div>` : ""}
+          ${(r.modelNotes || []).length ? `<div class="report-sec"><h2>模型语义批注（逐句）</h2>
+            ${r.modelNotes.map(n => `<div class="corr-item" style="margin-top:8px"><div class="row"><span class="badge-x" style="background:var(--brand)">✎</span><div style="flex:1">
+              <div class="de wl-ctx" data-wctx="${wlAttr(n.sentence.slice(0, 120))}" style="font-size:13.5px">${wl(n.sentence)}</div>
+              <div class="why">${esc(n.note)}${n.better ? " ｜ 更地道：" + `<span class="de wl-ctx" data-wctx="${wlAttr(n.better.slice(0, 120))}">${wl(n.better)}</span>` : ""}</div></div></div></div>`).join("")}</div>` : ""}
+          ${r.argument && (r.argument.depth || r.argument.evidence || r.argument.logic) ? `<div class="report-sec"><h2>论证质量（模型评）</h2>
+            ${r.argument.depth ? `<p>· 论证深度：${esc(r.argument.depth)}</p>` : ""}${r.argument.evidence ? `<p>· 例证：${esc(r.argument.evidence)}</p>` : ""}${r.argument.logic ? `<p>· 逻辑：${esc(r.argument.logic)}</p>` : ""}</div>` : ""}
+          ${r.cefrSemantic ? `<div class="report-sec"><h2>语义 CEFR（模型评）</h2><div class="hint">模型语义判定：<b>${esc(r.cefrSemantic.level)}</b>${r.cefrSemantic.reason ? ` · ${esc(r.cefrSemantic.reason)}` : ""}（本地词库画像：${cefr ? esc(cefr.label) : "—"}）</div></div>` : ""}
+          ${cefr && cefr.label !== "样本不足" ? `<div class="report-sec"><h2>语言画像（CEFR 练习参考）</h2>
+            <div class="hint">本文实词等级分布（非官方认定）：A1 ${cefr.dist.A1} · A2 ${cefr.dist.A2} · B1 ${cefr.dist.B1} · B2 ${cefr.dist.B2} · C1 ${cefr.dist.C1} · C2 ${cefr.dist.C2}；平均 ${cefr.avgLevel} · 高级词(B2+) ${Math.round(cefr.advancedRatio * 100)}%</div></div>` : ""}
+          ${sm ? `<div class="report-sec"><h2>对照范文达成度</h2>
+            <div class="hint">要点覆盖 ${sm.userHits}/${sm.sampleHits}（范文 ${sm.sampleHits}/${sm.sampleHits}）· 段落 ${sm.userParas}/${sm.sampleParas} · 综合达成 <b>${sm.overall}%</b></div></div>` : ""}
+          ${r.structure ? `<div class="report-sec"><h2>篇章结构（${esc(r.structure.type)}）</h2><div class="hint">功能段是否齐全；结论/总结须落在最后一段。</div>
+            ${r.structure.items.map(it => `<div class="coverage-row"><span>${it.ok ? "✓" : "○"} ${esc(it.func)}${it.need > 1 ? `（需 ${it.need} 处，找到 ${it.count}）` : it.last ? "（末段）" : ""}</span><span class="tag ${it.ok ? "tag-ok" : "tag-warn"}">${it.ok ? "具备" : "缺失"}</span>${it.sentence ? `<div class="de coverage-quote">↳ ${esc(it.sentence)}</div>` : ""}</div>`).join("")}</div>` : ""}
+          ${upg.length ? `<div class="report-sec"><h2>表达升级建议（把基础词换成更高级表达）</h2>
+            ${upg.map(u => `<div class="coverage-row"><span class="de">${esc(u.from)} <span class="tag">${esc(u.fromLevel)}</span> → <b>${esc(u.to)}</b> <span class="tag tag-ok">${esc(u.toLevel)}</span></span></div>`).join("")}</div>` : ""}
           ${compareHtml}
           ${(r.strengths || []).length ? `<div class="report-sec"><h2>表现亮点</h2>${r.strengths.map(s => `<p>· ${esc(s)}</p>`).join("")}</div>` : ""}
           ${(r.issues || []).length ? `<div class="report-sec"><h2>${window.LD.icon("pen")} 逐句批注</h2>
             ${r.issues.map(i => `<div class="corr-item" style="margin-top:8px"><div class="row">
               <span class="badge-x">✕</span><div style="flex:1">
+              <div class="de wl-ctx" data-wctx="${wlAttr(i.sentence.slice(0, 120))}" style="font-size:13.5px">${wl(i.sentence)}</div>
+              <div class="why">${esc(i.why)}${i.fix ? " ｜ 建议：" + `<span class="de wl-ctx" data-wctx="${wlAttr(i.fix.slice(0, 120))}">${wl(i.fix)}</span>` : ""}</div></div></div></div>`).join("")}</div>` : ""}
+          ${(r.infoNotes || []).length ? `<div class="report-sec"><h2>表达建议（可忽略，不扣分）</h2>
+            ${r.infoNotes.map(i => `<div class="corr-item" style="margin-top:8px"><div class="row">
+              <span class="badge-x" style="background:var(--accent)">i</span><div style="flex:1">
               <div class="de wl-ctx" data-wctx="${wlAttr(i.sentence.slice(0, 120))}" style="font-size:13.5px">${wl(i.sentence)}</div>
               <div class="why">${esc(i.why)}${i.fix ? " ｜ 建议：" + `<span class="de wl-ctx" data-wctx="${wlAttr(i.fix.slice(0, 120))}">${wl(i.fix)}</span>` : ""}</div></div></div></div>`).join("")}</div>` : ""}
           <div class="report-sec"><h2>改进建议</h2>${(r.advice || []).map(s => `<p>· ${esc(s)}</p>`).join("")}</div>
@@ -22869,7 +23223,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       }));
     }
     window.LD.Charts.ring(out.querySelector("#wRing"), lastReport.total,
-      { size: 72, color: lastReport.total >= 75 ? "var(--ok)" : lastReport.total >= 60 ? "var(--accent)" : "var(--danger)" });
+      { size: 72, color: lastReport.total >= 70 ? "var(--ok)" : lastReport.total >= 60 ? "var(--accent)" : "var(--danger)" });
     if (window.LD.WordLink) window.LD.WordLink.bind(out, { mode: "popover", module: "写作批改", ctx: curTask.title });
     /* 历史入档：同题改写对比与长期曲线的数据源 */
     const st = window.LD.Store.s;
@@ -22903,7 +23257,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     };
   }
 
-  const grade = t => t >= 85 ? "优秀" : t >= 72 ? "良好" : t >= 60 ? "合格" : "需加强";
+  const grade = t => t >= 85 ? "优秀" : t >= 70 ? "良好" : t >= 60 ? "合格" : "需加强";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const wl = s => window.LD.WordLink ? window.LD.WordLink.linkHTML(s) : esc(s);
   const wlAttr = s => window.LD.WordLink ? window.LD.WordLink.attr(s) : "";

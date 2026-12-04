@@ -18,7 +18,7 @@
 | 使用文档 | 本文件、`PROJECT_STRUCTURE.md` |
 | 测试套件 | `tests/`（与 `pytest.ini` 配套） |
 | 开源许可证 | `LICENSE`（MIT） |
-| 智能体开发证据 | `docs/codearts-evidence.md`（含截图与日志摘要索引） |
+| 开发工具记录 | `docs/codearts-evidence.md`（含截图与日志摘要索引） |
 
 说明：词库册内容包（dist/content-pack-lexicon.json）为可选产物，由 `tools/lexicon_enrich.py --pack` 按需生成，不随仓库分发；`dist/index.html` 为已构建的离线单文件版，可直接打开。
 
