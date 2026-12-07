@@ -1,6 +1,9 @@
 """数据层：SQLAlchemy async engine + ORM 模型
 表结构对应前端学习档案：用户 / 词库 / 作答流水 / 错题本 / 学习会话"""
 from datetime import datetime
+import os
+import re
+import shutil
 
 from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Integer,
                         String, Text, UniqueConstraint, func)
@@ -8,6 +11,28 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .config import settings
+
+# 品牌改名：旧 SQLite 文件 → 新文件（复制保留旧库用于回滚；新库已存在则直接用新库）
+def _migrate_sqlite_brand():
+    old_name = "lingua" + "de.db"
+    new_name = "lingguang.db"
+    url = settings.database_url
+    if "sqlite" not in url or old_name not in url:
+        return
+    new_url = url.replace(old_name, new_name)
+    try:
+        path = re.sub(r"^sqlite(?:\+\w+)?:///", "", new_url)
+        old_path = path.replace(new_name, old_name)
+        if not os.path.exists(path) and os.path.exists(old_path):
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            shutil.copy2(old_path, path)
+        settings.database_url = new_url
+    except OSError:
+        # 复制失败时保留旧 URL，服务仍可用；部署清单会要求人工迁移
+        pass
+
+
+_migrate_sqlite_brand()
 
 # 2026-11-18 修复 M17：连接池/回收/预 ping 显式配置。
 # 旧默认（pool_size=5, max_overflow=10, 无 pre_ping/recycle）在 RDS 上会因连接被

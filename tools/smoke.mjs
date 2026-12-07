@@ -1,4 +1,4 @@
-/* LinguaDE · 装配冒烟测试（零依赖，Node 内置 vm + 最小 DOM 桩）
+/* Lingguang · 装配冒烟测试（零依赖，Node 内置 vm + 最小 DOM 桩）
  * 在 Node 里按顺序执行 dist/index.html 的全部内联脚本，校验「装配层」是否正常：
  *   - 模块注册数量与注册表自检（missingMeta / orphanMeta / noRender）
  *   - 核心 API 是否齐备（LD.define / bus / UI / router / Store / Engine / LLM / Charts / EVENTS …）

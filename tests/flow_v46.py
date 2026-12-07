@@ -3,7 +3,7 @@
 覆盖：
   1. LD.Backend.visionState / visionLabel 存在，无通道时返回 off + 未配置识别通道
   2. 无通道时拍照批改页徽标不得出现「已就绪」字样
-  3. 无通道时点识别直接给出配置指引（AI 通道 / LINGUADE_OCR_*），不发请求
+  3. 无通道时点识别直接给出配置指引（AI 通道 / LINGUANG_OCR_*），不发请求
   4. 配了后端后（mock 报 ocr=true）徽标转为已就绪，并允许发起识别
 """
 from conftest import goto
@@ -43,7 +43,7 @@ def test_run_without_channel_shows_setup_guide(page, sample_png):
     page.wait_for_timeout(800)
     out = page.locator("#ocrOut").inner_text()
     assert "AI 通道" in out
-    assert "LINGUADE_OCR_BASE_URL" in out, "应给出具体要配的环境变量"
+    assert "LINGUANG_OCR_BASE_URL" in out, "应给出具体要配的环境变量"
     assert "批改失败" not in out, "无通道时不应发出注定失败的请求"
 
 

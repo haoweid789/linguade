@@ -1,4 +1,4 @@
-/* LinguaDE · UI 层：全局提示 / 顶栏状态 / 设置抽屉 / 外壳事件
+/* Lingguang · UI 层：全局提示 / 顶栏状态 / 设置抽屉 / 外壳事件
  * 从原 main.js 抽出，供模块通过 LD.UI.toast(...) 调用。
  */
 (function () {
@@ -238,10 +238,10 @@
       const exported = S().lastExportAt || 0;
       const protectedAt = Math.max(day ? new Date(day + "T00:00:00").getTime() : 0, exported);
       const age = protectedAt ? Math.max(0, Math.floor((Date.now() - protectedAt) / 86400000)) : Infinity;
-      /* 3.21.0：展示最近云端同步时间（含作答自动推送），由 linguade:synced 事件驱动刷新 */
+      /* 3.21.0：展示最近云端同步时间（含作答自动推送），由 lingguang:synced 事件驱动刷新 */
       let syncText = "";
       try {
-        const lastSyncAt = +(localStorage.getItem("linguade.lastSyncAt") || 0);
+        const lastSyncAt = +(localStorage.getItem("lingguang.lastSyncAt") || 0);
         syncText = lastSyncAt ? `最近云端同步：${new Date(lastSyncAt).toLocaleString("zh-CN")}` : "尚未云端同步";
       } catch (e) { /* 隐私模式忽略 */ }
       if (!day && !exported) { backupStatus.textContent = `尚无每日快照；产生学习记录并再次保存后会自动建立。建议先导出一份 JSON。${syncText ? " · " + syncText : ""}`; return; }
@@ -251,7 +251,7 @@
         ? `${snapshotText} · ${exportText}。建议现在导出 JSON 到浏览器之外。`
         : `${snapshotText} · ${exportText}。若清理浏览器站点数据，本地副本也可能被删除。`) + (syncText ? " · " + syncText : "");
     };
-    document.addEventListener("linguade:synced", paintBackupStatus);
+    document.addEventListener("lingguang:synced", paintBackupStatus);
 
     const paintContentReports = () => {
       const box = document.getElementById("contentReportStatus");
@@ -265,7 +265,7 @@
         const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), count: n, reports: S().contentReports }, null, 2)], { type: "application/json" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "linguade-content-reports-" + new Date().toISOString().slice(0, 10) + ".json";
+        a.download = "lingguang-content-reports-" + new Date().toISOString().slice(0, 10) + ".json";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         toast("纠错反馈已导出", "ok");
@@ -443,7 +443,7 @@
       const blob = new Blob([LD.Store.exportData()], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "linguade-export-" + new Date().toISOString().slice(0, 10) + ".json";
+      a.download = "lingguang-export-" + new Date().toISOString().slice(0, 10) + ".json";
       a.click();
       toast("学习数据已导出", "ok");
       if (backupStatus) backupStatus.textContent = `已在 ${new Date().toLocaleString("zh-CN")} 导出一份 JSON；请将文件保存在浏览器数据目录之外。`;
@@ -455,7 +455,7 @@
       const blob = new Blob([tsv], { type: "text/tab-separated-values;charset=utf-8" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "linguade-lexicon-" + new Date().toISOString().slice(0, 10) + ".tsv";
+      a.download = "lingguang-lexicon-" + new Date().toISOString().slice(0, 10) + ".tsv";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       toast(`词库已导出（${tsv.split("\n").length - 1} 词，可导入 Anki）`, "ok");
@@ -519,7 +519,7 @@
         const blob = new Blob([LD.Store.exportData()], { type: "application/json" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "linguade-rescue-" + new Date().toISOString().slice(0, 10) + ".json";
+        a.download = "lingguang-rescue-" + new Date().toISOString().slice(0, 10) + ".json";
         a.click();
         toast("备份已导出到下载目录，请保存到浏览器数据目录之外", "ok");
       };
@@ -632,9 +632,9 @@
   /* ---- 学习计划（3.20 / 3.22）：首页、诊断、计划页共用同一套任务与勾选 ----
      任务身份由引擎按「日期 + 内容」派生；勾选是自报完成，不等于能力掌握。
      勾选状态存主档案（可导出/云同步），localStorage 镜像只用于兼容旧页面。 */
-  const FW_KEY = "linguade.planDone";
-  const FW_CTX = "linguade.taskContext";
-  const FW_RUN = "linguade.taskRun.v1";
+  const FW_KEY = "lingguang.planDone";
+  const FW_CTX = "lingguang.taskContext";
+  const FW_RUN = "lingguang.taskRun.v1";
   const fwEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   function fwReadRun() {
     try {
@@ -934,12 +934,12 @@
     });
     host.querySelectorAll("[data-fw-plan]").forEach(a => a.onclick = e => {
       e.preventDefault();
-      try { sessionStorage.setItem("linguade.planFocus", (LD.Store && LD.Store.dayKey) ? LD.Store.dayKey() : ""); } catch (err) { }
+      try { sessionStorage.setItem("lingguang.planFocus", (LD.Store && LD.Store.dayKey) ? LD.Store.dayKey() : ""); } catch (err) { }
       if (handlers && handlers.onGo) handlers.onGo("plan");
     });
     host.querySelectorAll("[data-fw-day]").forEach(a => a.onclick = e => {
       e.preventDefault();
-      try { sessionStorage.setItem("linguade.planFocus", a.dataset.fwDay || ""); } catch (err) { }
+      try { sessionStorage.setItem("lingguang.planFocus", a.dataset.fwDay || ""); } catch (err) { }
       if (handlers && handlers.onGo) handlers.onGo("plan");
     });
   }
@@ -956,7 +956,7 @@
     if (back) {
       const c = fwContext();
       if (c && c.returnTo === "plan" && c.date) {
-        try { sessionStorage.setItem("linguade.planFocus", c.date); } catch (err) { }
+        try { sessionStorage.setItem("lingguang.planFocus", c.date); } catch (err) { }
       }
       if (LD.router) LD.router.go((c && c.returnTo) || "home");
       return;
@@ -990,7 +990,7 @@
       fwClearContext();
       if (LD.UI && LD.UI.toast) LD.UI.toast("已记入今日任务", "ok");
       if (c.returnTo === "plan" && c.date) {
-        try { sessionStorage.setItem("linguade.planFocus", c.date); } catch (err) { }
+        try { sessionStorage.setItem("lingguang.planFocus", c.date); } catch (err) { }
       }
       if (LD.router) LD.router.go(c.returnTo || "home");
     }
@@ -1003,8 +1003,47 @@
     target: fwTarget, bump: fwBump, update: fwUpdate, evidence: fwEvidence,
     evidenceLabel: fwEvidenceLabel, attempt: c => c && c.attemptId
   };
+  /* 直连大模型配置弹窗（可复用）：填 apiBase/apiKey/model → 存 cfg。Key 只存本机。 */
+  function openAiConfig() {
+    return new Promise(resolve => {
+      const c = (window.LD.Store.s.cfg) || {};
+      const prevFocus = document.activeElement;
+      const mask = document.createElement("div");
+      mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999";
+      const card = document.createElement("div");
+      card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+      card.style.cssText = "background:var(--panel,#fff);color:var(--text,#111);border-radius:12px;padding:18px;width:min(92vw,430px);box-shadow:0 12px 40px rgba(0,0,0,.3);font-size:13.5px";
+      const field = (label, id, type, ph) => `<label style="display:block;margin-bottom:8px">${label}<input id="${id}"${type ? ` type="${type}"` : ""} style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--line,#ddd);border-radius:6px;background:transparent;color:inherit" placeholder="${ph}"></label>`;
+      card.innerHTML = `
+        <div style="font-weight:600;font-size:15px;margin-bottom:4px">语义批改配置（直连大模型）</div>
+        <div style="color:var(--text-3,#888);font-size:12px;margin-bottom:12px">OpenAI 兼容 /chat/completions。Key 仅存本机、不进导出/云同步；留空则用本地规则。</div>
+        ${field("API Base", "aiCfgBase", "", "https://api.openai.com/v1")}
+        ${field("API Key", "aiCfgKey", "password", "sk-...")}
+        ${field("Model", "aiCfgModel", "", "gpt-4o-mini")}
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+          <button class="btn" id="aiCfgCancel">取消</button>
+          <button class="btn btn-primary" id="aiCfgSave">保存</button>
+        </div>`;
+      mask.appendChild(card); document.body.appendChild(mask);
+      const base = card.querySelector("#aiCfgBase"), key = card.querySelector("#aiCfgKey"), model = card.querySelector("#aiCfgModel");
+      base.value = c.apiBase || ""; key.value = c.apiKey || ""; model.value = c.model || "";
+      const close = ok => { document.removeEventListener("keydown", onKey); mask.remove(); if (prevFocus && prevFocus.focus) { try { prevFocus.focus(); } catch (e) { } } resolve(ok); };
+      const onKey = e => { if (e.key === "Escape") close(false); };
+      document.addEventListener("keydown", onKey);
+      mask.addEventListener("click", e => { if (e.target === mask) close(false); });
+      card.querySelector("#aiCfgCancel").onclick = () => close(false);
+      card.querySelector("#aiCfgSave").onclick = () => {
+        const cc = window.LD.Store.s.cfg;
+        cc.apiBase = base.value.trim(); cc.apiKey = key.value.trim(); cc.model = model.value.trim() || "gpt-4o-mini";
+        window.LD.Store.save();
+        updateChips(); toast("已保存", "ok");
+        close(true);
+      };
+      setTimeout(() => base.focus(), 0);
+    });
+  }
   LD.UI = { toast, updateChips, bindSettings, bindShell, moduleTabs, netErr, bindReadingSerif,
              registerAudio, unregisterAudio, registerSpeech, unregisterSpeech, pauseAllAudio,
-             safeUrl };
+             safeUrl, openAiConfig };
   LD.icon = icon;
 })();

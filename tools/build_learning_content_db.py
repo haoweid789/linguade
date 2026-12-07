@@ -36,7 +36,7 @@ TATOEBA_AUDIO_URL = "https://audio.tatoeba.org/sentences/deu/{}.mp3"
 
 
 def fetch(url, timeout=90):
-    request = urllib.request.Request(url, headers={"User-Agent": "LinguaDE-content-import/1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "Lingguang-content-import/1.0"})
     with urllib.request.urlopen(request, timeout=timeout) as response:
         return response.read()
 
@@ -252,7 +252,7 @@ def build():
              "Only non-NC, non-ND audio with explicit license is stored; each record carries its own audio license."),
         ])
         conn.execute("INSERT OR REPLACE INTO corpus_licenses VALUES (?,?,?,?,?,?)", (
-            "database", "LinguaDE learning content library", "Mixed per-record license",
+            "database", "Lingguang learning content library", "Mixed per-record license",
             "", "See each asset row and corpus_licenses by source.",
             "Not a single-license database: every record has a text/audio license and source attribution."))
         conn.commit()

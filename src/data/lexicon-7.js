@@ -1,4 +1,4 @@
-/* LinguaDE 词库 Part 7 · C1 高阶：学术讨论 / 论证与评价 / 抽象概念
+/* Lingguang 词库 Part 7 · C1 高阶：学术讨论 / 论证与评价 / 抽象概念
    字段顺序: [德语, 冠词, 中文, 词性, 等级, 德文例句, 中文例句]
    面向 TestDaF TDN5 / DSH / C1 口笔试的论证与学术表达。 */
 window.LD_LEX = (window.LD_LEX || []).concat([

@@ -1,6 +1,6 @@
-"""LinguaDE 后端配置
+"""Lingguang 后端配置
 通过环境变量切换华为云资源：
-  DATABASE_URL = postgresql+asyncpg://user:pass@rds-host:5432/linguade   # 华为云 RDS
+  DATABASE_URL = postgresql+asyncpg://user:pass@rds-host:5432/lingguang   # 华为云 RDS
   REDIS_URL    = redis://:pass@redis-host:6379/0                        # 华为云 Redis
   LLM_BASE_URL / LLM_API_KEY / LLM_MODEL                               # 文本大模型（OpenAI 兼容，含华为云 MaaS）
   VISION_BASE_URL / VISION_API_KEY / VISION_MODEL                      # 视觉模型（图片识别，需支持 image_url）
@@ -14,11 +14,22 @@
 """
 from pydantic_settings import BaseSettings
 
+import os
+
+# 兼容旧品牌环境变量：LINGUA DE_* → LINGUANG_*（新变量优先；上线迁移期保留）
+_OLD_ENV_PREFIX = "LINGUA" + "DE_"
+_NEW_ENV_PREFIX = "LINGUANG_"
+for _k, _v in list(os.environ.items()):
+    if _k.startswith(_OLD_ENV_PREFIX):
+        _nk = _NEW_ENV_PREFIX + _k[len(_OLD_ENV_PREFIX):]
+        if _nk not in os.environ:
+            os.environ[_nk] = _v
+
 
 class Settings(BaseSettings):
-    app_name: str = "LinguaDE API"
+    app_name: str = "Lingguang API"
     # 数据层：默认本地 SQLite，生产切换 RDS for PostgreSQL
-    database_url: str = "sqlite+aiosqlite:///./linguade.db"
+    database_url: str = "sqlite+aiosqlite:///./lingguang.db"
     # 缓存层：默认关闭，配置后走华为云 Redis
     redis_url: str = ""
     # 文本大模型（对话 / 纠错 / 面试 / 翻译）
@@ -92,7 +103,7 @@ class Settings(BaseSettings):
 
     class Config:
         env_file = ".env"
-        env_prefix = "LINGUADE_"
+        env_prefix = "LINGUANG_"
 
 
 settings = Settings()

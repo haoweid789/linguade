@@ -50,7 +50,7 @@
         reviewOnly: !!(taskCtx && taskCtx.reviewOnly)
       });
       /* 进度来源优先级：① 本机轮次（自由练习与计划任务统一走这里）
-         ② 旧版计划任务进度（linguade.taskRun.v1 里存的 data.vocab）——兼容未升级的历史档案
+         ② 旧版计划任务进度（lingguang.taskRun.v1 里存的 data.vocab）——兼容未升级的历史档案
          都没有就从第 1 张开始。 */
       const round = window.LD.Store.roundGet();
       const legacy = taskCtx && taskCtx.data && taskCtx.data.vocab;
@@ -326,7 +326,7 @@
     const c = queue[idx];
     flipped = false; t0 = Date.now();
     if (genderMode) return paintGenderCard(host, ctx, c, stage);
-    const artHtml = c.art && c.art !== "-" ? `<span class="vocab-art${genClsOf(c.art)}">${esc(c.art)}</span>` : "";
+    const artHtml = c.art && c.art !== "-" ? `<span class="vocab-art${genClsOf(c.art)}">${esc(c.art)}</span>&#8201;` : "";
     // 记忆强度（HLR 回忆概率，Duolingo strength meter 思路）
     // 文案原则：先说人话（能记住几天/开始模糊了），技术口径放进悬浮提示——透明但不打扰
     const hlrP = E().hlrRecall(c.de);

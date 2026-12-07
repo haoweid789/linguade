@@ -3,7 +3,7 @@
 定位：把「声学级音素评估」做成**可插拔通道**——默认走零依赖的规则通道；
 配好外部声学服务后一键切换；不可用即回落，绝不阻塞主流程。
 
-通道（环境变量 LINGUADE_PHONEME_CHANNEL）：
+通道（环境变量 LINGUANG_PHONEME_CHANNEL）：
   rule     —— 默认。服务端规则式 G2P（与前端 src/phonetics.js 同一套规则）+
               音素序列 Levenshtein 对齐 + 最小对立对提示。无模型、无网络。
   acoustic —— 可选。转发到外部音素/发音评估推理服务（搭载 GOP 或音素识别模型），
@@ -220,7 +220,7 @@ def channel_status():
 def assess(ref, hyp, meta=None):
     st = channel_status()
     if st["effective"] == "off":
-        raise RuntimeError("音素通道已关闭（LINGUADE_PHONEME_CHANNEL=off）")
+        raise RuntimeError("音素通道已关闭（LINGUANG_PHONEME_CHANNEL=off）")
     if st["effective"] == "acoustic":
         try:
             out = _acoustic(ref, hyp, meta)

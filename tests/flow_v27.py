@@ -1,4 +1,4 @@
-"""LinguaDE · flow_v27：3.20.1 巡检修复回归
+"""Lingguang · flow_v27：3.20.1 巡检修复回归
 
 覆盖：
   1. 320px 全路由无横向溢出（弱点页 .g2 的 1fr min-content 曾撑破 10px）
@@ -17,7 +17,7 @@ def _context(browser, viewport, backend=""):
     seed = json.loads(json.dumps(SEED))
     if backend:
         seed["cfg"]["backend"] = backend
-    ctx.add_init_script("localStorage.setItem('linguade.v1', %s)" % json.dumps(json.dumps(seed, ensure_ascii=False)))
+    ctx.add_init_script("localStorage.setItem('lingguang.v1', %s)" % json.dumps(json.dumps(seed, ensure_ascii=False)))
     return ctx
 
 

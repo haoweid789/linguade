@@ -1,4 +1,4 @@
-/* LinguaDE · 后端适配层（LD.Backend）
+/* Lingguang · 后端适配层（LD.Backend）
  * 把可选的 FastAPI 后端接起来：未配置后端地址时 ready() 为 false，上层自动降级。
  * 接口与 backend/app/schemas.py 对齐。
  */

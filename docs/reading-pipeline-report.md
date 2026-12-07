@@ -1,4 +1,4 @@
-# LinguaDE 阅读池管线报告（3.5.0-d）
+# Lingguang 阅读池管线报告（3.5.0-d）
 
 > 由 `tools/reading_pipeline.py` 生成 · 数据源 de.wikipedia.org（CC BY-SA 4.0）· 模板出题（零 LLM）
 

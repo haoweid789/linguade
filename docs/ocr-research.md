@@ -1,6 +1,6 @@
-# LinguaDE 技术调研 · 手写德语识别（OCR/HTR）与智能批改
+# Lingguang 技术调研 · 手写德语识别（OCR/HTR）与智能批改
 
-> 目标：为 LinguaDE 新增「拍照/上传手写德语 → 识别转录 → 语法纠错 / 练习批改 / 写作批改」能力提供技术选型依据。
+> 目标：为 Lingguang 新增「拍照/上传手写德语 → 识别转录 → 语法纠错 / 练习批改 / 写作批改」能力提供技术选型依据。
 > 调研日期：2026-10-25 · 调研方式：agent-reach（github / web 渠道）+ 公开网页搜索（arXiv / HuggingFace / Zenodo / 官方文档）。
 > 结论先行：**推荐「多模态 LLM 一体化」为主路线**（与现有三层降级 AI 架构同构、零训练）；开源 HTR 自建与云 OCR 作为可插拔备选；华为云 OCR 为比赛加分候选（德语手写效果待实测）。
 
@@ -27,9 +27,9 @@
 
 关键认知：**识别（OCR/HTR）只是入口，批改质量主要由语言层决定**；两条层的选型相互独立、可分别替换。
 
-### 1.3 与 LinguaDE 现有架构的关系
+### 1.3 与 Lingguang 现有架构的关系
 
-- 现有 AI 链路三层降级：后端 FastAPI（`LINGUADE_*` 环境变量注入 LLM）→ 浏览器直连 LLM → 本地规则（`src/llm.js`、`src/adapters/backend.js`）。
+- 现有 AI 链路三层降级：后端 FastAPI（`LINGUANG_*` 环境变量注入 LLM）→ 浏览器直连 LLM → 本地规则（`src/llm.js`、`src/adapters/backend.js`）。
 - OCR+批改功能应作为同一链路的扩展：后端新增视觉能力调用 → 浏览器直连兜底 → 本地规则兜底（拼写级）。
 - 前端仍是零外链单文件（`tools/build.py` 内联），新增第 19 个 `LD.define` 模块不破坏该约束；图像只在用户主动上传时经 `/api` 传输。
 
@@ -103,7 +103,7 @@
 
 选型要点：
 
-- LinguaDE 面向的是**现代学习者手写**（铅笔/圆珠笔、行距不齐、夹带印刷体练习册），不是历史 Kurrent 手稿——因此历史手写生态（kraken/Calamari 的中世纪模型）参考价值大于直接复用价值。
+- Lingguang 面向的是**现代学习者手写**（铅笔/圆珠笔、行距不齐、夹带印刷体练习册），不是历史 Kurrent 手稿——因此历史手写生态（kraken/Calamari 的中世纪模型）参考价值大于直接复用价值。
 - `fhswf/german_handwriting` 是目前最顺手的**德语手写评测集**：无论最终走哪条路线，都建议先抽 50 行建立 CER 基线。
 
 ---
@@ -137,7 +137,7 @@
 | 文献/资源 | 要点 | 链接 |
 |---|---|---|
 | 德语学习者作文 AES 公平性对比（BEA @ ACL 2024） | **德语学习者写作数据**上的 AES 系统对比与公平性分析 | https://aclanthology.org/2024.bea-1.18 |
-| 奥地利 A-level 德语作文 LLM 评分（arXiv 2603.06066） | 用 LLM 给德语高中会考作文打分、减轻教师负担——与 LinguaDE"写作批改"场景几乎同构 | https://arxiv.org/html/2603.06066v1 |
+| 奥地利 A-level 德语作文 LLM 评分（arXiv 2603.06066） | 用 LLM 给德语高中会考作文打分、减轻教师负担——与 Lingguang"写作批改"场景几乎同构 | https://arxiv.org/html/2603.06066v1 |
 | GPT-based AES 增强（Computer Assisted Language Learning, 2025） | 融合语言学特征微调 GPT 做语言学习场景 AES | https://www.tandfonline.com/doi/full/10.1080/09588221.2025.2518430 |
 | AES 论文清单（Chunngai/aes-papers） | 多语种（含德语）AES 论文/数据集索引 | https://github.com/Chunngai/aes-papers |
 
@@ -164,7 +164,7 @@
 
 ---
 
-## 七、LinguaDE 集成方案（建议稿，待评审后实施）
+## 七、Lingguang 集成方案（建议稿，待评审后实施）
 
 ### 7.1 推荐管线（路线 A 为主）
 

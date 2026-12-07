@@ -1,4 +1,4 @@
-# LinguaDE · AI 多模态双语留学自适应学习陪伴系统
+# Lingguang · AI 多模态双语留学自适应学习陪伴系统
 
 > 第十一届华为 ICT 大赛创新赛 · 赛题一 ｜ 开源 ｜ 离线优先 ｜ **零运行时依赖**
 
@@ -43,7 +43,7 @@ e2e 需要开发依赖：`pip install --require-hashes -r tests/requirements-dev
 ## 二、工程结构
 
 ```
-linguade/
+lingguang/
 ├── index.html              # 源码入口（模块脚本段由 build.py 自动生成）
 ├── docker-compose.yml      # 部署入口（frontend: nginx + backend: uvicorn）
 ├── deploy/                 # Dockerfile.frontend / Dockerfile.backend / nginx.conf / env.example
@@ -63,7 +63,7 @@ linguade/
 ├── docs/                   # 合流报告 / 模块化报告 / 路线图 / 部署指南 / OCR 调研
 ├── dist/index.html         # 构建产物（请勿手工编辑）
 ├── dist/landing.html       # 营销落地页，站点根路径 / 即它（手写单文件，零外部请求；构建不会覆盖；CTA 指向 index.html）
-└── legacy/LinguaDE-v0.html # 早期单文件快照（归档）
+└── legacy/Lingguang-v0.html # 早期单文件快照（归档）
 ```
 
 ---
@@ -223,4 +223,4 @@ LD.define("ocrgrade", Object.assign({
 
 ---
 
-*LinguaDE · 让留德备考少一点信息差，多一点确定性。*
+*Lingguang · 让留德备考少一点信息差，多一点确定性。*

@@ -1,4 +1,4 @@
-# LinguaDE 证书与 HTTPS 运维手册（IP 短期证书）
+# Lingguang 证书与 HTTPS 运维手册（IP 短期证书）
 
 > 状态（2026-11-06）：`https://YOUR_SERVER_IP` 已上线 Let's Encrypt **short-lived（160h）** IP 证书；HTTP 只保留 ACME 挑战并 301 到 HTTPS。证书续期由 root cron 每 6 小时驱动。
 
@@ -36,7 +36,7 @@ lego v5.6.0 **没有 `renew` 子命令**，续期就是再跑一次 `lego run`�
 2. `deploy/install-cert.sh`：复制新证书到 `deploy/certs`，`docker compose up -d --force-recreate frontend`
 3. root crontab（已装）：
    ```
-   0 */6 * * * /opt/auto-deploy/linguade/deploy/renew-cert.sh >> /var/log/lego-renew.log 2>&1
+   0 */6 * * * /opt/auto-deploy/lingguang/deploy/renew-cert.sh >> /var/log/lego-renew.log 2>&1
    ```
 4. 日志：`/var/log/lego-renew.log`；非到期运行会记录 `Skip renewal: ...` 并退出 0
 
@@ -46,7 +46,7 @@ lego v5.6.0 **没有 `renew` 子命令**，续期就是再跑一次 `lego run`�
 
 ```bash
 # 1) 确认容器在跑、challenge 目录能通过外网访问
-cd /opt/auto-deploy/linguade
+cd /opt/auto-deploy/lingguang
 docker compose ps
 echo test > deploy/webroot/.well-known/acme-challenge/probe.txt
 curl -s http://YOUR_SERVER_IP/.well-known/acme-challenge/probe.txt   # 应回显 test
@@ -55,8 +55,8 @@ rm -f deploy/webroot/.well-known/acme-challenge/probe.txt
 # 2) 签发/续期（lego 会自动复用 /var/lib/lego 的账户）
 /usr/local/bin/lego run --accept-tos --email YOUR_EMAIL --path /var/lib/lego \
   --profile shortlived --domains YOUR_SERVER_IP --renew-days 2 \
-  --http --http.webroot /opt/auto-deploy/linguade/deploy/webroot \
-  --deploy-hook /opt/auto-deploy/linguade/deploy/install-cert.sh
+  --http --http.webroot /opt/auto-deploy/lingguang/deploy/webroot \
+  --deploy-hook /opt/auto-deploy/lingguang/deploy/install-cert.sh
 
 # 3) 验证
 curl -I https://YOUR_SERVER_IP/
@@ -71,5 +71,5 @@ Let's Encrypt 对 IP 的失败授权有限额（约 5 次/小时）；失败先�
 1. 用域名重新签发：`--domains <域名>`（去掉 IP；域名证书默认 90 天，可不再用 `shortlived`）
 2. 用 `deploy/nginx.https.conf` 模板生成域名版配置（保留 CSP/安全头/ACME 路由），替换 `deploy/nginx.conf`
 3. 证书换到 `deploy/certs`，重启 frontend；确认 HTTPS 正常后再加 HSTS
-4. 更新 `renew-cert.sh` 的 `DOMAIN` 与 cron；`LINGUADE_COOKIE_SECURE=1` 保持不变
+4. 更新 `renew-cert.sh` 的 `DOMAIN` 与 cron；`LINGUANG_COOKIE_SECURE=1` 保持不变
 5. 更新 manifest / 站点地址 / README 与备案信息

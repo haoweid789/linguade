@@ -1,4 +1,4 @@
-"""LinguaDE · flow_v26：3.20 升级回归
+"""Lingguang · flow_v26：3.20 升级回归
 
 覆盖：
   1. 诊断完成后生成 7 天首周计划，任务可勾选并落盘
@@ -44,8 +44,8 @@ def test_first_week_plan_on_home_persists(page):
     rows.first.click()
     page.wait_for_timeout(250)
     assert page.locator("#homeFirstWeek .fw-task.done").count() >= 1
-    saved = page.evaluate("() => JSON.parse(localStorage.getItem('linguade.planDone') || '{}')")
-    assert saved.get(key) is True, "勾选状态应写入 linguade.planDone"
+    saved = page.evaluate("() => JSON.parse(localStorage.getItem('lingguang.planDone') || '{}')")
+    assert saved.get(key) is True, "勾选状态应写入 lingguang.planDone"
     page.reload()
     page.wait_for_selector("#homeFirstWeek", timeout=5000)
     assert page.evaluate(

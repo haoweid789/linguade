@@ -11,7 +11,7 @@ def test_imported_exam_text_is_not_executed(page):
             return (h >>> 0).toString(16).padStart(8, '0');
         };
         delete data._export;
-        data._export = {app:'LinguaDE', version:4, exportedAt:Date.now(),
+        data._export = {app:'Lingguang', version:4, exportedAt:Date.now(),
             checksum:'fnv1a:' + fnv(JSON.stringify(data))};
         window.__importResult = LD.Store.importData(JSON.stringify(data), 'json');
         LD.router.go('home');
@@ -47,7 +47,7 @@ def test_auto_sync_merges_remote_and_preserves_new_dirty_generation(page):
         let releaseFirst;
         LD.Backend.ready = () => true;
         LD.Backend.base = () => '';
-        localStorage.setItem('linguade.acct', 'audit');
+        localStorage.setItem('lingguang.acct', 'audit');
         LD.Store.s.open_id = 'ld-sync-audit';
         LD.Store.s.log = [{t:1,type:'vocab',item:'LOCAL',ok:true}];
         let cloud = {diagnosed:true, log:[{t:2,type:'vocab',item:'REMOTE',ok:true}], _cloudRev:'rev-1'};

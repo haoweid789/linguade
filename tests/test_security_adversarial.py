@@ -20,12 +20,12 @@ import pathlib
 import sys
 import tempfile
 
-_DB = pathlib.Path(tempfile.gettempdir()) / "linguade_adv_test.db"
+_DB = pathlib.Path(tempfile.gettempdir()) / "lingguang_adv_test.db"
 if _DB.exists():
     _DB.unlink()
-os.environ["LINGUADE_DATABASE_URL"] = "sqlite+aiosqlite:///" + _DB.as_posix()
-os.environ["LINGUADE_INVITE_CODE"] = "adv-invite"
-os.environ["LINGUADE_ADMIN_USER"] = "owner"
+os.environ["LINGUANG_DATABASE_URL"] = "sqlite+aiosqlite:///" + _DB.as_posix()
+os.environ["LINGUANG_INVITE_CODE"] = "adv-invite"
+os.environ["LINGUANG_ADMIN_USER"] = "owner"
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "backend"))
 

@@ -1,4 +1,4 @@
-/* LinguaDE · 事件总线
+/* Lingguang · 事件总线
  * 统一跨模块通信：模块之间不直接互相引用，只通过 LD.bus 收发事件。
  * 底层仍基于原生 CustomEvent，因此历史代码里的 window.addEventListener("ld:xxx") 完全兼容。
  */

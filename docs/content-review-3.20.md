@@ -1,4 +1,4 @@
-# LinguaDE 3.20 · 内容复核批次报告
+# Lingguang 3.20 · 内容复核批次报告
 
 > 由 `python tools/review_batch.py --write` 生成。自动复核不是人工审校：
 > 它只检查词性/冠词/大小写/例句含词/中文非空等可机检项，语义准确性仍需人看。

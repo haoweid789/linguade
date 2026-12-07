@@ -1,7 +1,7 @@
 #!/bin/sh
 # 把域名证书装进 nginx 挂载目录并热重载（不中断现有连接）
 set -eu
-BASE=/opt/auto-deploy/linguade
+BASE=/opt/auto-deploy/lingguang
 DOMAIN=deutschweg.asia
 SRC=/var/lib/lego/certificates
 DST="$BASE/deploy/certs"

@@ -1,4 +1,4 @@
-/* LinguaDE 本地语法规则引擎 · 离线兜底用（无大模型时仍能给出可用诊断）
+/* Lingguang 本地语法规则引擎 · 离线兜底用（无大模型时仍能给出可用诊断）
    rule: { id, name, type, sev, de便 doctor(pattern|RegExp), fix(string|fn), why, examples? }
    引擎同时提供 keys 供"薄弱点雷达"统计。 */
 window.LD_RULES = {

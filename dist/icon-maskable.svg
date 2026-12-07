@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#2c3a55"/>
+  <text x="256" y="340" font-family="'Segoe UI',system-ui,sans-serif" font-size="220" font-weight="700"
+        text-anchor="middle" fill="#ffffff">LG</text>
+  <circle cx="416" cy="112" r="34" fill="#b08430"/>
+</svg>

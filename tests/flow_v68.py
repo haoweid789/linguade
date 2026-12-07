@@ -83,7 +83,7 @@ def test_sandbox_banner_stays_hidden_after_visit_and_reload(dist_page):
     dist_page.locator("#goSandbox").click()
     dist_page.wait_for_function("document.body.dataset.route === 'sandbox'")
     assert dist_page.evaluate("""() => {
-        const saved = JSON.parse(localStorage.getItem('linguade.v1') || '{}');
+        const saved = JSON.parse(localStorage.getItem('lingguang.v1') || '{}');
         return ((saved.visited || {}).sandbox || 0) > 0;
     }""")
 
@@ -95,8 +95,8 @@ def test_sandbox_banner_stays_hidden_after_visit_and_reload(dist_page):
 
 
 @pytest.mark.parametrize("selector,storage_key", [
-    ('[data-banner-close="sandbox"]', "linguade.banner.sandbox"),
-    ('[data-banner-forever="sandbox"]', "linguade.bannerforever.sandbox"),
+    ('[data-banner-close="sandbox"]', "lingguang.banner.sandbox"),
+    ('[data-banner-forever="sandbox"]', "lingguang.bannerforever.sandbox"),
 ])
 def test_sandbox_banner_dismissal_controls(dist_page, selector, storage_key):
     _open_diagnosed_home(dist_page)
@@ -130,12 +130,12 @@ def test_demo_repeated_entry_keeps_state(dist_page):
         LD.Store.s.diagnosed = true;
         LD.Store.save();
     }""")
-    stored = dist_page.evaluate("() => localStorage.getItem('linguade.v1')")
+    stored = dist_page.evaluate("() => localStorage.getItem('lingguang.v1')")
     before = dist_page.evaluate("() => JSON.stringify(LD.Store.s)")
     dist_page.evaluate("() => { LD.router.go('demo'); LD.router.go('demo'); }")
     dist_page.wait_for_selector("h1:text('答辩演示模式')")
     assert dist_page.locator("#view .card").count() == 5
-    assert dist_page.evaluate("() => localStorage.getItem('linguade.v1')") == stored
+    assert dist_page.evaluate("() => localStorage.getItem('lingguang.v1')") == stored
     assert dist_page.evaluate("() => JSON.stringify(LD.Store.s)") == before
     assert dist_page.evaluate("() => LD.Store.visitedCount()") == {"done": 0, "total": 19}
     assert dist_page.evaluate("() => LD.Modules.demo.trackVisit") is False
@@ -296,8 +296,8 @@ def test_listening_stale_option_after_next_cannot_log(page, mode):
         const s = LD.Store.s;
         s.log = []; s.wrong = []; s.sessions = [];
         LD.Store.save();
-        sessionStorage.removeItem('linguade.taskRun.v1');
-        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+        sessionStorage.removeItem('lingguang.taskRun.v1');
+        sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
             taskId: 'listening-stale-option-' + mode, date: LD.Store.dayKey(), route: 'listening',
             text: mode + ' 3 题', min: 1, target: 3, spec: { mode }, returnTo: 'home'
         }));
@@ -326,8 +326,8 @@ def test_listening_stale_dictation_submit_after_reentry_cannot_log(page, mode, i
         const s = LD.Store.s;
         s.log = []; s.wrong = []; s.sessions = [];
         LD.Store.save();
-        sessionStorage.removeItem('linguade.taskRun.v1');
-        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+        sessionStorage.removeItem('lingguang.taskRun.v1');
+        sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
             taskId: 'listening-stale-dictation-' + mode,
             date: LD.Store.dayKey(), route: 'listening',
             text: mode + ' 2 题', min: 1, target: 2,
@@ -367,8 +367,8 @@ def test_listening_stale_manual_submit_after_reentry_cannot_grade(page, mode):
         const s = LD.Store.s;
         s.log = []; s.wrong = []; s.sessions = [];
         LD.Store.save();
-        sessionStorage.removeItem('linguade.taskRun.v1');
-        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+        sessionStorage.removeItem('lingguang.taskRun.v1');
+        sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
             taskId: 'listening-stale-manual-' + mode, date: LD.Store.dayKey(), route: 'listening',
             text: mode + ' 2 题', min: 1, target: 2, spec: { mode }, returnTo: 'home'
         }));
@@ -656,8 +656,8 @@ def test_writing_submit_burst_records_once(page, llm):
 @pytest.mark.parametrize("mode", ["choice", "diktat", "shadow", "dialog"])
 def test_listening_next_double_click_does_not_skip_question(page, mode):
     page.evaluate("""mode => {
-        sessionStorage.removeItem('linguade.taskRun.v1');
-        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+        sessionStorage.removeItem('lingguang.taskRun.v1');
+        sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
             taskId: 'listening-next-' + mode, date: LD.Store.dayKey(), route: 'listening',
             text: mode + ' 3 题', min: 1, target: 3, spec: { mode }, returnTo: 'home'
         }));
@@ -1174,8 +1174,8 @@ def test_listening_stale_transcription_after_reentry_cannot_grade(page):
         const s = LD.Store.s;
         s.log = []; s.wrong = []; s.sessions = [];
         LD.Store.save();
-        sessionStorage.removeItem('linguade.taskRun.v1');
-        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+        sessionStorage.removeItem('lingguang.taskRun.v1');
+        sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
             taskId: 'listening-stale-transcription', date: LD.Store.dayKey(), route: 'listening',
             text: 'repeat 2 题', min: 1, target: 2, spec: { mode: 'repeat' }, returnTo: 'home'
         }));
@@ -1224,8 +1224,8 @@ def test_listening_stale_autoplay_after_reentry_does_not_speak(page, mode):
         window.__listeningSpoken = [];
         LD.Backend.tts = () => Promise.resolve(null);
         LD.SpeechUtil.say = text => { window.__listeningSpoken.push(text); };
-        sessionStorage.removeItem('linguade.taskRun.v1');
-        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+        sessionStorage.removeItem('lingguang.taskRun.v1');
+        sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
             taskId: 'listening-stale-autoplay-' + mode, date: LD.Store.dayKey(), route: 'listening',
             text: mode + ' 2 题', min: 1, target: 2, spec: { mode }, returnTo: 'home'
         }));
@@ -1251,8 +1251,8 @@ def test_listening_repeated_grading_and_finish_record_once(page, mode, input_sel
         const s = LD.Store.s;
         s.log = []; s.wrong = []; s.sessions = [];
         LD.Store.save();
-        sessionStorage.removeItem('linguade.taskRun.v1');
-        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+        sessionStorage.removeItem('lingguang.taskRun.v1');
+        sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
             taskId: 'listening-repeat-' + mode,
             date: LD.Store.dayKey(), route: 'listening',
             text: mode + ' 1 题', min: 1, target: 1,
@@ -1296,7 +1296,7 @@ def test_listening_route_leave_invalidates_pending_tts(page):
         };
         LD.Backend.tts = () => new Promise(resolve => window.__ttsResolvers.push(resolve));
         LD.SpeechUtil.say = text => window.__spoken.push(text);
-        sessionStorage.removeItem('linguade.taskRun.v1');
+        sessionStorage.removeItem('lingguang.taskRun.v1');
         LD.router.go('listening');
     }""")
     page.wait_for_function("() => window.__ttsResolvers.length > 0", timeout=6000)
@@ -1331,8 +1331,8 @@ def test_listening_route_leave_stops_active_recorder(page):
             rec: { start() {}, stop() { window.__stopped++; } },
             stream: { getTracks() { return []; } }, chunks: [], mime: 'audio/webm'
         });
-        sessionStorage.removeItem('linguade.taskRun.v1');
-        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+        sessionStorage.removeItem('lingguang.taskRun.v1');
+        sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
             taskId: 'route-leave-recorder', date: LD.Store.dayKey(), route: 'listening',
             text: 'repeat 2 题', min: 1, target: 2, spec: { mode: 'repeat' }, returnTo: 'home'
         }));
@@ -1356,8 +1356,8 @@ def test_listening_route_leave_transcription_cannot_grade(page):
             chunks: [], mime: 'audio/webm'
         });
         LD.ASR.stopAndTranscribe = () => new Promise(resolve => { window.__listeningTranscribe = resolve; });
-        sessionStorage.removeItem('linguade.taskRun.v1');
-        sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+        sessionStorage.removeItem('lingguang.taskRun.v1');
+        sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
             taskId: 'route-leave-transcription', date: LD.Store.dayKey(), route: 'listening',
             text: 'repeat 2 题', min: 1, target: 2, spec: { mode: 'repeat' }, returnTo: 'home'
         }));
@@ -1392,7 +1392,7 @@ def test_interview_route_leave_invalidates_pending_evaluation(page):
 
 
 def test_listening_stale_mode_chip_cannot_rebind_current_render(page):
-    page.evaluate("() => { sessionStorage.removeItem('linguade.taskRun.v1'); LD.router.go('listening'); }")
+    page.evaluate("() => { sessionStorage.removeItem('lingguang.taskRun.v1'); LD.router.go('listening'); }")
     page.wait_for_selector('[data-m="choice"]')
     page.locator('[data-m="choice"]').click()
     page.wait_for_timeout(120)
@@ -1599,7 +1599,7 @@ def test_boundary_copy_is_actionable():
     assert "JSON 解析失败" not in ui
     assert CLOUD_RESTORE_FAILED in ui
     assert EXAM_TEXT_FAILED in exam
-    assert "LINGUADE_EXAM_TEXT_DIR" not in exam
+    assert "LINGUANG_EXAM_TEXT_DIR" not in exam
 
 
 def _import_file(page, name, text):
@@ -1706,7 +1706,7 @@ def test_startup_stages_are_reported(browser, site_url):
 
     ctx = browser.new_context()
     ctx.add_init_script(
-        "localStorage.setItem('linguade.v1', %s)" % json.dumps(json.dumps(SEED, ensure_ascii=False)))
+        "localStorage.setItem('lingguang.v1', %s)" % json.dumps(json.dumps(SEED, ensure_ascii=False)))
     ctx.add_init_script("""(() => {
         window.__bootStages = [];
         const desc = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');

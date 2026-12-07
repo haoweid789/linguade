@@ -5,9 +5,9 @@
 <meta data-page-node-id="6a7D0aXWv8E5sUBAskbxTV" charset="UTF-8">
 <meta data-page-node-id="dnG4nbc3UaWYmow64qtxfb" content="width=device-width, initial-scale=1.0" name="viewport">
 <meta name="theme-color" content="#2c3a55">
-<meta name="description" content="LinguaDE：面向 TestDaF / DSH / Telc / 歌德考试的 AI 多模态德语学习系统，21 个自适应学习模块，离线优先。">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%232c3a55'/%3E%3Ctext%20x='32'%20y='43'%20font-family='Arial,sans-serif'%20font-size='28'%20font-weight='700'%20text-anchor='middle'%20fill='%23fff'%3EDE%3C/text%3E%3Ccircle%20cx='52'%20cy='12'%20r='5'%20fill='%23b08430'/%3E%3C/svg%3E">
-<title data-page-node-id="xsy1qfNfXvCmrs165fsKFK" data-pnid-children="PIyqbY5cyTu7M6yvnpNies">LinguaDE · AI 多模态双语留学自适应学习陪伴系统</title>
+<meta name="description" content="Lingguang：面向 TestDaF / DSH / Telc / 歌德考试的 AI 多模态德语学习系统，21 个自适应学习模块，离线优先。">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%232c3a55'/%3E%3Ctext%20x='32'%20y='43'%20font-family='Arial,sans-serif'%20font-size='28'%20font-weight='700'%20text-anchor='middle'%20fill='%23fff'%3ELG%3C/text%3E%3Ccircle%20cx='52'%20cy='12'%20r='5'%20fill='%23b08430'/%3E%3C/svg%3E">
+<title data-page-node-id="xsy1qfNfXvCmrs165fsKFK" data-pnid-children="PIyqbY5cyTu7M6yvnpNies">Lingguang · AI 多模态双语留学自适应学习陪伴系统</title>
 <link data-page-node-id="mqPTk8mYfMrc0M3d9IlFnJ" href="src/styles.css" rel="stylesheet">
 </head>
 <body data-page-node-id="ytWJ79PYV52II2f7puqUNu">
@@ -16,7 +16,7 @@
 <!-- 登录门禁：仅在能连到同源 /api 时启用（file:// 单文件版与纯静态托管不受影响） -->
 <div id="authGate" class="auth-gate" hidden>
   <div class="auth-card">
-    <div class="auth-brand"><span class="brand-logo">DE</span><strong>LinguaDE</strong></div>
+    <div class="auth-brand"><span class="brand-logo">LG</span><strong>Lingguang</strong></div>
     <p class="hint" id="authSub">请登录后继续</p>
     <div class="form-row"><label for="authUser">用户名</label>
       <input id="authUser" type="text" autocomplete="username" placeholder="3–32 位，中英文/数字/下划线"></div>
@@ -38,9 +38,9 @@
   <header data-page-node-id="kA0q1ysOKCLfVUo2ldULib" class="topbar">
     <button class="icon-btn" id="menuBtn" title="菜单" aria-label="打开导航菜单" aria-controls="sidebar" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <div data-page-node-id="7sSSSkl8SaCKicRj5r16Cz" class="brand">
-      <div data-page-node-id="D0mdx1pKgWkBsxRbvWYL1c" class="brand-logo"><!--pnid:2Lwf7ymsJLIAP5vVMUORqP-->DE</div>
+      <div data-page-node-id="D0mdx1pKgWkBsxRbvWYL1c" class="brand-logo"><!--pnid:2Lwf7ymsJLIAP5vVMUORqP-->LG</div>
       <div data-page-node-id="VG9MQdqxCemiWc4zboYMwt" class="brand-text">
-        <strong data-page-node-id="bskdavabVCe2VPmFtx8WdW"><!--pnid:a2vsuWtLOp5zLNM9b0cEtJ-->LinguaDE</strong>
+        <strong data-page-node-id="bskdavabVCe2VPmFtx8WdW"><!--pnid:a2vsuWtLOp5zLNM9b0cEtJ-->Lingguang</strong>
       </div>
     </div>
     <div data-page-node-id="7bGqsi9iFJg88DvOU7Jbry" class="topbar-right">
@@ -67,7 +67,7 @@
     <main data-page-node-id="pwF4atjCea12TlEn1pLHpl" class="content" id="view" tabindex="-1">
       <div class="boot-loader" id="bootLoader" role="status" aria-live="polite">
         <span class="boot-mark" aria-hidden="true">◐</span>
-        <span class="boot-title">LinguaDE</span>
+        <span class="boot-title">Lingguang</span>
         <span class="boot-status" id="bootStatus">正在启动…</span>
       </div>
     </main>
@@ -379,6 +379,7 @@
 <!--pnid:core01--><!-- 核心层：事件总线 / 模块注册表 -->
 <script src="src/core/bus.js"></script>
 <script src="src/core/registry.js"></script>
+<script src="src/core/brand-migrate.js"></script><!-- 品牌改名迁移：linguade.* → lingguang.*（必须在 store.js 前） -->
 <script src="src/core/daily.js"></script><!-- B7 每日内容位：确定性轮换（每日一句/每日听力） -->
 <script src="src/core/srs.js"></script><!-- B2 FSRS 调度器：store 迁移与 engine 调度依赖 -->
 <script src="src/core/exercise.js"></script><!-- B3 题型注册表：纯目录，无运行时依赖 -->

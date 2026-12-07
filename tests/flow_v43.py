@@ -184,7 +184,7 @@ def test_placement_no_overflow_at_320(browser, site_url):
 
     ctx = browser.new_context(viewport={"width": 320, "height": 700})
     seed = json.loads(json.dumps(SEED))
-    ctx.add_init_script("localStorage.setItem('linguade.v1', %s)" % json.dumps(json.dumps(seed, ensure_ascii=False)))
+    ctx.add_init_script("localStorage.setItem('lingguang.v1', %s)" % json.dumps(json.dumps(seed, ensure_ascii=False)))
     pg = ctx.new_page()
     pg.goto(site_url + "/index.html")
     pg.wait_for_selector(".nav-item", timeout=10000)

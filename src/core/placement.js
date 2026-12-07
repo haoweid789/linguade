@@ -1,4 +1,4 @@
-/* LinguaDE · C1 定级测评内核（src/core/placement.js）
+/* Lingguang · C1 定级测评内核（src/core/placement.js）
  * 分层抽样 + 逐层判定 + 词汇量估算，纯函数，不改 state。
  * 版本 placement-v1；判定规则与抽样配额见 docs/Spec/C1-CEFR定级测评/SPEC.md。
  * 对外口径：参考级别 / 估算，不是官方 CEFR 认定。 */

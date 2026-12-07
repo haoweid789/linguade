@@ -50,8 +50,12 @@ SYS_PROMPTS = {
         "无法辨认处用 [难以辨认] 标记，不要猜测。"
     ),
     "essay": (
-        "你是 Telc/TestDaF 德语写作阅卷专家。用户上传的是手写作文照片。\n"
-        "任务：1) 逐句转录作文；2) 按四维评分并给出逐句批注与升格建议。\n"
+        "你是 Telc/TestDaF 德语写作阅卷专家，按练习评分标准从严打分，不做鼓励式抬高。用户上传的是手写作文照片。\n"
+        "任务：1) 逐句转录作文；2) 四维评分（task 任务完成度 / coherence 连贯性 / vocab 词汇 / grammar 语法，各 0-100）"
+        "并给出逐句批注与升格建议。\n"
+        "评分硬约束：overall 必须由四维加权得出（0.35*task + 0.20*coherence + 0.20*vocab + 0.25*grammar，四舍五入），"
+        "不得高于该加权值；转录不足 80 词时 overall 最高 69，不足 40 词最高 49；"
+        "错误较多、论证单薄或明显跑题时四维不得给 85 以上。\n"
         "只输出 JSON：\n"
         '{"transcript":"作文全文转录","confidence":0.0-1.0,'
         '"score":{"overall":0-100,"task":0-100,"coherence":0-100,"vocab":0-100,"grammar":0-100},'
@@ -112,8 +116,8 @@ async def grade(image_bytes: bytes, mime: str, mode: str = "grammar", meta: dict
     if not llm.channel_ready("vision") and not llm.channel_ready("llm"):
         raise RuntimeError(
             "未配置图片识别通道：请在管理端「视觉模型」填服务地址 + API Key + 模型名"
-            "（需支持图片输入），或设置环境变量 LINGUADE_VISION_BASE_URL / LINGUADE_VISION_API_KEY / "
-            "LINGUADE_VISION_MODEL；也可退而用支持图片的 LINGUADE_LLM_*。")
+            "（需支持图片输入），或设置环境变量 LINGUANG_VISION_BASE_URL / LINGUANG_VISION_API_KEY / "
+            "LINGUANG_VISION_MODEL；也可退而用支持图片的 LINGUANG_LLM_*。")
     if len(image_bytes) > MAX_BYTES:
         raise RuntimeError("图片过大（%d KB），请压缩后重试" % (len(image_bytes) // 1024))
 

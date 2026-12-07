@@ -1,4 +1,4 @@
-# LinguaDE · Git 忽略清单
+# Lingguang · Git 忽略清单
 
 # 部署产物与密钥（务必不要提交）
 .auto-deploy/

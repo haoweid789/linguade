@@ -1,4 +1,4 @@
-/* LinguaDE · 真题文本切题器（src/core/examparse.js）
+/* Lingguang · 真题文本切题器（src/core/examparse.js）
  * 输入：backend/data/exam-text 下某一套的 markdown 全文（pdftotext -layout 产物）
  * 输出：{ meta, sections, questions }
  *

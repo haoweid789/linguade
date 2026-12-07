@@ -8,7 +8,7 @@
 import logging
 import uuid
 
-log = logging.getLogger("linguade.error")
+log = logging.getLogger("lingguang.error")
 
 # 异常文本里出现的这些词说明是"我们自己抛的 RuntimeError"，对用户有意义的保留原文
 _KEEP_MARKERS = ("未配置", "未启用", "超过", "过大", "过长", "不可用", "请设置", "请压缩", "请分段")

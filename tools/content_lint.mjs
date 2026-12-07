@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* LinguaDE · B1 内容 lint：校验 content/lexicon/words.yaml
+/* Lingguang · B1 内容 lint：校验 content/lexicon/words.yaml
  * 用法：node tools/content_lint.mjs [--yaml <path>] [--json]
  * 退出码：0 = 无 error；1 = 有 error。 */
 import fs from "node:fs";

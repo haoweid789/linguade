@@ -13,9 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import settings
 from .models import Account
-from .security import (COOKIE_NAME, account_from_request, accounts_exist,
-                       check_rate_limit, clear_rate_limit, create_session,
-                       hash_password, verify_password)
+from .security import (COOKIE_NAME, LEGACY_COOKIE_NAME, account_from_request,
+                       accounts_exist, check_rate_limit, clear_rate_limit,
+                       create_session, hash_password, verify_password)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_\u4e00-\u9fa5]{3,32}$")
@@ -23,7 +23,7 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9_\u4e00-\u9fa5]{3,32}$")
 PUBLIC_PATHS = ("/api/health", "/api/auth/state", "/api/auth/register", "/api/auth/login", "/api/auth/me")
 
 # 登录防枚举用的哑哈希（L1）：模块加载时算一次，避免每次请求都算
-_DUMMY_HASH = hash_password("linguade-dummy-password-for-timing")
+_DUMMY_HASH = hash_password("lingguang-dummy-password-for-timing")
 
 
 async def get_db():
@@ -46,7 +46,7 @@ def _set_cookie(resp: Response, token: str, request: "Request | None" = None) ->
     """下发会话 Cookie。
 
     2026-11-18 修复 H5：只要请求是 HTTPS（直连或经反代），就强制 Secure，
-    不再完全依赖人工把 LINGUADE_COOKIE_SECURE 设成 1 —— 漏配时 Cookie 会在
+    不再完全依赖人工把 LINGUANG_COOKIE_SECURE 设成 1 —— 漏配时 Cookie 会在
     明文链路上传输，同网段可直接嗅探冒用会话。HTTP 请求仍按配置走（本地开发）。
     """
     secure = bool(settings.cookie_secure) or _is_https(request)
@@ -55,7 +55,7 @@ def _set_cookie(resp: Response, token: str, request: "Request | None" = None) ->
 
 
 def _is_trusted_proxy(host: str | None) -> bool:
-    """TCP 对端是否落在 LINGUADE_TRUSTED_PROXIES 的网段里（M6）。
+    """TCP 对端是否落在 LINGUANG_TRUSTED_PROXIES 的网段里（M6）。
     只有可信代理前面的请求头才可信；直连暴露时攻击者可以随便伪造 X-Real-IP。"""
     if not host:
         return False
@@ -163,12 +163,14 @@ async def login(payload: dict, request: Request, resp: Response, db: AsyncSessio
 
 @router.post("/logout")
 async def logout(request: Request, resp: Response, db: AsyncSession = Depends(get_db)):
-    token = request.cookies.get(COOKIE_NAME)
+    token = (request.cookies.get(COOKIE_NAME)
+             or request.cookies.get(LEGACY_COOKIE_NAME))
     if token:
         from .models import AuthSession
         await db.execute(AuthSession.__table__.delete().where(AuthSession.token == token))
         await db.commit()
     resp.delete_cookie(COOKIE_NAME, path="/")
+    resp.delete_cookie(LEGACY_COOKIE_NAME, path="/")
     return {"ok": True}
 
 

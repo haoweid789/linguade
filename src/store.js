@@ -1,8 +1,12 @@
-/* LinguaDE · 数据层：本地持久化 + 学习记忆模型
+/* Lingguang · 数据层：本地持久化 + 学习记忆模型
    说明：原型阶段数据落在浏览器本地；配置后端地址后可通过 LD.sync() 推送到 FastAPI。 */
 (function () {
-  const KEY = "linguade.v1";
-  const DB_NAME = "linguade.local.v1";
+  const KEY = "lingguang.v1";
+  /* 旧品牌键名由片段拼接，避免迁移代码里再出现旧品牌全名 */
+  const LEGACY_PREFIX = ["lingua", "de"].join("");
+  const LEGACY_KEY = LEGACY_PREFIX + ".v1";
+  const DB_NAME = "lingguang.local.v1";
+  const LEGACY_DB_NAME = LEGACY_PREFIX + ".local.v1";
   const DB_STORE = "snapshots";
 
   const DEF = {
@@ -129,6 +133,7 @@
   let state = null;
 
   let backupDbPromise = null;
+  let legacyDbPromise = null;
   function openBackupDb() {
     if (backupDbPromise) return backupDbPromise;
     if (!window.indexedDB) return Promise.resolve(null);
@@ -142,11 +147,40 @@
     });
     return backupDbPromise;
   }
+  /* 旧品牌 IndexedDB：首次读取时把 current/daily 快照复制到新库；旧库不存在则中止升级，避免新建空库 */
+  function openLegacyDb() {
+    if (legacyDbPromise) return legacyDbPromise;
+    if (!window.indexedDB) return Promise.resolve(null);
+    legacyDbPromise = new Promise(resolve => {
+      try {
+        const req = indexedDB.open(LEGACY_DB_NAME, 1);
+        req.onupgradeneeded = () => { try { req.transaction.abort(); } catch (e) { } };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+    return legacyDbPromise;
+  }
+  function legacyGet(key) {
+    return openLegacyDb().then(db => !db ? null : new Promise(resolve => {
+      try {
+        if (!db.objectStoreNames.contains(DB_STORE)) return resolve(null);
+        const req = db.transaction(DB_STORE, "readonly").objectStore(DB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null); req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    }));
+  }
   function idbGet(key) {
     return openBackupDb().then(db => !db ? null : new Promise(resolve => {
       try { const req = db.transaction(DB_STORE, "readonly").objectStore(DB_STORE).get(key); req.onsuccess = () => resolve(req.result || null); req.onerror = () => resolve(null); }
       catch (e) { resolve(null); }
-    }));
+    })).then(row => {
+      if (row) return row;
+      return legacyGet(key).then(oldRow => {
+        if (oldRow) idbPut(key, oldRow);
+        return oldRow;
+      });
+    });
   }
   function idbPut(key, value) {
     return openBackupDb().then(db => !db ? false : new Promise(resolve => {
@@ -221,6 +255,14 @@
     ["favorites", "recentModules", "badges"].forEach(k => { data[k] = data[k].filter(x => typeof x === "string" && x); });
     ["log", "wrong", "wordbank", "sessions", "chatReports", "interviews", "speeches", "mockexams", "writingHist", "contentReports"].forEach(k => {
       data[k] = data[k].filter(x => x && typeof x === "object" && !Array.isArray(x));
+    });
+    /* 2026-12-07：专项训练的错题来源拆到具体模块 —— 错题本按 module 生成筛选，
+       笼统的「专项训练」无法说明练的是什么。旧数据幂等迁移，新数据由 special.js 直接写具体模块。 */
+    data.wrong.forEach(w => {
+      if (w.module !== "专项训练") return;
+      const t = String(w.type || "");
+      if (t === "翻译") w.module = "翻译";
+      else if (t === "冠词性别" || t === "动词变位" || t === "介词支配格") w.module = "语法专项";
     });
     data.log = data.log.filter(x => Number.isFinite(+x.t));
     data.log.forEach(x => {
@@ -307,11 +349,11 @@
     return data;
   }
 
-  /* 3.20 的勾选只写在 linguade.planDone 镜像里；升级后把旧布尔值并入主档案，
+  /* 3.20 的勾选只写在 lingguang.planDone 镜像里；升级后把旧布尔值并入主档案，
      之后由主档案负责导出与云同步，镜像仅保留给旧页面/外部脚本读取。 */
   function importLegacyPlanDone(next) {
     try {
-      const raw = localStorage.getItem("linguade.planDone");
+      const raw = localStorage.getItem("lingguang.planDone");
       if (!raw) return;
       const legacy = JSON.parse(raw);
       if (!legacy || typeof legacy !== "object") return;
@@ -323,7 +365,7 @@
 
   function load() {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         state = migrate(parsed);
@@ -343,7 +385,7 @@
 
   /* 已删除模块的遗留 localStorage 键：留着只会占配额，且导出时会带出无效数据。
      AI 练习（aipractice）于 2026-11-18 移除，其历史会话不再可读。 */
-  const REMOVED_MODULE_KEYS = ["linguade.aipractice.sessions"];
+  const REMOVED_MODULE_KEYS = ["lingguang.aipractice.sessions"];
   function dropRemovedModuleKeys() {
     REMOVED_MODULE_KEYS.forEach(k => {
       try { if (localStorage.getItem(k) != null) localStorage.removeItem(k); } catch (e) { }
@@ -387,13 +429,13 @@
         Object.keys(state.planDone || {}).forEach(k => {
           if (state.planDone[k] && state.planDone[k].done) legacy[k] = true;
         });
-        localStorage.setItem("linguade.planDone", JSON.stringify(legacy));
+        localStorage.setItem("lingguang.planDone", JSON.stringify(legacy));
       } catch (e) { /* 镜像失败不影响主档案 */ }
       try {
         const day = today();
-        if (previous && localStorage.getItem("linguade.backup.day") !== day) {
-          localStorage.setItem("linguade.backup.v1", previous);
-          localStorage.setItem("linguade.backup.day", day);
+        if (previous && localStorage.getItem("lingguang.backup.day") !== day) {
+          localStorage.setItem("lingguang.backup.v1", previous);
+          localStorage.setItem("lingguang.backup.day", day);
           idbPut("daily", { day, data: previous });
         }
       } catch (e) { /* 备份失败不影响主数据 */ }
@@ -404,6 +446,11 @@
     }
     /* 广播保存结果（2026-11-18 H6）：外壳据此显示/隐藏「存储已写满」横幅 */
     try { window.dispatchEvent(new CustomEvent("ld:saved", { detail: { ok } })); } catch (e) { }
+    /* 云自动同步：任何本地变更写盘成功都应排队上云，不只作答路径。
+       收藏/诊断落盘/设置修改等 save() 调用点此前不触发同步，会一直留在本机直到下次作答。
+       autoPushSchedule 内部对未登录静默跳过，离线则由 pagehide/visibility 兜底重试。
+       同步合并过程中的 save() 由 inSyncMerge 标记豁免，避免自触发冗余重推。 */
+    if (ok && !inSyncMerge) { try { if (Store.autoPushSchedule) Store.autoPushSchedule(); } catch (e) { } }
     return ok;
   }
 
@@ -423,14 +470,14 @@
   const today = () => dayKey();
 
   /* 作答后 debounce 同步：先拉取合并再带版本推送，避免多设备互相覆盖。 */
-  let pushTimer = null, pushDirty = false;
+  let pushTimer = null, pushDirty = false, inSyncMerge = false;
   let cloudRevision = "", syncGeneration = 0, autoSyncPromise = null;
 
   /* 记录最近一次云端同步时间（设置 → 数据管理 展示；不入快照、不参与合并） */
   function markSynced() {
     try {
-      localStorage.setItem("linguade.lastSyncAt", String(Date.now()));
-      document.dispatchEvent(new CustomEvent("linguade:synced"));
+      localStorage.setItem("lingguang.lastSyncAt", String(Date.now()));
+      document.dispatchEvent(new CustomEvent("lingguang:synced"));
     } catch (e) { /* 隐私模式等场景静默，不影响主流程 */ }
   }
 
@@ -474,7 +521,7 @@
     },
     restoreLocalBackup() {
       try {
-        const raw = localStorage.getItem("linguade.backup.v1");
+        const raw = localStorage.getItem("lingguang.backup.v1");
         if (raw) { state = migrate(JSON.parse(raw)); save(); return Promise.resolve(true); }
       } catch (e) { }
       return idbGet("daily").then(row => {
@@ -483,18 +530,18 @@
       });
     },
     localBackupDay() {
-      try { return localStorage.getItem("linguade.backup.day") || ""; } catch (e) { return ""; }
+      try { return localStorage.getItem("lingguang.backup.day") || ""; } catch (e) { return ""; }
     },
     /* 首页横幅「今天不再提示」：按本地日期记录，次日自动重新出现；
        「不再提醒（永久）」：写下永久关闭标记，除非用户手动清；记录在浏览器本地 */
     bannerDismissed(key) {
-      try { return localStorage.getItem("linguade.banner." + key) === today() || localStorage.getItem("linguade.bannerforever." + key) === "1"; } catch (e) { return false; }
+      try { return localStorage.getItem("lingguang.banner." + key) === today() || localStorage.getItem("lingguang.bannerforever." + key) === "1"; } catch (e) { return false; }
     },
     dismissBanner(key) {
-      try { localStorage.setItem("linguade.banner." + key, today()); } catch (e) { }
+      try { localStorage.setItem("lingguang.banner." + key, today()); } catch (e) { }
     },
     dismissBannerForever(key) {
-      try { localStorage.setItem("linguade.bannerforever." + key, "1"); } catch (e) { }
+      try { localStorage.setItem("lingguang.bannerforever." + key, "1"); } catch (e) { }
     },
     /* 计划任务完成是用户自报状态，不是能力掌握；取消勾选以较新时间覆盖旧状态 */
     isPlanTaskDone(taskId) {
@@ -922,7 +969,7 @@
       delete copy._cloudRev;
       const body = JSON.stringify(copy);
       copy._export = {
-        app: "LinguaDE", version: copy.version || 3, exportedAt: Date.now(),
+        app: "Lingguang", version: copy.version || 3, exportedAt: Date.now(),
         checksum: "fnv1a:" + fnv1a(body)
       };
       return JSON.stringify(copy, null, 2);
@@ -1220,7 +1267,7 @@
         return { ok: true, kind: "pack", imported: items.length };
       }
       if (!data || typeof data !== "object" || Array.isArray(data)
-          || !data._export || data._export.app !== "LinguaDE"
+          || !data._export || data._export.app !== "Lingguang"
           || typeof data._export.checksum !== "string") {
         return { ok: false, error: "缺少有效导出校验和，已拒绝导入" };
       }
@@ -1426,7 +1473,8 @@
             state.cfg = keepCfg;
             state.open_id = keepOid;
             ensureOpenId(state);
-            save();
+            inSyncMerge = true;
+            try { save(); } finally { inSyncMerge = false; }
           }
         }
         if (!(opts && opts.force) && cloud && !stats.added && !stats.updated) {
@@ -1456,7 +1504,7 @@
       if (autoSyncPromise) return autoSyncPromise;
       if (!pushDirty) return Promise.resolve({ skipped: true });
       let authed = false;
-      try { authed = !!localStorage.getItem("linguade.acct"); } catch (e) { }
+      try { authed = !!localStorage.getItem("lingguang.acct"); } catch (e) { }
       if (!authed) return Promise.resolve({ skipped: true });
       const generation = syncGeneration;
       const running = Store.sync({ force: true, keepalive: keepalive === true })

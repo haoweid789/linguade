@@ -1,4 +1,4 @@
-"""LinguaDE · flow_v34：路由切换收口发声（听力录音跨页响的问题）
+"""Lingguang · flow_v34：路由切换收口发声（听力录音跨页响的问题）
 
 对照根因：<audio> 元素构造于模块闭包（listening/playPrompt、speech/playUrl、mockexam
 独立 Audio），且 speechSynthesis utterance 以单词周期注册队列，路由切换时没有任何
@@ -16,7 +16,7 @@ def test_route_switch_cancels_speech(page):
     """路由切换后系统语音应被取消"""
     page.evaluate("""() => {
       // Headless Chromium 无德语语音：先给 speechSynthesis 造一个可探查状态
-      const u = new SpeechSynthesisUtterance("Willkommen bei LinguaDE.");
+      const u = new SpeechSynthesisUtterance("Willkommen bei Lingguang.");
       u.lang = "de-DE";
       speechSynthesis.cancel();
       speechSynthesis.speak(u);

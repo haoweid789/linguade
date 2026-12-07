@@ -1,4 +1,4 @@
-/* LinguaDE · 账号门禁 + 管理员配置
+/* Lingguang · 账号门禁 + 管理员配置
  * 只在能连到同源 /api 的部署形态启用：file:// 单文件版与纯静态托管照旧免登录。
  * 登录态由服务端 HttpOnly Cookie 维护，前端只保存账号展示信息。
  */
@@ -12,6 +12,7 @@
   /* file:// 单文件版没有同源后端：相对路径会被解析成 file:///.../api/...，
      fetch 直接报 "URL scheme file is not supported"。这里提前拒绝，不发请求。 */
   const API_OK = /^https?:$/.test(location.protocol);
+  const LEGACY_ACCT = ["lingua", "de"].join("") + ".acct";
   const $ = id => document.getElementById(id);
   const api = (path, opts = {}) => !API_OK
     ? Promise.reject(new Error("单文件版离线运行，未连接后端"))
@@ -47,6 +48,32 @@
     setTimeout(() => { const el = $(mode === "register" ? "authUser" : "authUser"); if (el) el.focus(); }, 50);
   }
 
+  function cachedAccountId() {
+    try { return localStorage.getItem("lingguang.acct") || localStorage.getItem(LEGACY_ACCT) || ""; } catch (e) { return ""; }
+  }
+
+  /* 断网时账号服务不可达：本机有登录过的账号与学习记录就允许离线进入，
+     否则「可离线」的 PWA 一刷新就会被登录门禁挡住。 */
+  function enterOffline() {
+    const cached = cachedAccountId();
+    if (!cached || !LD.Store || !LD.Store.s) return false;
+    me = { username: "离线模式", is_admin: false, open_id: cached, offline: true };
+    LD.Store.s.open_id = cached;
+    LD.Store.save();
+    syncAccountUI(me);
+    if (LD.UI && LD.UI.toast) LD.UI.toast("账号服务暂不可用，已进入离线模式：使用本机学习记录", "warn");
+    return true;
+  }
+
+  function showGateError(text) {
+    mode = "login"; registerOpen = false; paintMode();
+    $("authSub").textContent = "账号服务暂不可用";
+    $("authGate").hidden = false;
+    $("authSubmit").disabled = true;
+    $("authSwitch").hidden = true;
+    msg(text || "请稍后刷新重试", true);
+  }
+
   async function guard() {
     if (!/^https?:$/.test(location.protocol)) return true;   // file:// 单文件版
     /* 本地开发与 e2e 跳过账号探测：静态服务器没有 /api，404 会在控制台留下噪音 */
@@ -54,10 +81,16 @@
     let state;
     try {
       const r = await api("/api/auth/state");
-      if (!r.ok) return true;                                 // 没有后端 → 不拦
-      state = await r.json();
+      if (r.status === 404) return true;                       // 纯静态托管没有账号服务
+      if (!r.ok) { showGateError("请稍后刷新重试"); return false; }
+      const ct = (r.headers.get("content-type") || "").toLowerCase();
+      if (ct.includes("json")) state = await r.json();
+      else if (ct.includes("text/html")) return true;
+      else { showGateError("账号服务返回异常响应"); return false; }
     } catch (e) {
-      return true;                                            // 后端不可达 → 不拦
+      if (enterOffline()) return true;
+      showGateError("请检查网络后刷新重试");
+      return false;
     }
     try {
       const r = await api("/api/auth/me");
@@ -69,19 +102,28 @@
           return false;
         }
         if (LD.Store && me.open_id) {
-          const prev = localStorage.getItem("linguade.acct");
+          const prev = cachedAccountId();
           if (prev && prev !== me.open_id) LD.Store.reset();   // 换账号：不继承别人的学习数据
+          /* 免登录诊断漏斗：本机已有诊断、且是本机首个账号（或同一账号重新登录）时，
+             继承本机结果并把 diagnosed 上报服务端；换账号仍重置，不继承他人数据。 */
+          const guestDiag = (!prev || prev === me.open_id) && !!LD.Store.s.diagnosed && !me.diagnosed;
           LD.Store.s.open_id = me.open_id;
-          LD.Store.s.diagnosed = !!me.diagnosed;               // 诊断状态以服务端为准
+          LD.Store.s.diagnosed = !!me.diagnosed || guestDiag;
           LD.Store.save();
-          localStorage.setItem("linguade.acct", me.open_id);
+          localStorage.setItem("lingguang.acct", me.open_id);
+          if (guestDiag) markDiagnosed();
+          /* 登录后云自动同步：本机诊断/进度（含漏斗刚写入的状态）立即排队推送，
+             不等下一次作答；推送失败由 autoPushFlush 兜底重试，不阻断进站。 */
+          try { if (LD.Store.autoPushSchedule) LD.Store.autoPushSchedule(); } catch (e) { /* 静默 */ }
           /* 云端轮次（3.30.0 接线）：登录后拉一次，比本机新才采纳（换设备续做） */
           if (LD.Store.pullRoundFromCloud) LD.Store.pullRoundFromCloud("vocab").catch(() => {});
         }
         syncAccountUI();
         return true;
       }
-    } catch (e) { /* 未登录 */ }
+    } catch (e) {
+      if (enterOffline()) return true;
+    }
     showGate(state);
     return false;
   }

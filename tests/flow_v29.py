@@ -1,4 +1,4 @@
-"""LinguaDE · flow_v29：3.22 学习闭环与计划一致性
+"""Lingguang · flow_v29：3.22 学习闭环与计划一致性
 
 覆盖：
   1. 每日任务分钟严格等于目标（复盘日不额外加时）
@@ -85,9 +85,9 @@ def test_planned_vocab_round_returns_to_task(page):
     assert page.evaluate("() => window.LD.router.current()") == "home"
     assert page.evaluate("(id) => window.LD.Store.s.planDone[id].done", task_id) is True
     assert page.evaluate("(id) => window.LD.Store.s.planDone[id].src", task_id) == "vocab-round"
-    assert page.evaluate("(id) => JSON.parse(localStorage.getItem('linguade.planDone') || '{}')[id]", task_id) is True
+    assert page.evaluate("(id) => JSON.parse(localStorage.getItem('lingguang.planDone') || '{}')[id]", task_id) is True
     assert page.locator('[data-fw-task="%s"]' % task_id).first.get_attribute("class").find("done") >= 0
-    assert page.evaluate("() => sessionStorage.getItem('linguade.taskContext')") is None, "确认后应清理任务上下文"
+    assert page.evaluate("() => sessionStorage.getItem('lingguang.taskContext')") is None, "确认后应清理任务上下文"
 
 
 def test_home_all_done_state_does_not_keep_pushing(page):
@@ -120,7 +120,7 @@ def test_plan_done_merge_uses_latest_action(page):
 def test_mobile_quick_tabs_route_and_mark_active(browser, site_url):
     """390px：四个快捷入口可达，当前页高亮；桌面侧栏与旧链接不受影响"""
     ctx = browser.new_context(viewport={"width": 390, "height": 844})
-    ctx.add_init_script("localStorage.setItem('linguade.v1', %s)" % json.dumps(json.dumps(SEED, ensure_ascii=False)))
+    ctx.add_init_script("localStorage.setItem('lingguang.v1', %s)" % json.dumps(json.dumps(SEED, ensure_ascii=False)))
     pg = ctx.new_page()
     pg.goto(site_url + "/index.html")
     pg.wait_for_selector("#mobileTabs .mobile-tab", timeout=10000)
@@ -148,9 +148,9 @@ def test_mobile_quick_tabs_route_and_mark_active(browser, site_url):
 
 
 def test_legacy_plan_done_migrates_into_state(page):
-    """旧版 linguade.planDone 布尔镜像在刷新后并入主档案"""
+    """旧版 lingguang.planDone 布尔镜像在刷新后并入主档案"""
     page.evaluate("""() => {
-      localStorage.setItem('linguade.planDone', JSON.stringify({ legacyTask: true }));
+      localStorage.setItem('lingguang.planDone', JSON.stringify({ legacyTask: true }));
     }""")
     page.reload()
     page.wait_for_selector(".nav-item", timeout=10000)

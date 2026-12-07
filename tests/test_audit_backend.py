@@ -290,8 +290,8 @@ def test_compose_exposes_vision_and_quota_settings():
     root = pathlib.Path(__file__).resolve().parents[1]
     compose = (root / "docker-compose.yml").read_text(encoding="utf-8")
     for name in (
-        "LINGUADE_VISION_BASE_URL", "LINGUADE_VISION_API_KEY", "LINGUADE_VISION_MODEL",
-        "LINGUADE_VISION_API_STYLE", "LINGUADE_VISION_API_VERSION",
-        "LINGUADE_AI_DAILY_LIMIT", "LINGUADE_AI_MINUTE_LIMIT",
+        "LINGUANG_VISION_BASE_URL", "LINGUANG_VISION_API_KEY", "LINGUANG_VISION_MODEL",
+        "LINGUANG_VISION_API_STYLE", "LINGUANG_VISION_API_VERSION",
+        "LINGUANG_AI_DAILY_LIMIT", "LINGUANG_AI_MINUTE_LIMIT",
     ):
         assert name in compose

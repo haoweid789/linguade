@@ -1,4 +1,4 @@
-/* LinguaDE · 大模型适配层 + 本地规则引擎
+/* Lingguang · 大模型适配层 + 本地规则引擎
    - 配置了 API：OpenAI 兼容 /chat/completions（对话 / 纠错 / 面试评估）
    - 未配置或请求失败：自动降级为本地规则引擎，保证离线可用 */
 (function () {
@@ -39,7 +39,8 @@
 
   /* ============ 本地规则纠错（离线兜底） ============ */
   function localCheck(sentence) {
-    const R = window.LD_RULES;
+    const R = window.LD_RULES || {};
+    if (!Array.isArray(R.dict) && !Array.isArray(R.checks)) return [];
     const issues = [];
     const nouns = new Set((window.LD_LEX || []).filter(x => String(x[3] || "").toLowerCase() === "n").map(x => x[0]));
     ["Hausaufgabe", "Freund", "Wohnung", "Universität", "Prüfung", "Semester", "Seminar", "Bibliothek",
@@ -51,7 +52,7 @@
     const cands = Object.create(null);
 
     // A. 词典规则
-    R.dict.forEach(r => {
+    (R.dict || []).forEach(r => {
       if (r.id === "ok" || !r.why) return;
       if (r.p.test(sentence)) {
         cands[hash(r.why + r.idx)] = {
@@ -65,7 +66,7 @@
     });
 
     // B. 结构检查
-    R.checks.forEach(chk => {
+    (R.checks || []).forEach(chk => {
       let res = [];
       try { res = chk.run(sentence, { nouns }) || []; } catch (e) { console.warn("规则异常", chk.name, e); }
       res.forEach(one => {
@@ -330,24 +331,48 @@
   const VISION_PROMPTS = {
     grammar: "你是德语语法批改专家。用户上传手写或打印的德语文本照片。请 1) 逐字转录原文；2) 找出语法/拼写/标点错误并给出修改与中文讲解。只输出 JSON：{\"transcript\":\"...\",\"confidence\":0.0-1.0,\"corrections\":[{\"orig\":\"...\",\"fixed\":\"...\",\"type\":\"...\",\"explain\":\"中文讲解\"}],\"comments\":\"中文总评\",\"suggestions\":[\"建议\"]}。无法辨认处标注 [难以辨认]，不要编造。",
     exercise: "你是德语练习批改老师。用户上传练习册或作业照片。请 1) 转录题目与作答；2) 判定对错；3) 给出正确答案与中文讲解。只输出 JSON：{\"transcript\":\"...\",\"confidence\":0.0-1.0,\"items\":[{\"question\":\"...\",\"answer\":\"...\",\"verdict\":\"正确|部分正确|错误\",\"correct\":\"...\",\"explain\":\"...\"}],\"score\":{\"overall\":0-100},\"comments\":\"...\",\"suggestions\":[\"...\"]}。无法辨认处标注 [难以辨认]。",
-    essay: "你是 Telc/TestDaF 德语写作阅卷专家。用户上传手写作文照片。请 1) 逐句转录；2) 四维评分并给逐句批注与升格建议。只输出 JSON：{\"transcript\":\"...\",\"confidence\":0.0-1.0,\"score\":{\"overall\":0-100,\"task\":0-100,\"coherence\":0-100,\"vocab\":0-100,\"grammar\":0-100},\"corrections\":[{\"orig\":\"...\",\"fixed\":\"...\",\"type\":\"...\",\"explain\":\"...\"}],\"comments\":\"...\",\"suggestions\":[\"...\"],\"sample\":\"德语示范段落\"}。无法辨认处标注 [难以辨认]。"
+    essay: "你是 Telc/TestDaF 德语写作阅卷专家，按练习评分标准从严打分，不做鼓励式抬高。用户上传手写作文照片。请 1) 逐句转录；2) 四维评分（task 任务完成度 / coherence 连贯性 / vocab 词汇 / grammar 语法，各 0-100）并给逐句批注与升格建议。评分硬约束：overall 必须由四维加权得出（0.35*task + 0.20*coherence + 0.20*vocab + 0.25*grammar，四舍五入），不得高于该加权值；转录不足 80 词时 overall 最高 69，不足 40 词最高 49；错误较多、论证单薄或明显跑题时四维不得给 85 以上。只输出 JSON：{\"transcript\":\"...\",\"confidence\":0.0-1.0,\"score\":{\"overall\":0-100,\"task\":0-100,\"coherence\":0-100,\"vocab\":0-100,\"grammar\":0-100},\"corrections\":[{\"orig\":\"...\",\"fixed\":\"...\",\"type\":\"...\",\"explain\":\"...\"}],\"comments\":\"...\",\"suggestions\":[\"...\"],\"sample\":\"德语示范段落\"}。无法辨认处标注 [难以辨认]，不要编造。"
   };
+
+  /* 识别侧评分兜底：四维加权 + 篇幅封顶。旧后端或模型自报过高时，前端不原样展示。 */
+  function sanitizeVisionScore(r, mode) {
+    if (!r || !r.score || typeof r.score !== "object") return r;
+    const clamp = v => Math.max(0, Math.min(100, Math.round(Number(v))));
+    ["task", "coherence", "vocab", "grammar"].forEach(k => { if (r.score[k] != null) r.score[k] = clamp(r.score[k]); });
+    if (r.score.overall != null) r.score.overall = clamp(r.score.overall);
+    if (mode !== "essay") return r;
+    const words = String(r.transcript || "").split(/\s+/).filter(Boolean).length;
+    /* 篇幅不足时任务完成度先受限：短作文不可能完整覆盖题目要求，避免出现「总分 49、任务完成度 92」 */
+    if (words > 0 && words < 40 && r.score.task != null) r.score.task = Math.min(r.score.task, 60);
+    else if (words > 0 && words < 80 && r.score.task != null) r.score.task = Math.min(r.score.task, 75);
+    const dims = ["task", "coherence", "vocab", "grammar"].map(k => r.score[k]);
+    if (dims.every(v => Number.isFinite(v))) {
+      const weighted = Math.round(dims[0] * 0.35 + dims[1] * 0.2 + dims[2] * 0.2 + dims[3] * 0.25);
+      r.score.overall = r.score.overall == null ? weighted : Math.min(r.score.overall, weighted);
+    }
+    const cap = words > 0 && words < 40 ? 49 : words > 0 && words < 80 ? 69 : null;
+    if (cap != null && r.score.overall != null && r.score.overall > cap) {
+      r.score.overall = cap;
+      r.scoreCapped = true;
+    }
+    return r;
+  }
 
   function ocrGrade(imageDataUrl, mode, meta) {
     if (!imageDataUrl) return Promise.resolve({ ok: false, reason: "no-image", message: "请先选择或拍摄一张图片。" });
     if (backendReady()) {
       return LD.Backend.ocrGrade(imageDataUrl, mode, meta)
-        .then(j => Object.assign({ ok: true }, j))
-        .catch(() => directVision(imageDataUrl, mode, meta));
+        .then(j => sanitizeVisionScore(Object.assign({ ok: true }, j), mode))
+        .catch(() => directVision(imageDataUrl, mode, meta).then(r => sanitizeVisionScore(r, mode)));
     }
-    return directVision(imageDataUrl, mode, meta);
+    return directVision(imageDataUrl, mode, meta).then(r => sanitizeVisionScore(r, mode));
   }
 
   function directVision(imageDataUrl, mode, meta) {
     if (!ready()) {
       return Promise.resolve({
         ok: false, reason: "no-ai",
-        message: "图像识别与批改需要 AI 通道：请在后端配置支持图片输入的视觉大模型（LINGUADE_LLM_*），或在「设置」中填写支持视觉的 LLM 地址与 Key。手写体无法仅靠本地规则识别。"
+        message: "图像识别与批改需要 AI 通道：请在后端配置支持图片输入的视觉大模型（LINGUANG_LLM_*），或在「设置」中填写支持视觉的 LLM 地址与 Key。手写体无法仅靠本地规则识别。"
       });
     }
     const c = cfg();
@@ -359,7 +384,9 @@
       messages: [
         { role: "system", content: VISION_PROMPTS[mode] || VISION_PROMPTS.grammar },
         { role: "user", content: [
-          { type: "text", text: "请按系统要求处理这张德语图片。" + (meta && meta.level ? " 学习者水平：" + meta.level + "。" : "") },
+          { type: "text", text: "请按系统要求处理这张德语图片。"
+            + (meta && meta.level ? " 学习者水平：" + meta.level + "。" : "")
+            + (meta && meta.hint ? " 题目 / 场景：" + meta.hint + "。" : "") },
           { type: "image_url", image_url: { url: imageDataUrl } }
         ] }
       ]

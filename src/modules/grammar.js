@@ -32,7 +32,7 @@
             <div class="card card-pad">
               <h2 style="margin:0 0 8px;font-size:13.5px">本模块规则覆盖</h2>
               <div style="font-size:12.5px;line-height:2;color:var(--text-2)">
-                ${(window.LD_RULES.checks || []).map(c => `<div>· ${c.name}</div>`).join("")}
+                ${((window.LD_RULES && window.LD_RULES.checks) || []).map(c => `<div>· ${c.name}</div>`).join("")}
                 <div>· 完成时助动词（sein / haben）</div>
                 <div>· 固定搭配与所属关系</div>
               </div>

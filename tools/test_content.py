@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""LinguaDE · 内容管线产物校验（3.5.0-d）
+"""Lingguang · 内容管线产物校验（3.5.0-d）
 
 依据 docs/content-scaling-plan.md §四.5：内容管线单独加校验（schema + 授权字段非空 + 抽样回归），
 避免「内容扩散了，但字段与授权悄悄坏掉」。

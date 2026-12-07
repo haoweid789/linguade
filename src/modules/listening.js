@@ -96,6 +96,9 @@
   let activeRecognition = null;
   let remoteAudioAssets = [];
   let shadowLevel = "pause", showText = false;
+  /* 被专项训练嵌入时，浏览器当前路由是嵌入方（special），不是 listening。
+     ROUTE 收口必须认这个路由，否则渲染完立刻把本轮 token 作废，内嵌页所有按钮都会失效。 */
+  let embeddedRoute = "";
 
   const hasZh = x => !!(x && x.zh && String(x.zh).trim());
 
@@ -190,6 +193,7 @@
     LD.bus.on(LD.EVENTS.ROUTE, e => {
       const route = e && e.detail && e.detail.route;
       if (route === "listening") return;
+      if (embeddedRoute && route === embeddedRoute) return;
       invalidateForRoute();
     });
   }
@@ -314,6 +318,7 @@
     desc: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读六题型",
     render(host, ctx) {
       bindRouteCleanup();
+      embeddedRoute = ctx && ctx.embedded ? String(ctx.route || "special") : "";
       renderToken++;
       releaseActiveRecording();
       audioToken++;
@@ -958,6 +963,10 @@
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
   Object.assign(Mod, { label: "听力训练", icon: "♪", group: "学习闭环", priority: "P0", order: 6, nav: "more", ds: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读" });
+  /* 嵌入方切换页签时显式收口：嵌入路由不变（special），ROUTE 事件不会触发失效逻辑。
+     leave 同时作废本轮 token、停掉录音与正在播放的对话链。 */
+  Mod.release = releaseActiveRecording;
+  Mod.leave = invalidateForRoute;
   window.LD.define("listening", Mod);
   /* 题库导出：供「全真模考」听力节复用 */
   window.LD_LISTEN_BANK = DIALOG;

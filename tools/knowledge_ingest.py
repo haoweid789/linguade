@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""LinguaDE · 开放知识库接入（Tatoeba 德中双语）
+"""Lingguang · 开放知识库接入（Tatoeba 德中双语）
 
 来源与许可：
   · Tatoeba 德语-中文句对：https://tatoeba.org/ ，CC BY 2.0 FR
@@ -34,7 +34,7 @@ OUT_PACK = os.path.join(ROOT, "dist", "content-pack-pairs.json")
 REPORT = os.path.join(ROOT, "docs", "knowledge-ingest-report.md")
 API = "https://api.tatoeba.org/unstable/sentences"
 LICENSE = "CC BY 2.0 FR"
-UA = "LinguaDE-knowledge-ingest/1.0 (educational; Tatoeba CC BY 2.0 FR)"
+UA = "Lingguang-knowledge-ingest/1.0 (educational; Tatoeba CC BY 2.0 FR)"
 
 WORD_RE = re.compile(r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß-]*")
 STOP = set(("der die das den dem des ein eine einen einem einer eines und oder aber weil dass ich du er sie es wir ihr mich dich sich mir dir uns euch mein dein sein unser euer nicht kein keine mit von zu im am an auf für aus bei nach vor über unter durch gegen ohne um ist bin bist sind seid war waren habe hast hat haben hatte hatten wird werden wurde wurden").split())

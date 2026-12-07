@@ -1,4 +1,4 @@
-"""LinguaDE · e2e 公共夹具
+"""Lingguang · e2e 公共夹具
 
 提供：
   - site_url：以 http 方式服务工程根（便于加载 src/*.js，并让 getUserMedia 等更接近真实环境）
@@ -137,7 +137,7 @@ def errors():
 @pytest.fixture
 def page(browser, site_url, errors):
     ctx = browser.new_context()
-    ctx.add_init_script("localStorage.setItem('linguade.v1', %s)" % json.dumps(json.dumps(SEED, ensure_ascii=False)))
+    ctx.add_init_script("localStorage.setItem('lingguang.v1', %s)" % json.dumps(json.dumps(SEED, ensure_ascii=False)))
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append("pageerror: %s" % e))
 

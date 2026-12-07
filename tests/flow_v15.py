@@ -33,7 +33,7 @@ def test_chat_report_offline_and_persisted(page):
     assert page.evaluate("() => window.LD.Store.s.chatReports.length") == 1
 
     # 报告已落 localStorage；重新进入页面仍能从历史回看
-    persisted = page.evaluate("() => JSON.parse(localStorage.getItem('linguade.v1')).chatReports.length")
+    persisted = page.evaluate("() => JSON.parse(localStorage.getItem('lingguang.v1')).chatReports.length")
     assert persisted == 1
     page.evaluate("() => window.LD.router.go('home')")
     page.wait_for_timeout(150)

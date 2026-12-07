@@ -1,0 +1,62 @@
+<html lang="zh-CN"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#2c3a55">
+<title>Lingguang</title>
+<meta name="description" content="基于 15 题诊断的六维能力画像、优先弱项与 7 天弱项计划预览。结果只保存在本机；进入应用需要账号（当前邀请制）。">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%232c3a55'/%3E%3Ctext%20x='32'%20y='43'%20font-family='Arial,sans-serif'%20font-size='28'%20font-weight='700'%20text-anchor='middle'%20fill='%23fff'%3ELG%3C/text%3E%3Ccircle%20cx='52'%20cy='12'%20r='5'%20fill='%23b08430'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="funnel.css">
+</head>
+<body class="fpage">
+<a class="fskip" href="#main">跳至主要内容</a>
+
+<header class="fnav">
+  <div class="fwrap">
+    <a class="flogo" href="landing.html" aria-label="Lingguang 首页"><i>LG</i>Lingguang</a>
+    <nav class="fnav-links" aria-label="主导航">
+      <a class="hide-s" href="methodology.html">方法与来源</a>
+      <a class="hide-s" href="landing.html">返回首页</a>
+      <a data-auth-login href="index.html">已有账号？登录</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="fmain">
+  <div class="fwrap" id="report"><div class="rp-empty"><div class="big" aria-hidden="true">◐</div><h1 class="fh1">还没有诊断结果</h1><p class="fsub" style="margin-inline:auto">做 15 题，约 4 分钟，无需注册；结果会保存在本机，随时回来看。</p><div class="frow" style="justify-content:center"><a class="fbtn primary" href="diagnostic.html">开始免费 15 题诊断</a><a class="fbtn ghost" href="methodology.html">先看方法与来源</a></div><p class="fnote">如果你刚做完诊断，请确认浏览器没有禁用本地存储，或换回同一浏览器查看。</p></div></div>
+</main>
+
+<footer class="rp-foot">
+  <div class="fwrap">
+    <p style="margin:0">Lingguang · 六维诊断报告。结果只保存在本机浏览器；进入应用需要账号（当前邀请制），账号用于跨设备同步。</p>
+    <p style="margin:0"><a href="methodology.html">方法与来源</a> · <a href="diagnostic.html">重新诊断</a> · <a href="landing.html">首页</a></p>
+    <p class="icp" style="margin:0"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">豫ICP备2026058691号</a></p>
+  </div>
+</footer>
+
+<script src="funnel.js"></script>
+<script>
+(function () {
+  "use strict";
+  window.LD_FUNNEL.applyAuthState(document);
+  var host = document.getElementById("report");
+  var result = window.LD_FUNNEL.load();
+  if (!result) {
+    host.innerHTML =
+      '<div class="rp-empty">' +
+      '<div class="big" aria-hidden="true">◐</div>' +
+      '<h1 class="fh1">还没有诊断结果</h1>' +
+      '<p class="fsub" style="margin-inline:auto">做 15 题，约 4 分钟，无需注册；结果会保存在本机，随时回来看。</p>' +
+      '<div class="frow" style="justify-content:center">' +
+      '<a class="fbtn primary" href="diagnostic.html">开始免费 15 题诊断</a>' +
+      '<a class="fbtn ghost" href="methodology.html">先看方法与来源</a>' +
+      "</div>" +
+      '<p class="fnote">如果你刚做完诊断，请确认浏览器没有禁用本地存储，或换回同一浏览器查看。</p>' +
+      "</div>";
+    return;
+  }
+  window.LD_FUNNEL.renderReport(host, result);
+})();
+</script>
+
+
+</body></html>

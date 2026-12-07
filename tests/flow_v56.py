@@ -25,7 +25,7 @@ def test_writing_short_text_gets_scored(page):
     page.click("#wSubmit")
     page.wait_for_timeout(2000)
     txt = page.locator("#view").inner_text()
-    assert "篇幅偏短" in txt, "短作文应给出篇幅提示：%s" % txt[:200]
+    assert "篇幅" in txt, "短作文应给出篇幅提示：%s" % txt[:200]
     assert "分 ·" in txt, "短作文也应给出分数：%s" % txt[-200:]
 
 

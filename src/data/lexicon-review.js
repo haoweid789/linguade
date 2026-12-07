@@ -1,4 +1,4 @@
-/* LinguaDE 3.20 · AI 辅助自动复核批次（工具生成，勿手改）
+/* Lingguang 3.20 · AI 辅助自动复核批次（工具生成，勿手改）
    只代表通过结构/一致性规则，不代表人工语义校订；
    重跑：python tools/review_batch.py --write */
 window.LD_LEX_REVIEWED = window.LD_LEX_REVIEWED || new Set();

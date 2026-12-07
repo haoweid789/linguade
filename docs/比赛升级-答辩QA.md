@@ -1,4 +1,4 @@
-# LinguaDE 比赛升级 · 答辩问答（Q&A）
+# Lingguang 比赛升级 · 答辩问答（Q&A）
 
 > 口径：版本 **3.35.0**；**21 个功能模块 = 9 个导航主入口 + 1 个一次性诊断 + 11 个仅路由可达**；全量回归 **595 passed**；单文件实测 **3,326,275 字节**。
 > 事实来源：`README.md`、`CHANGELOG.md`、`tests/flow_v68.py`、`src/modules/demo.js`、`tools/`。**研发自检，不是独立验收。**

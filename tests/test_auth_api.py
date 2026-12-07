@@ -9,14 +9,14 @@ import pathlib
 import sys
 import tempfile
 
-_DB = pathlib.Path(tempfile.gettempdir()) / "linguade_auth_test.db"
+_DB = pathlib.Path(tempfile.gettempdir()) / "lingguang_auth_test.db"
 if _DB.exists():
     _DB.unlink()
-os.environ["LINGUADE_DATABASE_URL"] = "sqlite+aiosqlite:///" + _DB.as_posix()
-os.environ["LINGUADE_INVITE_CODE"] = "test-invite"
-os.environ["LINGUADE_ADMIN_USER"] = "owner"
-os.environ.pop("LINGUADE_LLM_BASE_URL", None)
-os.environ.pop("LINGUADE_LLM_API_KEY", None)
+os.environ["LINGUANG_DATABASE_URL"] = "sqlite+aiosqlite:///" + _DB.as_posix()
+os.environ["LINGUANG_INVITE_CODE"] = "test-invite"
+os.environ["LINGUANG_ADMIN_USER"] = "owner"
+os.environ.pop("LINGUANG_LLM_BASE_URL", None)
+os.environ.pop("LINGUANG_LLM_API_KEY", None)
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "backend"))
 
@@ -25,7 +25,7 @@ import httpx  # noqa: E402
 from app.config import settings  # noqa: E402
 
 # 其他测试模块可能已先导入 app.config；显式赋值保证与本文件的环境变量一致
-settings.database_url = os.environ["LINGUADE_DATABASE_URL"]
+settings.database_url = os.environ["LINGUANG_DATABASE_URL"]
 settings.invite_code = "test-invite"
 settings.admin_user = "owner"
 settings.llm_base_url = ""
@@ -66,7 +66,7 @@ async def _flow():
         # 否则默认部署下第一个访客就能拿到站点密钥的读写权。
         assert body["is_admin"] is False, "注册接口不得产生管理员（S1）"
         owner_open_id = body["open_id"]
-        assert "ld_session" in owner.cookies
+        assert "lingguang_session" in owner.cookies
 
         # 管理员只能显式创建（backend/scripts/create_admin.py 走的也是这条路：直接改库）
         from sqlalchemy import update
@@ -282,7 +282,7 @@ def test_cookie_is_secure_when_request_is_https():
             assert r.status_code == 200, r.text
             setc = "".join(v for k, v in r.headers.items() if k.lower() == "set-cookie")
             low = setc.lower()
-            assert "ld_session" in low
+            assert "lingguang_session" in low
             assert "secure" in low, "HTTPS 请求下发的会话 Cookie 必须带 Secure：%r" % setc
             assert "httponly" in low and "samesite=lax" in low, setc
 

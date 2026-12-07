@@ -1,4 +1,4 @@
-/* LinguaDE · 设计系统 v4
+/* Lingguang · 设计系统 v4
    纸色底、发丝线、单一主色；层级靠结构而不是阴影。 */
 
 :root{
@@ -116,7 +116,7 @@ button,input,select,textarea{font-family:inherit;font-size:14px;color:inherit}
   box-shadow:none;flex-shrink:0;
 }
 .brand-logo::after{
-  content:"";position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;
+  content:"";position:absolute;right:-2px;top:-2px;width:8px;height:8px;border-radius:50%;
   background:var(--accent);border:2px solid var(--panel);
 }
 .brand-text{display:flex;flex-direction:column;line-height:1.25}

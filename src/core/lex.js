@@ -1,9 +1,9 @@
-/* LinguaDE · 轻量查词层
+/* Lingguang · 轻量查词层
    顺序：词库精确命中 → 规则词形还原（只接受词库命中）→ 直连大模型释义（可选，带缓存）。
    未命中时不伪造词典释义；UI 会明确标注「AI 释义，待校对」。 */
 (function () {
   const LD = (window.LD = window.LD || {});
-  const CACHE_KEY = "linguade.lexCache.v1";
+  const CACHE_KEY = "lingguang.lexCache.v1";
   let index = null;
 
   const clean = w => String(w == null ? "" : w)

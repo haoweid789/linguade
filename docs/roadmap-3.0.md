@@ -1,4 +1,4 @@
-# LinguaDE 3.0 升级计划
+# Lingguang 3.0 升级计划
 
 > 2.x 阶段已完成「三文件归一 → 模块化内核 → 元数据下沉」。3.0 的目标是在**不牺牲「零依赖、离线优先、单文件可分发」**底座的前提下，补齐 **AI 增强 / 工程化 / 上线部署** 三条战线。
 
@@ -8,7 +8,7 @@
 
 | 维度 | 现状 |
 |---|---|
-| 工程 | `linguade/`：`src/`（34 个脚本）+ `backend/` + `tools/` + `dist/` + `legacy/` |
+| 工程 | `lingguang/`：`src/`（34 个脚本）+ `backend/` + `tools/` + `dist/` + `legacy/` |
 | 内核 | `core/bus.js`（事件总线）、`registry.js`（注册表）、`ui.js`、`router.js` |
 | 模块 | 17 个，元数据（group/icon/label/priority/order/ds）随模块文件走 |
 | 加模块成本 | **写 1 个模块文件 + 跑 1 条 `python tools/build.py`**（脚本引用与排序自动同步） |
@@ -72,10 +72,10 @@
 - **形态**：静态前端（nginx）+ 可选后端（uvicorn）→ 属「前后端分离」，按 auto-deploy 要求走 **Docker Compose**。
 - **命令骨架**：
   ```bash
-  python scripts/auto_deploy.py --repo <linguade> --app-name linguade \
+  python scripts/auto_deploy.py --repo <lingguang> --app-name lingguang \
     --region cn-north-4 --flavor-tier small \
-    --env LINGUADE_LLM_BASE_URL=... --env LINGUADE_LLM_API_KEY=... \
-    --env LINGUADE_LLM_MODEL=... --env LINGUADE_ASR_BASE_URL=... --yes
+    --env LINGUANG_LLM_BASE_URL=... --env LINGUANG_LLM_API_KEY=... \
+    --env LINGUANG_LLM_MODEL=... --env LINGUANG_ASR_BASE_URL=... --yes
   ```
 - **边界（务必注意）**：auto-deploy **只创建单台 ECS**，**不创建** RDS / Redis / OBS；数据库与缓存需另行准备并经 `--env` 注入。
 - **默认策略**：后端默认 `sqlite+aiosqlite`，**零外部依赖即可跑通演示**；需要多端同步时再切换 RDS for PostgreSQL + 华为云 Redis。

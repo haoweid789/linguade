@@ -19,7 +19,7 @@
   # 结构自测（mock 通道写两个样例，并校验与目标清单接口一致）
   python tools/tts_supply.py --dry
   # 正式批量（按工具默认通道换 voxcpm / siliconflow）
-  LINGUADE_TTS_CHANNEL=voxcpm LINGUADE_VOXCPM_BASE_URL=http://127.0.0.1:8000 \\
+  LINGUANG_TTS_CHANNEL=voxcpm LINGUANG_VOXCPM_BASE_URL=http://127.0.0.1:8000 \\
       python tools/tts_supply.py --out dist
   # 只先生成 20 条样例看听感
   ... --limit 20
@@ -151,7 +151,7 @@ def main():
     cmd = [sys.executable, GEN_PY, "--input", inp, "--channel", args.channel or "voxcpm",
            "--out", os.path.join(ROOT, "tools", "tts-out"),
            "--concurrency", "4", "--retries", "2",
-           "--voxcpm-base-url", os.environ.get("LINGUADE_VOXCPM_BASE_URL", "")]
+           "--voxcpm-base-url", os.environ.get("LINGUANG_VOXCPM_BASE_URL", "")]
     print("执行：", " ".join(cmd))
     import subprocess
     r = subprocess.run(cmd, capture_output=True, text=True)

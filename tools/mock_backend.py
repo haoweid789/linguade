@@ -1,4 +1,4 @@
-"""LinguaDE · 本地 mock 后端（零依赖，仅标准库）
+"""Lingguang · 本地 mock 后端（零依赖，仅标准库）
 
 用途：为 e2e 回归提供确定性的 /api/health 与 /api/ai/* 响应，**不依赖任何华为云凭证**。
 真实后端见 backend/（FastAPI）。二者接口字段保持一致。

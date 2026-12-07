@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""LinguaDE · 人工审校工作台
+"""Lingguang · 人工审校工作台
 
 只做一件事：让「人工看过并认可」这件事有迹可循。
 
@@ -105,7 +105,7 @@ def write_human(path, ledger):
     approved = sorted({w for w, d in ledger.get("decisions", {}).items()
                        if d.get("status") == "approved"})
     words = sorted(existing_human(path) | set(approved), key=lambda x: x.lower())
-    header = """/* LinguaDE · 人工校订覆盖（3.20）
+    header = """/* Lingguang · 人工校订覆盖（3.20）
    人工确认过释义 / 例句 / 词性的词头加入此集合；优先级最高，
    会覆盖 AI 自动复核与机器待复核。这是唯一应手工编辑的复核文件；
    lexicon-review.js 由 tools/review_batch.py 生成，请勿手改。
@@ -171,7 +171,7 @@ def interactive(args, ledger, rows):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="LinguaDE 人工审校工作台")
+    parser = argparse.ArgumentParser(description="Lingguang 人工审校工作台")
     parser.add_argument("--ledger", default=DEFAULT_LEDGER, help="审校台账路径")
     parser.add_argument("--out", default=HUMAN_OUT, help="人工校订覆盖文件")
     parser.add_argument("--list", action="store_true", help="只列出待审词条，不进入交互")

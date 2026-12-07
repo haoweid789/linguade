@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""LinguaDE · 内容复核批次工具（3.20）
+"""Lingguang · 内容复核批次工具（3.20）
 
 把 A1–A2 机器对齐词条按「结构 + 一致性」规则跑一遍，产出：
   1) src/data/lexicon-review.js —— 通过自动复核的词头集合（供前端标注「AI 辅助 · 自动复核」）
@@ -152,7 +152,7 @@ def write_outputs(result):
     os.makedirs(os.path.dirname(OUT_MD), exist_ok=True)
     words = sorted({w.lower() for w in result["passedWords"]})
     with io.open(OUT_JS, "w", encoding="utf-8", newline="\n") as f:
-        f.write("/* LinguaDE 3.20 · AI 辅助自动复核批次（工具生成，勿手改）\n")
+        f.write("/* Lingguang 3.20 · AI 辅助自动复核批次（工具生成，勿手改）\n")
         f.write("   只代表通过结构/一致性规则，不代表人工语义校订；\n")
         f.write("   重跑：python tools/review_batch.py --write */\n")
         f.write("window.LD_LEX_REVIEWED = window.LD_LEX_REVIEWED || new Set();\n")
@@ -162,7 +162,7 @@ def write_outputs(result):
     with io.open(OUT_JSON, "w", encoding="utf-8") as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
     with io.open(OUT_MD, "w", encoding="utf-8", newline="\n") as f:
-        f.write("# LinguaDE 3.20 · 内容复核批次报告\n\n")
+        f.write("# Lingguang 3.20 · 内容复核批次报告\n\n")
         f.write("> 由 `python tools/review_batch.py --write` 生成。自动复核不是人工审校：\n")
         f.write("> 它只检查词性/冠词/大小写/例句含词/中文非空等可机检项，语义准确性仍需人看。\n\n")
         f.write("| 指标 | 数值 |\n| --- | --- |\n")

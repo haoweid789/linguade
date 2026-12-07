@@ -1,4 +1,4 @@
-"""LinguaDE 构建脚本
+"""Lingguang 构建脚本
 
 1) 同步 index.html 的模块脚本段：扫描 src/modules/*.js，按模块自带的 order 排序自动生成
    （因此新增模块只需写一个模块文件，脚本引用与排序全自动）
@@ -13,11 +13,16 @@ import io
 import glob
 import json
 import base64
+import shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDEX = os.path.join(ROOT, "index.html")
 DIST = os.path.join(ROOT, "dist", "index.html")
 MOD_DIR = os.path.join(ROOT, "src", "modules")
+SITE = os.path.join(ROOT, "site")
+SITE_FILES = ["landing.html", "diagnostic.html", "result.html", "methodology.html",
+              "funnel.js", "funnel.css", "manifest.webmanifest", "robots.txt",
+              "sitemap.xml", "icon.svg", "icon-maskable.svg"]
 
 # 单文件体积红线（v5 排印三栈 +121KB 后仍须留有余量）
 # 3.23 已将 2.6MB 废止：SW 外壳缓存上线后，回访用户不再重复下载，
@@ -156,7 +161,24 @@ def inject_content_packs(html):
     return PACK_BLOCK.sub(lambda m: m.group(1) + block + m.group(3), html)
 
 
+def copy_site():
+    """把落地页 / 诊断漏斗 / PWA 外壳文件复制到 dist 根（与 index.html 同目录）。"""
+    os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
+    missing = []
+    for name in SITE_FILES:
+        src = os.path.join(SITE, name)
+        if not os.path.exists(src):
+            missing.append(name)
+            continue
+        shutil.copy2(src, os.path.join(ROOT, "dist", name))
+    if missing:
+        print("警告：site 文件缺失 ->", ", ".join(missing))
+    else:
+        print("已复制站点文件：%d 个（落地页 / 诊断 / 结果 / 方法 / PWA）" % len(SITE_FILES))
+
+
 def main():
+    copy_site()
     html = read(INDEX)
     html = sync_module_scripts(html)
 

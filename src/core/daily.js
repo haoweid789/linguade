@@ -1,4 +1,4 @@
-/* LinguaDE · B7 每日内容位（每日一句 / 每日听力）
+/* Lingguang · B7 每日内容位（每日一句 / 每日听力）
  * 参照：每日德语听力 daily.*（ContentProvider 式每日内容）、德语GO DailySentence/DailyTrans。
  * 确定性：日期字符串哈希种子（同日同内容，可测试）；不进 B2 due 队列，纯展示位。
  * 数据：LD_LEX 词条与例句（100% 带例句对）；TTS 复用 speech.js SpeechUtil。 */

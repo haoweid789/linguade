@@ -2,7 +2,7 @@
 # 把 lego 签发的证书装进 nginx 挂载目录，并重建前端容器。
 # 由 renew-cert.sh 的 deploy-hook 调用，也可手动执行。
 set -eu
-BASE=/opt/auto-deploy/linguade
+BASE=/opt/auto-deploy/lingguang
 DOMAIN=YOUR_SERVER_IP
 SRC=/var/lib/lego/certificates
 DST="$BASE/deploy/certs"

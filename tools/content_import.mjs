@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* LinguaDE · B1 内容导入：content/lexicon/words.yaml → content/_roundtrip/lexicon-<n>.js
+/* Lingguang · B1 内容导入：content/lexicon/words.yaml → content/_roundtrip/lexicon-<n>.js
  * 验收用：roundtrip 产物与源数组深比较（本工具不覆盖 src/data 源文件）。
  * 用法：node tools/content_import.mjs  */
 import fs from "node:fs";
@@ -95,7 +95,7 @@ function main() {
     }
     /* 生成 roundtrip JS（数据等价；头部注释为生成说明） */
     const out = [
-      `/* LinguaDE roundtrip（B1 验证产物，勿手工编辑）· 源 ${f}`,
+      `/* Lingguang roundtrip（B1 验证产物，勿手工编辑）· 源 ${f}`,
       `window.LD_LEX = (window.LD_LEX || []).concat([`,
       ...ws.map((w) => `  ${JSON.stringify(normRow(w))},`),
       `]);`,

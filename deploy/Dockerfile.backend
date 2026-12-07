@@ -1,4 +1,4 @@
-# LinguaDE 后端镜像（FastAPI + uvicorn）
+# Lingguang 后端镜像（FastAPI + uvicorn）
 FROM python:3.12-slim
 
 WORKDIR /app

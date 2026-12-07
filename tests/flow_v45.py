@@ -103,5 +103,5 @@ def test_round_excluded_from_cloud_snapshot_but_kept_local(page):
     cloud = page.evaluate("() => window.LD.Store.snapshot()")
     assert "vocabRound" not in cloud, "轮次走 /api/sync/round，不该混进全量快照"
 
-    raw = page.evaluate("() => JSON.parse(localStorage.getItem('linguade.v1') || '{}')")
+    raw = page.evaluate("() => JSON.parse(localStorage.getItem('lingguang.v1') || '{}')")
     assert raw.get("vocabRound"), "轮次要留在本机档案里，刷新才能续做"
