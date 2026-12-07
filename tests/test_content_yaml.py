@@ -20,7 +20,12 @@ def run(args: list[str], **kw) -> subprocess.CompletedProcess:
 
 
 def test_export_manifest_stable():
-    """导出两次 manifest 一致（源数据未变时哈希稳定）。"""
+    """导出两次 manifest 一致（源数据未变时哈希稳定）。
+
+    先规范化导出一次再 check：本用例验证的是「重复导出稳定」，不应依赖此前用例
+    （roundtrip / 内容包用例会重写 content/ 下的生成物）留下的状态。"""
+    r0 = run([str(TOOLS / "content_export.mjs")])
+    assert r0.returncode == 0, f"导出失败: {r0.stdout} {r0.stderr}"
     r1 = run([str(TOOLS / "content_export.mjs"), "--check"])
     assert r1.returncode == 0, f"check 失败: {r1.stdout} {r1.stderr}"
     # 重导一次再 check 仍一致
