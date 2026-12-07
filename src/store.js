@@ -1183,8 +1183,16 @@
           audioUrl: i.hasAudio && i.audioLicense && !/NC/i.test(i.audioLicense) ? `https://audio.tatoeba.org/sentences/deu/${encodeURIComponent(i.id)}.mp3` : ""
         }));
         if (!items.length) return { ok: false, error: "内容包为空或格式无效" };
-        /* 内容包结构校验：每条至少带 id+de；audioLicense 非 NC/ND 是已有红线 */
-        if (items.some(i => i.hasAudio && /NC|ND/i.test(i.audioLicense || ""))) return { ok: false, error: "内容包含 NC/ND 授权音频，已拒绝导入" };
+        /* 内容包结构校验：每条至少带 id+de；ND 一律拒绝；NC 只在清单已显式标注
+           nonCommercial=true（并带有核实出处）时才允许——这类录音只在本地播放，
+           不生成在线音源地址（见上面的 audioUrl 计算），商用场景必须替换。 */
+        const badLicence = items.some(i => {
+          const lic = i.audioLicense || "";
+          if (!i.hasAudio || !lic) return false;
+          if (/ND/i.test(lic)) return true;
+          return /NC/i.test(lic) && i.nonCommercial !== true;
+        });
+        if (badLicence) return { ok: false, error: "内容包含未标注的 NC/ND 授权音频，已拒绝导入" };
         const s = Store.s;
         s.contentPack = s.contentPack || {};
         const seen = new Set((s.contentPack.speech || []).map(i => i.id));

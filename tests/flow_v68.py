@@ -1655,7 +1655,7 @@ def test_boundary_modules_do_not_render_raw_error_details():
 
 # ---- 启动反馈与数据归属提示 ----
 
-BOOT_STAGES = ["检查本机学习记录…", "恢复云端进度…", "加载离线词库与模块…"]
+BOOT_STAGES = ["正在检查本机学习记录…", "恢复云端进度…", "加载离线词库与模块…"]
 
 
 def test_settings_data_ownership_hint(page):
@@ -1759,7 +1759,7 @@ def test_python_dependency_locks_are_hashed_and_referenced():
 
 RELEASE_VERSION = "3.35.0"
 RELEASE_TEST_TOTAL = "595 passed"   # .venv/Scripts/python.exe -m pytest tests -q -o addopts=
-RELEASE_DIST_BYTES = "3326275"      # dist/index.html 实测字节数
+RELEASE_DIST_BYTES = "3403431"      # dist/index.html 实测字节数
 
 DESIGN_INTENT_MARKERS = [
     ("src/engine.js", "设计意图：队列预算"),
@@ -1788,8 +1788,16 @@ STALE_FACTS = [
 
 
 def test_release_version_is_current():
+    """最近一次已发布版本与 backend/app/main.py 的 version 一致。
+
+    允许最上面有一段「## [未发布]」记录分支上尚未发布的改动（2026-12-07 整改方案落地）；
+    它不算发布，也不能改掉上一次发布的版本号。"""
     changelog = _src_text("CHANGELOG.md")
-    assert changelog.splitlines()[2] == "## [3.35.0] — 比赛升级收口"
+    entries = [line for line in changelog.splitlines() if line.startswith("## [")]
+    assert entries, "CHANGELOG 缺少版本小节"
+    while entries and entries[0].startswith("## [未发布]"):
+        entries = entries[1:]
+    assert entries[0] == "## [3.35.0] — 比赛升级收口", entries[0]
     assert 'version="%s"' % RELEASE_VERSION in _src_text("backend/app/main.py")
 
 

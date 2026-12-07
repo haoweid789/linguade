@@ -22,7 +22,7 @@
 python tools/build.py        # 同步模块脚本段 + 打包单文件 dist/index.html
 python tools/check.py        # 一致性校验：模块注册 / 元数据 / index 脚本 / 外链 / 闭合
 node tools/smoke.mjs         # 装配冒烟：在 Node 里按序执行全部内联脚本
-python -m pytest tests -q    # 全量回归（595 passed；需先装 tests/requirements-dev.lock）
+python -m pytest tests -q    # 全量回归（数量见「七、测试与验证」最新一条；需先装 tests/requirements-dev.lock）
 python tools/test_content.py             # 内容产物校验：内容包 schema / 授权红线 / 词库中文释义
 python tools/content_pipeline.py --all   # 外部语料管线：Tatoeba → 跟读内容包（幂等可重跑）
 python tools/fetch_audio.py --write --fetch  # 真人录音进包：Tatoeba 音频 → dist/audio + 单文件内联
@@ -161,17 +161,27 @@ LD.define("ocrgrade", Object.assign({
 
 ---
 
+## 六A、起点摸底漏斗（site/）
+
+`site/` 是免登录的起点摸底漏斗，与应用共用 `lingguang.v1` / `lingguang.diag`：
+
+- **六维全部实测**：词汇、格与冠词、动词与时态、语序、阅读、听力，每次抽 3/3/3/2/2/2 = 15 题，难度分层固定（每维每难度题池 ≥3 题）。
+- **题池唯一真源** `site/funnel-pool.js`（56 题），`node tools/pool_review.mjs` 生成审阅清单；抽题用种子随机（`lingguang.diag.session`），刷新不换题，二次摸底排除上次题目。
+- **计分**：维度能力分 `(对+1)/(题数+2)` 先验收缩；总正确率按实际答对题数 / 15（不做维度等权）；≥80% 估 B1、≥60% 估 A2，否则 A1，上限 B1。
+- **等待名单**：结果页可留邮箱（`POST /api/waitlist`，公开路径、不带 Cookie、只存邮箱与退订凭证，退订即删除）。没有后端时（file:// 单文件、纯静态托管）表单降级为说明，不报错。管理员在设置里导出 CSV（每行含该邮箱的退订链接）。
+- **零外部请求**：页面、录音与 Logo 全部站内；应用单文件版把 Logo 内联成 data: URI。
+
 ## 七、测试与验证
 
 - `tools/check.py`：模块注册 / 元数据 / index 脚本 / 顺序 / 外链 / 脚本闭合；
 - `tools/smoke.mjs`：在 Node 中以最小 DOM 桩**按序执行全部内联脚本**，校验装配层（可捕获 `ReferenceError`、重复注册等静态检查发现不了的问题）；
 - `tools/test_content.py`：内容产物校验（内容包 schema / 授权红线 / 词库与词库册中文释义红线），已并入 `test.ps1` 第 3 步；
-- `tests/`：**全量 595 passed**（`.venv/Scripts/python.exe -m pytest tests -q -o addopts=`；e2e 与 API/单元合计，`flow` / `flow_landing` / `v06`–`v69` 与 `test_*.py`；含 `test_example_matcher`、`test_tts`、`test_srs`、`test_exercise`、`test_speech_metrics`、`test_ai_practice`、`test_content_yaml`、`test_data_interop` 等）——
+- `tests/`：**全量回归见 CHANGELOG 最新一条**（`.venv/Scripts/python.exe -m pytest tests -q -o addopts=`；e2e 与 API/单元合计，`flow` / `flow_landing` / `v06`–`v69` 与 `test_*.py`；含 `test_example_matcher`、`test_tts`、`test_srs`、`test_exercise`、`test_speech_metrics`、`test_ai_practice`、`test_content_yaml`、`test_data_interop` 等）——
   `v07` 浏览器内实测 HLR 公式一致性、`v08` 校验沙盘四方可复现 + 全域路由冒烟、`v09` 实证 AI 文本/语音链路真走后端、`v10` 实证图像批改链路、`v11` 实证学习者体验闭环（open_id 契约 / 诊断语义 / 数据迁移 / 移动端导航 / 模考 / 词库深度）、`v12` 实证内容池扩容（阅读包 / 词库册包导入契约）、`v13` 实证音素级发音诊断与 FSRS 目标保持率、`v14` 实证后端可选通道（音素评估 / 知识追踪）的契约与降级、`v19` 实证德语对话室（人设 / 音色语速 / 清空 / 生词快捷区 / 中文输入双路径）、`v20` 实证大模型连接诊断（未配置 / 已就绪 / 后端不可达 / 失败原因透出 / 顶部检测按钮成功与失败）、`v21` 实证 3.16.0 整改（首屏动作数 / 横幅今日忽略与次日重现 / 12px 小字下限 / 双语句对不内联 / 孤儿记录清理 / 错题按类型组卷 / 内联真人录音零请求播放）、`v26` 首周计划与词条复核标注、`v27` 320px 全路由巡检、`v28` 云端启动合并与作答自动推送、`v29` 任务稳定 ID / 每日预算 / 计划词汇一轮闭环、`v30` 阅读/听力/口语/对话任务的限额与确认回填、`v31` 移动首屏 / 任务恢复 / 计划单一数据源 / 跨端计划合并 / 证据保护、`v36` 学情合并表与错题本/专项训练直达、`v37` 德语三件套（性别训练器 / 易混字符 / 阴阳中性）、`v38` AI 练习契约、`v39` 游戏化层、`v40` 每日内容位、`v41` 端上 whisper POC、`v42` Anki/LibreLingo 数据互通、`v43` 分级测评（分层抽样/定级落库/320px 三态无溢出）、`v44` 阶段成效报告（空态引导/口径与模板残留/两次生成对比/导出零报错）；
 - `tools/lexicon_workbench.py`：人工审校工作台；逐条显示词头/词性/等级/释义/例句，认可或退回落独立台账，只有 `--write` 才更新 `lexicon-human.js`。自动结构校验不会自动通过任何词条。
 - `tools/mock_backend.py`：零依赖 mock 后端，使 e2e **不依赖任何云凭证**；其请求体校验与 `schemas.py` 必填字段**逐一对齐**（缺字段即 422），前端契约断裂会被 e2e 拦截。
 
-`dist/index.html`（实测 **3326275 字节**（约 3.17 MB）单文件，含内联阅读/跟读/双语内容包与 3.25 计划/任务运行态/人工审校台账）在 `file://` 协议下全域路由冒烟零 JS 错误、零外部请求；内容包可一键导入，无需联网。
+`dist/index.html`（实测 **3403431 字节**（约 3.25 MB）单文件，含内联阅读/跟读/双语内容包与 3.25 计划/任务运行态/人工审校台账）在 `file://` 协议下全域路由冒烟零 JS 错误、零外部请求；内容包可一键导入，无需联网。
 
 ---
 
@@ -231,7 +241,8 @@ LD.define("ocrgrade", Object.assign({
 | 第二十四轮 | 长期使用报告落地（3.15.0） | 词库治理（词频定级、例句严格校验、简繁统一、复数/分词归一、内容报错入口、G2P 音标统一）；首页改为「今天学什么」+ 12 主入口 + 更多工具折叠；单文件内联 3 个内容包；口语拆分内容分/发音分并标注置信度；导出校验和 + 同步冲突提示；游戏化开关与字号可读性；学习路径补语法讲解/词表/验收 |
 | 第二十六轮 | 考试库接入（3.17.0） | `tools/import_german_exam_db.py` 把 `german_exam.db`（5,422 词条 / 15,554 例句 / 71 语法点 / 12 考试）ETL 成 `lexicon-10.js`（3,908 新词）+ `grammar-exam.js` + `exam-plan.js`；跳过网站已有 1,335 词、0 重复、0 繁体，A1–C2 高频错义人工覆盖 581 条；语法速查卡与模考考试结构表上线；全量 137 项 e2e+API 通过；报告 `docs/german-exam-db-integration.md` |
 | 第二十七轮 | 长期使用报告 P0 整改（3.18.0） | 每日任务全完成后的 `ReferenceError` 修复（`Store.s._questsPerfect`）；队列预算随「每日分钟」伸缩（20–120 张）+ 新词 30% 保底 + 积压可见与一键顺延；首页推荐卡按真实题量算用时、去掉 `fitToExam` 与做不到的承诺；坏记录元素级清洗与可自救错误边界；全部 <12px 字号抬到 12px（CSS/SVG/内联）+ 手机触摸目标 ≥40px；侧栏「今天学什么」入口与诊断选项键盘可达；dayKey 固定时区、`_snapAt` 随恢复保留、配额写满提示；例句内容红线扫描 `ex/exzh`；e2e 132 项 / 十九套 |
-| **比赛升级收口（当前）** | **3.35.0** | 沙盘/演示只读/重复与陈旧控件压力回归（P0）；边界文案/路由性能/文档事实对齐（P1）；数据归属/启动加载/依赖锁（P2）；核心模块设计意图注释与材料口径（P3）；全量 595 passed。 |
+| **灵光整改方案落地（当前，未发布）** | 未发布 | 品牌统一与 Logo 单一真源、删除定价、等待名单（前后端 + 登录页返回通道）、六维重构（56 题池 / 分层随机 / 按题数计分 / 14 处文案）、录音署名与许可更正；全量 615 passed（37 skipped）。 |
+| **比赛升级收口** | **3.35.0** | 沙盘/演示只读/重复与陈旧控件压力回归（P0）；边界文案/路由性能/文档事实对齐（P1）；数据归属/启动加载/依赖锁（P2）；核心模块设计意图注释与材料口径（P3）；全量 595 passed。 |
 | 第二十五轮 | 3.15.0 复核整改（3.16.0） | 词形标签三重闸门（误标从 4/121 收敛到 3/31）+ 粗口语域红线进质量门；首屏 CTA 6→2 + 三横幅「今天不再提示」；小字全部回 ≥12px；德中双语句对请出单文件（1704→1463 KB）+ `gzip_comp_level 6`（实测 667 KB）；孤儿到期词可见化与一键清理；错题按类型组卷；80 条真人录音进包（24 条打进单文件）；阅读长度筛选与考试模式限时；`tools/review_worklist.py` 人工复核清单；全量 134 项 e2e+API 通过 |
 
 ---
