@@ -23,7 +23,7 @@ MOD_DIR = os.path.join(ROOT, "src", "modules")
 SITE = os.path.join(ROOT, "site")
 SITE_FILES = ["landing.html", "diagnostic.html", "result.html", "methodology.html",
               "funnel.js", "funnel.css", "manifest.webmanifest", "robots.txt",
-              "sitemap.xml", "icon.svg", "icon-maskable.svg",
+              "sitemap.xml", "icon.svg", "icon-maskable.svg", "funnel-pool.js",
               "assets/logo.svg", "assets/logo-on-dark.svg", "og-image.png"]
 
 # Logo 唯一真源（规范见 README「Logo 规范」）：其余图标文件都由 logo_derivatives() 生成，不手写

@@ -62,22 +62,25 @@ def test_funnel_migrates_and_keeps_daily_goal(browser, site_url):
     pg.goto(site_url + "/site/diagnostic.html")
     pg.wait_for_timeout(500)
 
-    # 第 1 题：5 秒找错，点 habe
-    pg.locator(".fq-tok").nth(1).click()
-    pg.wait_for_timeout(150)
-    pg.locator(".fq-next").click()
-    pg.wait_for_timeout(150)
-
-    correct = {2: 1, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 1, 9: 0, 10: 0,
-               11: 1, 12: 1, 13: 1, 14: 0, 15: 0}
-    for step in range(2, 16):
-        pg.locator(".fq-opt").nth(correct[step]).click()
+    # 六维改造后题目按种子分层抽取、选项顺序也由种子打乱：
+    # 逐题从测验句柄读当前题的正确答案，位置随题目变化，不能写死下标。
+    for step in range(15):
+        q = pg.evaluate("""() => {
+          const h = document.getElementById('quiz').__fq;
+          const q = h.questions[h.state.idx];
+          return { kind: q.kind, a: q.a, bad: q.bad || [], opts: (q.opts || []).length, order: h.state.order[h.state.idx] };
+        }""")
+        if q["kind"] == "token":
+            pg.locator(".fq-tok").nth(q["bad"][0]).click()
+        else:
+            order = q["order"] or list(range(q["opts"]))
+            pg.locator(".fq-opt").nth(order.index(q["a"])).click()
         pg.wait_for_timeout(120)
         pg.locator(".fq-next").click()
         pg.wait_for_timeout(150)
 
     summary = pg.locator("#quiz").inner_text()
-    assert "诊断完成" in summary, summary[:200]
+    assert "摸底完成" in summary, summary[:200]
     assert "结果已保存在本机" in summary, summary[:200]
 
     state = pg.evaluate("() => JSON.parse(localStorage.getItem('lingguang.v1') || 'null')")
@@ -87,7 +90,7 @@ def test_funnel_migrates_and_keeps_daily_goal(browser, site_url):
     pg.goto(site_url + "/site/result.html")
     pg.wait_for_timeout(500)
     report = pg.locator("#report").inner_text()
-    assert "优先补" in report or "最强项" in report, report[:300]
+    assert "建议优先" in report or "最强项" in report, report[:300]
     assert "需账号" in report, "结果页应明确进入应用需要账号"
     assert not errs, errs[:3]
     ctx.close()

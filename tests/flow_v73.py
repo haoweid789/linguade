@@ -15,35 +15,27 @@ from conftest import goto
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
-def test_funnel_15_questions_equal_weight(page, site_url):
-    """15 题且维度分布均衡；总分按维度等权（语法全对不能单独拉高等级）。"""
+def test_funnel_15_questions_six_dims(page, site_url):
+    """15 题且六维分布 3/3/3/2/2/2；总分按实际答对题数（2026-12-07 六维重构后取代原四维等权口径）。"""
     pg = page
     pg.goto(site_url + "/site/diagnostic.html")
     pg.wait_for_timeout(600)
     struct = pg.evaluate("""() => {
-      const qs = window.LD_FUNNEL.QUESTIONS;
+      const qs = window.LD_FUNNEL.questionsByIds(window.LD_FUNNEL.sessions.read().ids);
       const byDim = {};
       qs.forEach(q => { byDim[q.dim] = (byDim[q.dim] || 0) + 1; });
-      // 语法全对、其余全错（每维按题量构造 answers 走 score）
-      const answers = qs.map(q => ({ id: q.id, dim: q.dim, ok: q.dim === "grammar" }));
+      // 语法类三维全对、其余全错：按题数 8/15 = 53%
+      const answers = qs.map(q => ({ id: q.id, dim: q.dim, ok: q.dim === "order" }));
       const r1 = window.LD_FUNNEL.score(answers, 1000);
-      // 四维各对一半（按题量交替取偶数题对）
-      const seen = {};
-      const answers2 = qs.map(q => {
-        seen[q.dim] = (seen[q.dim] || 0) + 1;
-        return { id: q.id, dim: q.dim, ok: seen[q.dim] % 2 === 1 };
-      });
-      const r2 = window.LD_FUNNEL.score(answers2, 1000);
-      return { n: qs.length, byDim, acc1: r1.acc, level1: r1.level, acc2: r2.acc, level2: r2.level,
-               by1: r1.by };
+      // 前 12 题对：12/15 = 80%
+      const r2 = window.LD_FUNNEL.score(qs.map((q, i) => ({ id: q.id, dim: q.dim, ok: i < 12 })), 1000);
+      return { n: qs.length, byDim, acc1: r1.acc, level1: r1.level, acc2: r2.acc, level2: r2.level, by1: r1.by };
     }""")
     assert struct["n"] == 15, struct
-    assert struct["byDim"] == {"grammar": 4, "vocab": 4, "reading": 4, "listening": 3}, struct["byDim"]
-    # 等权：语法 100%、其余 3 维 0% → 25%，等级应为 A1（旧按题数 4/15=27% 接近，但关键是口径为等权均值）
-    assert struct["acc1"] == 25 and struct["level1"] == "A1", struct
-    # 四维各半：等权约 50%（听力 2/3 或 1/3 取决于交替起点，断言区间）
-    assert 40 <= struct["acc2"] <= 60, struct
-    assert struct["by1"]["grammar"] == {"n": 4, "ok": 4}, struct["by1"]
+    assert struct["byDim"] == {"vocab": 3, "kasus": 3, "verb": 3, "order": 2, "reading": 2, "listening": 2}, struct["byDim"]
+    assert struct["acc1"] == 13 and struct["level1"] == "A1", struct
+    assert struct["acc2"] == 80 and struct["level2"] == "B1", struct
+    assert struct["by1"]["order"] == {"n": 2, "ok": 2}, struct["by1"]
 
 
 def test_landing_auth_state_hides_login_entry(browser, site_url):

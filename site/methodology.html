@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#2c3a55">
 <title>灵光 Lingguang · 方法与来源</title>
-<meta name="description" content="灵光 Lingguang 的算法（HLR / FSRS / BKT）、语料许可（Tatoeba / MERLIN / Wikipedia）、诊断口径、数据归属与已知边界。">
+<meta name="description" content="灵光 Lingguang 的算法（HLR / FSRS / BKT）、语料许可（Tatoeba / MERLIN / Wikipedia）、起点摸底口径、数据归属与已知边界。">
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
 <script>try{if(localStorage.getItem("lingguang.acct"))document.documentElement.classList.add("is-authed")}catch(e){}</script>
 <link rel="stylesheet" href="funnel.css">
@@ -13,7 +13,7 @@
 
 <header class="fnav">
   <div class="fwrap">
-    <a class="flogo" href="landing.html" aria-label="灵光 Lingguang 首页"><img src="assets/logo.svg" alt="" width="30" height="30"><span>灵光<span class="logo-latin"> Lingguang</span></span></a>
+    <a class="flogo" href="landing.html" aria-label="灵光 Lingguang 首页"><img src="assets/logo.svg" alt="" width="30" height="30"><span>灵光 Lingguang</span></a>
     <nav class="fnav-links" aria-label="主导航">
       <a class="hide-s" href="diagnostic.html">15 题诊断</a>
       <a class="hide-s" href="landing.html">返回首页</a>
@@ -29,23 +29,23 @@
     <p class="fsub">这一页写给愿意点开验证的人：诊断怎么算、复习怎么排、语料从哪来、数据归谁、哪些事我们做不到。</p>
 
     <section class="mth-sec">
-      <h2 class="fh2">一、15 题诊断的口径</h2>
+      <h2 class="fh2">一、15 题起点摸底的口径</h2>
       <div class="mth-grid">
         <div class="mth-card">
           <h3>测什么</h3>
-          <p>语法 4 题（含第 1 题“5 秒找错”）、词汇 4 题、阅读 4 题、听力 3 题（Tatoeba 真人录音，逐条署名）。共 15 题，约 4 分钟。总分按维度等权计分（每维占 25%），维度能力分用先验收缩 (对+1)/(总+2)，报告页给出每维「对/总题数」。</p>
+          <p>词汇 3 题、格与冠词 3 题、动词与时态 3 题（含第 1 题「5 秒找错」）、语序 2 题、阅读 2 题、听力 2 题（Tatoeba 真人录音，逐条署名朗读者与许可）。共 15 题，约 4 分钟。题目从 50+ 题池按维度和难度分层随机抽取，二次摸底不重复上次题目。</p>
         </div>
         <div class="mth-card">
           <h3>不测什么</h3>
-          <p>口语与写作需要开口和动笔，客观选择题测不了。雷达上标“待测”，进入应用后可用录音音素对齐与四维写作批改加测——我们不做假分数。</p>
+          <p>口语与写作需要开口和动笔，客观选择题测不了，所以摸底的六个维度里不包含它们。进入应用后可用录音音素对齐与四维写作批改加测——我们不做假分数。</p>
         </div>
         <div class="mth-card">
           <h3>怎么计分</h3>
-          <p>每个维度用 <code>(答对 + 1) / (题数 + 2)</code> 做先验收缩：1 道听力题不会直接变成 0 或 100。总正确率 ≥80% 估 B1、≥60% 估 A2，否则 A1；15 道客观题最高只估到 B1。</p>
+          <p>每个维度用 <code>(答对 + 1) / (题数 + 2)</code> 做先验收缩：2 道题的维度不会直接变成 0 或 100。总正确率按实际答对题数计算（不做维度等权，因为各维题数不同）：≥80% 估 B1、≥60% 估 A2，否则 A1。15 道客观题最高只估到 B1。</p>
         </div>
         <div class="mth-card">
           <h3>怎么落地</h3>
-          <p>结果写入本机 <code>lingguang.v1</code> 与 <code>lingguang.diag</code>，与应用同源兼容。在这台设备上第一个进入应用的账号会继承本机诊断；换账号则重置，不继承他人数据。</p>
+          <p>结果写入本机 <code>lingguang.v1</code> 与 <code>lingguang.diag</code>，与应用同源兼容。在这台设备上第一个进入应用的账号会继承本机摸底结果；换账号则重置，不继承他人数据。</p>
         </div>
       </div>
     </section>
@@ -70,7 +70,7 @@
       <div class="mth-grid">
         <div class="mth-card">
           <h3>Tatoeba · 真人录音与句对</h3>
-          <p>德语句子文本 CC BY 2.0 FR；录音逐条标注许可，只收录授权明确且非 NC / ND 的条目。当前内置 80 段真人录音、824 条德中双语句对，诊断听力题也会标注录音编号、朗读者和许可。</p>
+          <p>德语句子文本 CC BY 2.0 FR；录音按真实朗读者逐条署名并标注录音本身的许可（CC BY 4.0 或 CC BY-NC 4.0，后者仅限非商业使用）。当前内置 80 段真人录音、824 条德中双语句对；起点摸底与练习里的听力题都会标注 Tatoeba 编号、朗读者和许可。逐条清单见内容包 <code>content-pack-audio.json</code> 的 <code>audioBy / audioLicense / audioLicenseEvidence</code> 字段。</p>
         </div>
         <div class="mth-card">
           <h3>MERLIN · 学习者写作语料</h3>
@@ -95,9 +95,9 @@
           <tr><td>学习模块</td><td><b>21</b></td><td>词汇、语法、听力、口语、阅读、写作、纠错、模考等，导航即清单。</td></tr>
           <tr><td>词条</td><td><b>6,423</b></td><td>A1–C2 去重后的唯一词头。</td></tr>
           <tr><td>分级阅读</td><td><b>86</b></td><td>内置阅读包篇目。</td></tr>
-          <tr><td>授权真人录音</td><td><b>80</b></td><td>Tatoeba，逐条许可与朗读者。</td></tr>
+          <tr><td>真人录音</td><td><b>80</b></td><td>Tatoeba，逐条署名朗读者与录音许可；CC BY-NC 录音仅限非商业使用。</td></tr>
           <tr><td>德中双语句对</td><td><b>824</b></td><td>Tatoeba CC BY 2.0 FR，可增量刷新。</td></tr>
-          <tr><td>自动化测试</td><td><b>608</b></td><td>pytest 收集项（2026-12），含浏览器端到端流程与后端接口。</td></tr>
+          <tr><td>自动化测试</td><td><b>652</b></td><td>pytest 收集项（2026-12），含浏览器端到端流程与后端接口。</td></tr>
           <tr><td>追踪脚本 / 外部请求</td><td><b>0</b></td><td>单文件版与部署版均无第三方脚本、无统计埋点。</td></tr>
         </tbody>
       </table>
@@ -110,6 +110,7 @@
         <li><b>数据默认只在本机：</b>学习档案保存在浏览器 localStorage，可导出 JSON；词库可导出 Anki TSV，阶段报告可导出 Markdown。清理浏览器站点数据前请先导出。</li>
         <li><b>进入应用需要账号：</b>账号用于跨设备同步、云备份和管理员配置；诊断本身不需要账号。</li>
         <li><b>AI 采用三层降级：</b>后端 → 直连大模型 → 本地规则。离线时明确提示当前走本地规则，不假装是 AI 结果；AI 生成内容标注“待校对”。</li>
+        <li><b>等待名单：</b>如果你在结果页留下邮箱，它只用于应用开放时的一次性通知，不与学习数据关联，随时可退订。摸底结果本身仍然只保存在本机。退订方式：在结果页点「退出等待名单」，或使用通知邮件里的退订链接；退订即从名单删除。退订凭证只保存在你的浏览器（<code>lingguang.waitlist</code>），里面没有邮箱。</li>
         <li><b>不宣称官方分数：</b>诊断与写作批改是学习参考，不等于 TestDaF / DSH / Telc / 歌德官方成绩。</li>
         <li><b>Beta 阶段：</b>起点摸底与核心学习模块开放使用。我们不写虚构好评与使用人数，所有规模数字可在本页复核。</li>
       </ul>

@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#2c3a55">
 <title>灵光 Lingguang · 4 分钟德语起点摸底</title>
-<meta name="description" content="约 4 分钟，15 题看清德语词汇、语法、听力、阅读弱项。无需注册，结果保存在本机；口语与写作进应用加测，不估假分。">
+<meta name="description" content="约 4 分钟，15 题摸清词汇、格与冠词、动词与时态、语序、阅读、听力六个维度的德语起点。无需注册，结果保存在本机；不估假分。">
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
 <script>try{if(localStorage.getItem("lingguang.acct"))document.documentElement.classList.add("is-authed")}catch(e){}</script>
 <link rel="stylesheet" href="funnel.css">
@@ -14,7 +14,7 @@
 
 <header class="fnav">
   <div class="fwrap">
-    <a class="flogo" href="landing.html" aria-label="灵光 Lingguang 首页"><img src="assets/logo.svg" alt="" width="30" height="30"><span>灵光<span class="logo-latin"> Lingguang</span></span></a>
+    <a class="flogo" href="landing.html" aria-label="灵光 Lingguang 首页"><img src="assets/logo.svg" alt="" width="30" height="30"><span>灵光 Lingguang</span></a>
     <nav class="fnav-links" aria-label="主导航">
       <a class="hide-s" href="methodology.html">方法与来源</a>
       <a class="hide-s" href="landing.html">返回首页</a>
@@ -28,20 +28,20 @@
     <div class="diag-grid">
       <div>
         <p class="fkicker">免费诊断<span data-guest> · 无需注册</span></p>
-        <h1 class="fh1">15 题，看清你的德语弱项</h1>
-        <p class="fsub">约 4 分钟，覆盖词汇、语法、听力、阅读。答完立即得到六维画像与 7 天弱项计划入口；口语与写作需要开口和动笔，客观题测不了，进入应用后可加测——这里不估假分。</p>
+        <h1 class="fh1">15 题，摸清你的德语起点</h1>
+        <p class="fsub">约 4 分钟，覆盖词汇、格与冠词、动词与时态、语序、阅读、听力六个维度。答完立即得到能力画像与 7 天弱项计划入口。</p>
         <div class="fcard"><div id="quiz"></div></div>
-        <p class="fnote">结果只保存在本机浏览器；进入应用需要账号（当前邀请制），账号用于跨设备同步与云备份。</p>
+        <p class="fnote">结果只保存在本机浏览器；进入应用需要账号（当前邀请制，可在结果页加入等待名单），账号用于跨设备同步与云备份。</p>
       </div>
       <aside class="diag-side">
         <div class="fcard">
-          <div class="diag-radar-head"><b>六维能力画像</b><span id="radarNote">示例 · 等待诊断</span></div>
+          <div class="diag-radar-head"><b>你的德语能力画像</b><span id="radarNote">示例 · 等待摸底</span></div>
           <div id="radar"></div>
-          <p class="fmuted" style="margin-top:6px">实线 = 实测维度；虚线轴 = 待测。口语与写作进入应用后可加测。</p>
+          <p class="fmuted" style="margin-top:6px">六个维度全部由本次 15 道客观题实测；口语与写作不在摸底范围，进入应用后可单独加测。</p>
           <ul class="diag-tips">
-            <li>第 1 题是“5 秒找错”：点你认为有错的那个词。</li>
+            <li>第 1 题是“5 秒找错”：点你认为有错的那个词（从动词与时态的句子里随机抽一道）。</li>
             <li>每题答完立即给解释；诊断不计学习时长、不产生经验值。</li>
-            <li>15 题最高估到 B1；已有 B2/C1 基础可在应用里直接调整起点。</li>
+            <li>15 题最高估到 B1；题目从 50+ 题池按维度与难度分层抽取，二次摸底不重复上次题目。</li>
           </ul>
         </div>
         <div class="fcard" style="margin-top:14px">
@@ -57,10 +57,12 @@
   <div class="fwrap">
     <p style="margin:0">灵光 Lingguang · 面向 TestDaF / DSH / Telc / 歌德考试的德语学习系统。诊断结果只保存在本机浏览器。</p>
     <p style="margin:0"><a href="methodology.html">方法与来源</a> · <a href="landing.html">首页</a></p>
+    <p style="margin:0" data-guest>应用当前邀请制：做完摸底后，可以在结果页加入等待名单。</p>
     <p class="icp" style="margin:0"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">豫ICP备2026058691号</a></p>
   </div>
 </footer>
 
+<script src="funnel-pool.js"></script>
 <script src="funnel.js"></script>
 <script>
 (function () {

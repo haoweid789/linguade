@@ -126,8 +126,25 @@
 .fnav .fwrap{display:flex;align-items:center;justify-content:space-between;gap:14px;height:58px}
 .flogo{display:flex;align-items:center;gap:9px;font-weight:700;text-decoration:none;letter-spacing:.2px;white-space:nowrap}
 .flogo img{display:block;width:30px;height:30px}
-/* 极窄屏只留中文品牌名，避免导航横向溢出 */
-@media (max-width:359px){.logo-latin{display:none}}
+/* ---------- 等待名单（结果页） ---------- */
+.fsr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wl .fh2{margin-bottom:12px}
+.wl-have{margin:0;font-size:14px}
+.wl-or{display:flex;align-items:center;gap:12px;margin:16px 0 12px;color:var(--text-3);font-size:12.5px}
+.wl-or::before,.wl-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.wl-lead{margin:0 0 10px;font-size:14.5px;line-height:1.7}
+.wl-form{display:flex;gap:8px;flex-wrap:wrap;position:relative}
+.wl-form input{flex:1 1 220px;min-width:0;height:46px;padding:0 13px;border:1.5px solid var(--line-strong);border-radius:11px;font:15px var(--sans);background:var(--panel);color:var(--text)}
+.wl-form input:focus-visible{outline:0;border-color:var(--brand);box-shadow:var(--ring)}
+.wl-form .fbtn{min-height:46px}
+.wl-msg{margin:8px 0 0;font-size:13.5px;line-height:1.6;min-height:1.6em;color:var(--text-2)}
+.wl-msg.ok{color:var(--ok)}
+.wl-msg.bad{color:var(--danger)}
+.wl-joined{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:14.5px;line-height:1.7}
+.wl-joined b{color:var(--ok)}
+.wl-off{margin:0;font-size:13.5px;color:var(--text-3);line-height:1.7}
+.wl-privacy{margin-top:10px}
+
 /* 登录态条件渲染：<head> 内联脚本按 lingguang.acct 给 <html> 加 is-authed；访客文案挂 data-guest，登录态文案挂 data-authed */
 html.is-authed [data-guest]{display:none!important}
 html:not(.is-authed) [data-authed]{display:none!important}

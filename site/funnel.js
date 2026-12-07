@@ -1,15 +1,18 @@
-/* Lingguang · 免登录诊断漏斗（landing / diagnostic / result 共用）
+/* 灵光 Lingguang · 起点摸底漏斗（landing / diagnostic / result 共用）
    设计原则：
-   - 只测能测的：词汇/语法/听力/阅读实测；口语/写作明确标“待测”，不估假分。
+   - 六维全部由客观题实测：词汇 / 格与冠词 / 动词与时态 / 语序 / 阅读 / 听力，
+     不包含需要开口动笔的口语与写作，因此雷达图不会出现任何缺口式标签。
    - 结果先给、进入应用需账号：全部结果只写本机 localStorage（lingguang.v1 / lingguang.diag），
      与 src/store.js 的 DEF/migrate 兼容，进入应用后同一浏览器可直接继承。
-   - 零外部请求：题目、录音（Tatoeba CC BY 2.0 FR，逐条署名）都在站内。 */
+   - 零外部请求：题目与录音（Tatoeba CC BY 4.0，逐条署名朗读者）都在站内。 */
 (function () {
   "use strict";
   const LD = (window.LD_FUNNEL = window.LD_FUNNEL || {});
   const LS_STATE = "lingguang.v1";
   const LS_DIAG = "lingguang.diag";
+  const LS_SESSION = "lingguang.diag.session";
   const SVGNS = "http://www.w3.org/2000/svg";
+  const VERSION = 2;                       // lingguang.diag 六维结构版本；v1 = 旧的四维结果
 
   /* 品牌改名迁移：把旧 linguade.* 键复制到 lingguang.*（幂等，旧键保留） */
   (function migrateBrandKeys() {
@@ -23,133 +26,45 @@
       }
       keys.forEach(k => {
         const nk = NEW + k.slice(OLD.length);
-        if (localStorage.getItem(nk) == null) localStorage.setItem(nk, localStorage.getItem(k));
+        if (localStorage.getItem(nk) == null) localStorage.setItem(nk, localStorage.getItem(OLD + k.slice(OLD.length)));
       });
     } catch (e) { /* 隐私模式/配额不足：readJSON 仍可直接读新键 */ }
   })();
 
+  /* 六维与每次抽题数（方案 4.2 / 4.7）：题数 3/3/3/2/2/2 = 15，难度分层固定 */
   const DIMS = [
-    { key: "vocab", label: "词汇" },
-    { key: "grammar", label: "语法" },
-    { key: "listening", label: "听力" },
-    { key: "speaking", label: "口语" },
-    { key: "reading", label: "阅读" },
-    { key: "writing", label: "写作" }
+    { key: "vocab", label: "词汇", de: "Wortschatz" },
+    { key: "kasus", label: "格与冠词", de: "Kasus & Artikel" },
+    { key: "verb", label: "动词与时态", de: "Verben & Zeitformen" },
+    { key: "order", label: "语序", de: "Satzstellung" },
+    { key: "reading", label: "阅读", de: "Leseverständnis" },
+    { key: "listening", label: "听力", de: "Hörverständnis" }
   ];
+  const PLAN = {
+    vocab: ["A1", "A2", "B1"],
+    kasus: ["A1", "A2", "B1"],
+    verb: ["A1", "A2", "B1"],
+    order: ["A2", "B1"],
+    reading: ["A2", "B1"],
+    listening: ["A1", "A2"]
+  };
+  const TOTAL = Object.keys(PLAN).reduce((n, k) => n + PLAN[k].length, 0);   // 15
   const DIM_LABEL = {};
   DIMS.forEach(d => { DIM_LABEL[d.key] = d.label; });
   const LABEL_KEY = {};
   DIMS.forEach(d => { LABEL_KEY[d.label] = d.key; });
-  /* 示例画像 = app 的默认能力初值；答题前用它画半透明底图，绝不冒充实测 */
-  const EXAMPLE = { vocab: 50, grammar: 50, listening: 40, speaking: 40, reading: 50, writing: 45 };
+  /* 示例画像 / 未作答维度的先验值：全部 50，不冒充任何实测 */
+  const EXAMPLE = {};
+  DIMS.forEach(d => { EXAMPLE[d.key] = 50; });
 
-  const QUESTIONS = [
-    {
-      id: "f1", dim: "grammar", kind: "token", tag: "5 秒找错",
-      prompt: "点一下你认为有错的那个词",
-      tokens: ["Ich", "habe", "nach", "Berlin", "gefahren."],
-      bad: [1],
-      fix: "Ich bin nach Berlin gefahren.",
-      why: "fahren 表示位置移动，完成时助动词用 sein（bin），不用 haben。"
-    },
-    {
-      id: "f2", dim: "grammar", kind: "mcq",
-      q: "哪一句的语序是正确的？",
-      opts: ["Weil ich habe keine Zeit.", "Weil ich keine Zeit habe.", "Weil keine Zeit ich habe.", "Weil keine Zeit habe ich."],
-      a: 1,
-      why: "weil 引导的从句里，变位动词必须放在句末：…, weil ich keine Zeit habe."
-    },
-    {
-      id: "f3", dim: "grammar", kind: "mcq",
-      q: "Ich interessiere mich ______ Geschichte.",
-      opts: ["für", "auf", "an", "über"], a: 0,
-      why: "sich interessieren für + 第四格，是固定搭配。"
-    },
-    {
-      id: "f4", dim: "grammar", kind: "mcq",
-      q: "Er wohnt ______ einem kleinen Zimmer.",
-      opts: ["in", "in dem", "im", "in der"], a: 0,
-      why: "表示静态位置用 in + 第三格；中性名词 Zimmer 的第三格是 einem。"
-    },
-    {
-      id: "f5", dim: "vocab", kind: "mcq",
-      q: "选出「注册入学」的正确名词",
-      opts: ["die Immatrikulation", "der Immatrikulation", "die Immatrikulate", "das Immatrikulation"], a: 0,
-      why: "-tion 结尾的外来名词多为阴性：die Immatrikulation。"
-    },
-    {
-      id: "f6", dim: "vocab", kind: "mcq",
-      q: "选出「申请截止日期」的正确说法",
-      opts: ["die Bewerbungsfrist", "der Bewerbungstermin", "die Bewerbungzeit", "das Bewerbungsdatum"], a: 0,
-      why: "Frist 表示期限、截止日：die Bewerbungsfrist。"
-    },
-    {
-      id: "f7", dim: "vocab", kind: "mcq",
-      q: "选出「保证金账户」对应的德语词",
-      opts: ["das Sperrkonto", "die Sperrung", "der Sperrmüll", "das Kontobuch"], a: 0,
-      why: "Sperrkonto 是留德签证要求的保证金账户，APS / 签证高频词。"
-    },
-    {
-      id: "f8", dim: "reading", kind: "mcq",
-      q: "Dieses Modul ist eine Pflichtveranstaltung. —— 句意是？",
-      opts: ["这门课可以自行选择", "这门课是必修课", "这门课已经取消", "这门课需要补考"], a: 1,
-      why: "Pflicht = 义务、必修；Wahl = 选择。Pflichtfach 必修课 / Wahlfach 选修课。"
-    },
-    {
-      id: "f9", dim: "reading", kind: "mcq",
-      q: "Die Anmeldung ist nur bis zum 15. März möglich. —— 最晚什么时候可以报名？",
-      opts: ["3 月 15 日", "3 月 1 日", "随时都可以", "3 月 25 日"], a: 0,
-      why: "bis zum 15. März = 截止到 3 月 15 日；nur … möglich 表示仅此之前有效。"
-    },
-    {
-      id: "f10", dim: "listening", kind: "audio",
-      q: "听录音，选出你听到的句子",
-      audio: "audio/795008.mp3",
-      attrib: "录音：Tatoeba #795008 · 朗读 Espi · CC BY 2.0 FR",
-      opts: ["Ich studiere Englisch.", "Ich studiere Deutsch.", "Ich studiere Musik.", "Ich studiere Jura."], a: 0,
-      why: "录音说的是 Ich studiere Englisch.（我学英语）。注意 studieren 与学科名词的搭配。"
-    },
-    {
-      id: "f11", dim: "vocab", kind: "mcq",
-      q: "「录取通知书」对应的德语词是？",
-      opts: ["die Zulassung", "der Zulassungsbescheid", "die Bewerbung", "das Visum"], a: 1,
-      why: "Zulassungsbescheid = 录取通知书（Bescheid = 正式通知/决定）；Zulassung 是录取本身，Bewerbung 是申请，Visum 是签证。"
-    },
-    {
-      id: "f12", dim: "reading", kind: "mcq",
-      q: "„Die Vorlesung fällt am Freitag aus, weil der Dozent krank ist.“ —— 这句话的意思是？",
-      opts: ["周五的课改到下周", "周五停课，因为老师生病了", "周五的课提前到上午", "周五的课由助教代上"], a: 1,
-      why: "ausfallen = 取消（课程）；weil 表明原因：老师生病。改期是 verschieben，提前是 vorverlegen，都没出现。"
-    },
-    {
-      id: "f13", dim: "reading", kind: "mcq",
-      q: "„Bitte bringen Sie zur Immatrikulation Ihren Pass und das Foto mit.“ —— 办理注册时需要带什么？",
-      opts: ["只需要护照", "护照和照片", "只需要照片", "什么都不用带"], a: 1,
-      why: "und 连接两样东西：Pass（护照）和 Foto（照片）都要带。nur 只…时才可省略另一项。"
-    },
-    {
-      id: "f14", dim: "listening", kind: "audio",
-      q: "听录音，选出你听到的句子",
-      audio: "audio/798519.mp3",
-      attrib: "录音：Tatoeba #798519 · 朗读 Esperantostern · CC BY 2.0 FR",
-      opts: ["Ich lerne Koreanisch.", "Ich lehre Koreanisch.", "Ich lerne Chinesisch.", "Ich spreche Koreanisch."], a: 0,
-      why: "录音说的是 Ich lerne Koreanisch.（我学韩语）。lernen 是学习（自己学），lehren 才是教别人，注意词形只差一个字母。"
-    },
-    {
-      id: "f15", dim: "listening", kind: "audio",
-      q: "听录音，选出你听到的问题",
-      audio: "audio/926069.mp3",
-      attrib: "录音：Tatoeba #926069 · 朗读 Sudajaengi · CC BY 2.0 FR",
-      opts: ["Sind sie befreundet?", "Sind sie verheiratet?", "Ist sie befreundet?", "Seid ihr befreundet?"], a: 0,
-      why: "录音问的是 Sind sie befreundet?（他们是朋友吗？）。befreundet 是朋友（形容词），与 verheiratet（已婚）发音完全不同。"
-    }
-  ];
-
+  const POOL = (window.LD_FUNNEL_POOL || []).slice();
   const TASK = {
     vocab: "生词卡 10 分钟（到期词优先）",
-    grammar: "句法纠错 10 分钟（含规则讲解）",
-    listening: "听写 1 组（真人录音逐句对齐）",
+    kasus: "格与冠词专项 10 分钟（冠词/介词配格）",
+    verb: "动词与时态专项 10 分钟（含规则讲解）",
+    order: "语序专项 10 分钟（从句与框型结构）",
     reading: "分级阅读 1 篇 + 3 题",
+    listening: "听写 1 组（真人录音逐句对齐）",
     speaking: "跟读 1 组（音素对齐）",
     writing: "写作 1 篇（四维批改）"
   };
@@ -165,6 +80,7 @@
   function writeJSON(key, value) {
     try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
   }
+  function removeKey(key) { try { localStorage.removeItem(key); } catch (e) { /* 忽略 */ } }
   function fmtDate(ts) {
     try { return new Date(ts || Date.now()).toLocaleString("zh-CN", { hour12: false }); } catch (e) { return ""; }
   }
@@ -176,7 +92,87 @@
     try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; }
   }
 
-  /* ---------- 评分与落盘 ---------- */
+  /* ---------- 抽题：分层随机 + 种子（方案 4.7） ---------- */
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function newSeed() {
+    try {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      return buf[0] || 1;
+    } catch (e) { return (Date.now() % 2147483647) || 1; }
+  }
+  function pickOne(list, rnd) {
+    return list[Math.floor(rnd() * list.length) % Math.max(1, list.length)];
+  }
+  /* 同一种子 → 同一套题；exclude 里的题号（上次摸底）不再出现。 */
+  function draw(seed, exclude) {
+    const skip = new Set(exclude || []);
+    const rnd = mulberry32(seed >>> 0);
+    const byCell = {};
+    POOL.forEach(q => {
+      const k = q.dim + ":" + q.lv;
+      (byCell[k] = byCell[k] || []).push(q);
+    });
+    const picked = [];
+    const first = pickOne((byCell["verb:A2"] || []).filter(q => q.kind === "token" && !skip.has(q.id)), rnd);
+    if (!first) throw new Error("题池缺少动词与时态 · A2 的找错题");
+    picked.push(first);
+    skip.add(first.id);
+    DIMS.forEach(d => {
+      PLAN[d.key].forEach(lv => {
+        if (d.key === "verb" && lv === "A2") return;          // 第 1 题已经占了这一格
+        const cell = (byCell[d.key + ":" + lv] || []).filter(q => !skip.has(q.id) && q.kind !== "token");
+        const q = pickOne(cell, rnd);
+        if (!q) throw new Error("题池不足：" + d.key + " · " + lv);
+        picked.push(q);
+        skip.add(q.id);
+      });
+    });
+    return picked.map(q => q.id);
+  }
+  function questionsByIds(ids) {
+    const byId = {};
+    POOL.forEach(q => { byId[q.id] = q; });
+    return ids.map(id => byId[id]).filter(Boolean);
+  }
+  /* 每次答题的选项顺序由种子打乱（同一会话刷新后不变；记录里存原始下标） */
+  function optionOrder(seed, q) {
+    if (!q || q.kind === "token") return null;
+    const rnd = mulberry32((seed ^ 0x9E3779B9) >>> 0);
+    const idx = q.opts.map((_, i) => i);
+    for (let i = idx.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      const t = idx[i]; idx[i] = idx[j]; idx[j] = t;
+    }
+    return idx;
+  }
+
+  function readSession() {
+    const s = readJSON(LS_SESSION);
+    if (!s || typeof s !== "object" || !Array.isArray(s.ids) || s.ids.length !== TOTAL) return null;
+    if (!Array.isArray(s.answers)) s.answers = [];
+    return s;
+  }
+  function startSession() {
+    const last = readJSON(LS_DIAG);
+    const exclude = last && Array.isArray(last.ids) ? last.ids : [];
+    let seed = newSeed();
+    if (last && last.seed === seed) seed = seed + 1;
+    const session = { seed: seed, ids: draw(seed, exclude), answers: [], startedAt: Date.now() };
+    writeJSON(LS_SESSION, session);
+    return session;
+  }
+  function ensureSession() { return readSession() || startSession(); }
+  function clearSession() { removeKey(LS_SESSION); }
+
+  /* ---------- 评分（方案 4.6：维度先验收缩 + 总正确率按题数） ---------- */
   function score(answers, durationMs) {
     const by = {};
     DIMS.forEach(d => { by[d.key] = { n: 0, ok: 0 }; });
@@ -189,25 +185,19 @@
     const ability = {};
     Object.keys(by).forEach(k => {
       const cell = by[k];
-      if (!cell.n) return;
-      /* 先验收缩：(对+1)/(n+2)，1 道听力题不会直接变成 0 或 100 */
-      ability[k] = clamp(Math.round((cell.ok + 1) / (cell.n + 2) * 100), 5, 95);
+      /* 先验收缩：(对+1)/(题数+2)，2 题维度不会直接变成 0 或 100；未作答的维度取先验 50 */
+      ability[k] = cell.n ? clamp(Math.round((cell.ok + 1) / (cell.n + 2) * 100), 5, 95) : 50;
     });
+    const total = (answers || []).length;
     const totalOk = (answers || []).filter(a => a.ok).length;
-    /* 等权计分：每个实测维度占同等权重，不再按题数计（避免语法 4 题主导总分） */
-    const measuredCells = Object.keys(by).filter(k => by[k].n > 0);
-    const weightedAcc = measuredCells.length
-      ? Math.round(measuredCells.reduce((s, k) => s + by[k].ok / by[k].n, 0) / measuredCells.length * 100)
-      : 0;
-    const acc = weightedAcc;
+    const acc = total ? Math.round(totalOk / total * 100) : 0;
     const level = acc >= 80 ? "B1" : acc >= 60 ? "A2" : "A1";
     const min = acc >= 70 ? 45 : acc >= 50 ? 35 : 25;
-    const measured = Object.keys(by).filter(k => by[k].n > 0);
-    const rate = k => by[k].ok / by[k].n;
-    const val = k => ability[k] || 0;
+    const measured = DIMS.map(d => d.key).filter(k => by[k].n > 0);
+    const rate = k => by[k].n ? by[k].ok / by[k].n : 0;
+    const val = k => ability[k];
     const order = k => DIMS.findIndex(d => d.key === k);
     const ranked = measured.slice().sort((a, b) => val(a) - val(b) || rate(a) - rate(b) || order(a) - order(b));
-    /* 优先补：先取“做错过”的维度；全对时退化为样本最少/估计最低的维度，标为“建议巩固” */
     const weak = ranked.filter(k => by[k].ok < by[k].n);
     const keep = ranked.filter(k => by[k].ok >= by[k].n);
     const focus = weak.concat(keep).slice(0, 2);
@@ -215,8 +205,7 @@
     focus.forEach(k => { focusKind[k] = by[k].ok < by[k].n ? "weak" : "keep"; });
     return {
       answers: (answers || []).slice(),
-      by, ability, acc, level, min,
-      measured,
+      by, ability, acc, level, min, measured, total, totalOk,
       strongest: ranked.length ? ranked[ranked.length - 1] : null,
       focus, focusKind,
       durationMs: +durationMs || 0,
@@ -224,74 +213,93 @@
     };
   }
 
+  /* 应用内能力键（src/ 的六键模型）：vocab / reading / listening 直接对应，
+     grammar = 格与冠词 + 动词与时态 + 语序 三维合并后按同一公式计算（共 8 题）。 */
+  function appAbility(result) {
+    const g = result.by ? ["kasus", "verb", "order"].reduce((s, k) => {
+      s.n += result.by[k] ? result.by[k].n : 0;
+      s.ok += result.by[k] ? result.by[k].ok : 0;
+      return s;
+    }, { n: 0, ok: 0 }) : { n: 0, ok: 0 };
+    return {
+      vocab: result.ability.vocab,
+      grammar: g.n ? clamp(Math.round((g.ok + 1) / (g.n + 2) * 100), 5, 95) : 50,
+      listening: result.ability.listening,
+      reading: result.ability.reading
+    };
+  }
+
   function save(result) {
     const diagOk = writeJSON(LS_DIAG, {
-      level: result.level, acc: result.acc, min: result.min,
+      v: VERSION, level: result.level, acc: result.acc, min: result.min,
       focus: result.focus.map(k => DIM_LABEL[k]),
       t: result.at, funnel: true, dims: result.by,
-      answers: result.answers.map(a => ({ id: a.id, ok: a.ok, picked: a.picked })),
+      answers: result.answers.map(a => ({ id: a.id, dim: a.dim, ok: a.ok, picked: a.picked })),
+      ids: result.ids, seed: result.seed,
       strongest: result.strongest, durationMs: result.durationMs
     });
     const s = readJSON(LS_STATE) && typeof readJSON(LS_STATE) === "object" ? readJSON(LS_STATE) : {};
     const hadDaily = !!(s.profile && typeof s.profile === "object" && Number.isFinite(+s.profile.dailyMin));
     s.version = 4;
     s.diagnosed = true;
-    s.ability = Object.assign({}, EXAMPLE, s.ability && typeof s.ability === "object" ? s.ability : {}, result.ability);
+    s.ability = Object.assign({}, EXAMPLE_APP(), s.ability && typeof s.ability === "object" ? s.ability : {}, appAbility(result));
     s.abilityAt = Object.assign({}, s.abilityAt && typeof s.abilityAt === "object" ? s.abilityAt : {});
-    result.measured.forEach(k => { s.abilityAt[k] = result.at; });
+    result.measured.forEach(k => {
+      const appKeys = k === "kasus" || k === "verb" || k === "order" ? ["grammar"] : [k];
+      appKeys.forEach(ak => { s.abilityAt[ak] = result.at; });
+    });
     s.profile = Object.assign(
       { name: "学习者", exam: "TestDaF", level: "B1", levelTouched: false, dailyMin: 30, lang: "bilingual", examDate: "" },
       s.profile && typeof s.profile === "object" ? s.profile : {}
     );
     if (!s.profile.levelTouched) s.profile.level = result.level;
-    /* 老用户已设过每日目标：诊断只给建议，不覆盖 */
     if (!hadDaily) s.profile.dailyMin = result.min;
     s.updatedAt = result.at;
-    /* 两处写入都成功才算已保存；任一失败（隐私模式/配额）都向调用方报错，不谎报成功 */
     return writeJSON(LS_STATE, s) && diagOk;
   }
+  function EXAMPLE_APP() {
+    return { vocab: 50, grammar: 50, listening: 40, speaking: 40, reading: 50, writing: 45 };
+  }
 
-  /* 读取已有结果：funnel = 本页诊断；app = 应用内入学诊断（只有 3 维） */
+  /* 读取已有结果：v2 = 本次六维；旧的四维结果与应用内诊断（没有六维数据）标 legacy，不画残缺雷达。 */
   function load() {
     const state = readJSON(LS_STATE);
     const diag = readJSON(LS_DIAG);
     if (!state || !state.diagnosed) return null;
-    const ability = Object.assign({}, EXAMPLE, state.ability && typeof state.ability === "object" ? state.ability : {});
     const isFunnel = !!(diag && diag.funnel && diag.dims);
-    let measured, by = null, answers = null, strongest = null, focus = null, durationMs = 0;
-    if (isFunnel) {
-      by = diag.dims;
-      measured = Object.keys(by).filter(k => by[k] && +by[k].n > 0);
-      answers = Array.isArray(diag.answers) ? diag.answers : null;
-      strongest = diag.strongest || null;
-      focus = Array.isArray(diag.focus) ? diag.focus.map(l => LABEL_KEY[l]).filter(Boolean) : null;
-      durationMs = +diag.durationMs || 0;
-    } else {
-      measured = ["vocab", "grammar", "reading"];
-    }
-    if (!focus || !focus.length) {
-      const rate = k => {
-        if (by && by[k]) return by[k].ok / Math.max(1, by[k].n);
-        return (ability[k] || 0) / 100;
+    const six = !!(isFunnel && diag.v === VERSION && DIMS.every(d => diag.dims[d.key]));
+    if (!six) {
+      return {
+        source: isFunnel ? "funnel" : "app", legacy: true,
+        at: (diag && +diag.t) || state.updatedAt || Date.now(),
+        level: (diag && diag.level) || (state.profile && state.profile.level) || "B1",
+        acc: diag && Number.isFinite(+diag.acc) ? +diag.acc : null,
+        min: (diag && +diag.min) || (state.profile && +state.profile.dailyMin) || 30
       };
-      const ranked = measured.slice().sort((a, b) => rate(a) - rate(b));
-      focus = ranked.slice(0, 2);
-      if (!strongest) strongest = ranked[ranked.length - 1] || null;
     }
-    const acc = diag && Number.isFinite(+diag.acc) ? +diag.acc : null;
-    const level = (diag && diag.level) || state.profile && state.profile.level || "B1";
-    const min = (diag && +diag.min) || state.profile && +state.profile.dailyMin || 30;
+    const by = diag.dims;
+    const measured = DIMS.map(d => d.key).filter(k => by[k] && +by[k].n > 0);
+    const ability = {};
+    DIMS.forEach(d => {
+      const cell = by[d.key] || { n: 0, ok: 0 };
+      ability[d.key] = cell.n ? clamp(Math.round((cell.ok + 1) / (cell.n + 2) * 100), 5, 95) : 50;
+    });
+    const focus = Array.isArray(diag.focus) ? diag.focus.map(l => LABEL_KEY[l]).filter(Boolean) : [];
+    const strongest = diag.strongest || null;
     const focusKind = {};
-    if (by) focus.forEach(k => { if (by[k]) focusKind[k] = by[k].ok < by[k].n ? "weak" : "keep"; });
+    focus.forEach(k => { if (by[k]) focusKind[k] = by[k].ok < by[k].n ? "weak" : "keep"; });
     return {
-      source: isFunnel ? "funnel" : "app",
-      at: (diag && +diag.t) || state.updatedAt || Date.now(),
-      level, acc, min, ability, measured, by, answers,
-      strongest, focus, focusKind, durationMs
+      source: "funnel", legacy: false,
+      at: +diag.t || state.updatedAt || Date.now(),
+      level: diag.level || "B1", acc: Number.isFinite(+diag.acc) ? +diag.acc : null,
+      min: +diag.min || (state.profile && +state.profile.dailyMin) || 30,
+      ability, measured, by, answers: Array.isArray(diag.answers) ? diag.answers : [],
+      strongest, focus, focusKind, durationMs: +diag.durationMs || 0,
+      ids: Array.isArray(diag.ids) ? diag.ids : [], seed: diag.seed || 0
     };
   }
 
-  /* ---------- 雷达图 ---------- */
+  /* ---------- 雷达图（方案 4.5） ---------- */
   function svgEl(tag, attrs) {
     const node = document.createElementNS(SVGNS, tag);
     Object.keys(attrs || {}).forEach(k => node.setAttribute(k, attrs[k]));
@@ -300,32 +308,38 @@
 
   function createRadar(host, opts) {
     opts = opts || {};
-    const W = 300, H = 250, cx = 150, cy = 128, R = 82;
+    const W = 320, H = 268, cx = 160, cy = 130, R = 82;
     const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, class: "fr", role: "img" });
     if (opts.dark) svg.classList.add("fr-dark");
-    svg.setAttribute("aria-label", "六维能力雷达图：词汇、语法、听力、口语、阅读、写作");
+    svg.setAttribute("aria-label", "德语能力雷达图：" + DIMS.map(d => d.label).join("、"));
     const ang = i => -Math.PI / 2 + i * Math.PI * 2 / DIMS.length;
     const pt = (i, r) => [cx + Math.cos(ang(i)) * r, cy + Math.sin(ang(i)) * r];
 
     [0.25, 0.5, 0.75, 1].forEach(k => {
       const points = DIMS.map((_, i) => pt(i, R * k).join(",")).join(" ");
-      svg.appendChild(svgEl("polygon", { points, class: "fr-grid" }));
+      svg.appendChild(svgEl("polygon", { points: points, class: "fr-grid" }));
     });
-    const axisEls = {}, labelEls = {};
+    const axisEls = {}, labelEls = {}, countEls = {};
     DIMS.forEach((d, i) => {
       const p = pt(i, R);
       axisEls[d.key] = svgEl("line", { x1: cx, y1: cy, x2: p[0], y2: p[1], class: "fr-axis" });
       svg.appendChild(axisEls[d.key]);
-      const lp = pt(i, R + 20);
+      const lp = pt(i, R + 22);
       const label = svgEl("text", { x: lp[0], y: lp[1] + 4, "text-anchor": "middle", class: "fr-label" });
       label.textContent = d.label;
       svg.appendChild(label);
       labelEls[d.key] = label;
+      const cp = pt(i, R + 38);
+      const count = svgEl("text", { x: cp[0], y: cp[1] + 4, "text-anchor": "middle", class: "fr-val" });
+      svg.appendChild(count);
+      countEls[d.key] = count;
     });
     const examplePoly = svgEl("polygon", { class: "fr-example" });
     svg.appendChild(examplePoly);
     const shape = svgEl("polygon", { class: "fr-shape" });
     svg.appendChild(shape);
+    const weakTags = svgEl("g");
+    svg.appendChild(weakTags);
     const dots = svgEl("g");
     svg.appendChild(dots);
     host.innerHTML = "";
@@ -333,18 +347,17 @@
 
     let cur = Object.assign({}, EXAMPLE);
     let measured = new Set();
+    let rots = null;
     let raf = 0;
     let showExample = opts.example !== false;
 
     function shapePoints(vals) {
-      const pts = [];
-      DIMS.forEach((d, i) => {
-        if (!measured.has(d.key)) return;
+      return DIMS.filter(d => measured.has(d.key)).map((d, _, arr) => {
+        const i = DIMS.indexOf(d);
         const v = clamp(vals[d.key] || 0, 0, 100) / 100;
         const p = pt(i, R * v);
-        pts.push(p[0].toFixed(1) + "," + p[1].toFixed(1));
-      });
-      return pts.join(" ");
+        return p[0].toFixed(1) + "," + p[1].toFixed(1);
+      }).join(" ");
     }
     function examplePoints() {
       return DIMS.map((d, i) => {
@@ -355,25 +368,34 @@
     function apply() {
       shape.setAttribute("points", shapePoints(cur));
       dots.innerHTML = "";
+      weakTags.innerHTML = "";
       DIMS.forEach((d, i) => {
         const isOn = measured.has(d.key);
         axisEls[d.key].setAttribute("class", "fr-axis" + (isOn ? "" : " untested"));
         labelEls[d.key].setAttribute("class", "fr-label" + (isOn ? "" : " untested"));
+        const cell = rots && rots.by ? rots.by[d.key] : null;
+        countEls[d.key].textContent = cell && cell.n ? cell.ok + "/" + cell.n : "";
         if (isOn) {
           const p = pt(i, R * clamp(cur[d.key] || 0, 0, 100) / 100);
           dots.appendChild(svgEl("circle", { cx: p[0], cy: p[1], r: 3.4, class: "fr-dot" }));
-          labelEls[d.key].textContent = d.label + " · " + Math.round(cur[d.key] || 0);
-        } else {
-          const p = pt(i, R * 0.5);
-          dots.appendChild(svgEl("circle", { cx: p[0], cy: p[1], r: 2.6, class: "fr-untested-dot" }));
-          labelEls[d.key].textContent = d.label + (measured.size ? " · 待测" : "");
         }
       });
+      if (rots && rots.focus && rots.focus.length) {
+        rots.focus.forEach(k => {
+          const i = DIMS.findIndex(d => d.key === k);
+          if (i < 0) return;
+          const p = pt(i, R + 22);
+          const t = svgEl("text", { x: p[0], y: p[1] - 15, "text-anchor": "middle", class: "fr-weak" });
+          t.textContent = rots.focusKind && rots.focusKind[k] === "keep" ? "建议巩固" : "建议优先";
+          weakTags.appendChild(t);
+        });
+      }
     }
     function update(values, measuredList, o) {
       o = o || {};
       const next = Object.assign({}, EXAMPLE, values || {});
       measured = new Set(measuredList || []);
+      if (o.result) rots = o.result;
       const from = Object.assign({}, cur);
       const dur = reduceMotion() ? 0 : 520;
       const t0 = performance.now();
@@ -397,17 +419,26 @@
     return { update, el: svg, setExample(v) { showExample = !!v; examplePoly.style.opacity = v ? "" : "0"; } };
   }
 
-  /* ---------- 交互式诊断 ---------- */
+  /* ---------- 交互式摸底 ---------- */
   function mountQuiz(host, opts) {
     opts = opts || {};
     const compact = !!opts.compact;
-    const startedAt = Date.now();
-    const state = { idx: 0, answers: [], locked: false };
+    const session = opts.session || ensureSession();
+    const questions = questionsByIds(session.ids);
+    const state = {
+      idx: Math.min(session.answers.length, questions.length - 1),
+      answers: session.answers.slice(),
+      locked: false,
+      seed: session.seed,
+      ids: session.ids,
+      startedAt: session.startedAt || Date.now(),
+      order: questions.map(q => optionOrder(session.seed, q))
+    };
     const resultHref = opts.resultHref || "result.html";
 
     host.innerHTML =
       '<div class="fq">' +
-      '  <div class="fq-head"><span class="fq-step"></span><span class="fq-meta">约 4 分钟<span data-guest> · 无需注册</span>（15 题）</span></div>' +
+      '  <div class="fq-head"><span class="fq-step"></span><span class="fq-meta">约 4 分钟 · 15 题</span></div>' +
       '  <div class="fq-bar"><i></i></div>' +
       '  <div class="fq-body"></div>' +
       '  <div class="fq-fb" role="status" aria-live="polite"></div>' +
@@ -420,7 +451,7 @@
       const wrap = document.createElement("div");
       wrap.className = "fq-radar";
       wrap.innerHTML =
-        '<div class="fq-radar-head"><b>能力画像</b><span class="fq-radar-note">示例 · 等待诊断</span></div>' +
+        '<div class="fq-radar-head"><b>能力画像</b><span class="fq-radar-note">示例 · 等待摸底</span></div>' +
         '<div class="fq-radar-box"></div>';
       host.appendChild(wrap);
       radarCtl = createRadar(wrap.querySelector(".fq-radar-box"), { example: true });
@@ -440,21 +471,28 @@
       radarCtl.update(s.ability, s.measured, { final: false });
       if (note) {
         note.textContent = state.answers.length
-          ? "实时画像 · 已答 " + state.answers.length + "/" + QUESTIONS.length
-          : "示例 · 等待诊断";
+          ? "实时画像 · 已答 " + state.answers.length + "/" + questions.length
+          : "示例 · 等待摸底";
       }
     }
 
+    function persist() {
+      writeJSON(LS_SESSION, {
+        seed: state.seed, ids: state.ids, answers: state.answers,
+        startedAt: state.startedAt
+      });
+    }
+
     function renderQuestion() {
-      const q = QUESTIONS[state.idx];
+      const q = questions[state.idx];
       state.locked = false;
-      elStep.textContent = "诊断 " + (state.idx + 1) + "/" + QUESTIONS.length;
-      elBar.style.width = Math.round((state.idx + 1) / QUESTIONS.length * 100) + "%";
+      elStep.textContent = "摸底 " + (state.idx + 1) + "/" + questions.length;
+      elBar.style.width = Math.round((state.idx + 1) / questions.length * 100) + "%";
       elFb.className = "fq-fb";
       elFb.textContent = q.kind === "token" ? "点一下你认为有错的那个词。" : q.kind === "audio" ? "先听录音，再选出你听到的句子。" : "选一个你认为正确的答案。";
       elHint.textContent = q.kind === "token" ? "第一次点对才算答对；点错会提示。" : "选完立即给出解释。";
       elNext.hidden = true;
-      elNext.textContent = state.idx === QUESTIONS.length - 1 ? "查看六维报告" : "下一题";
+      elNext.textContent = state.idx === questions.length - 1 ? "查看能力画像" : "下一题";
 
       if (q.kind === "token") {
         elBody.innerHTML = '<p class="fq-q"><span class="fq-tag">' + esc(q.tag || "找错") + "</span>" + esc(q.prompt) + "</p>" +
@@ -469,6 +507,7 @@
           box.appendChild(b);
         });
       } else {
+        const order = state.order[state.idx] || q.opts.map((_, i) => i);
         elBody.innerHTML =
           (q.kind === "audio"
             ? '<div class="fq-audio"><button type="button" class="fq-play">▶ 播放录音</button><span class="fq-hint">可以再听一遍</span></div>' +
@@ -478,12 +517,13 @@
           '<div class="fq-opts" role="group" aria-label="选项"></div>';
         if (q.kind === "audio") bindAudio(q, elBody);
         const box = elBody.querySelector(".fq-opts");
-        q.opts.forEach((opt, i) => {
+        order.forEach(orig => {
           const b = document.createElement("button");
           b.type = "button";
           b.className = "fq-opt";
-          b.innerHTML = '<span class="k">' + String.fromCharCode(65 + i) + "</span><span>" + esc(opt) + "</span>";
-          b.onclick = () => pickOption(q, i, box);
+          b.dataset.orig = String(orig);
+          b.innerHTML = '<span class="k">' + String.fromCharCode(65 + box.children.length) + "</span><span>" + esc(q.opts[orig]) + "</span>";
+          b.onclick = () => pickOption(q, orig, box);
           box.appendChild(b);
         });
       }
@@ -507,7 +547,8 @@
     }
 
     function record(q, ok, picked) {
-      state.answers.push({ id: q.id, dim: q.dim, ok, picked, ms: Date.now() - startedAt });
+      state.answers.push({ id: q.id, dim: q.dim, ok: ok, picked: picked, ms: Date.now() - state.startedAt });
+      persist();
       updateRadar();
       elNext.hidden = false;
       elNext.focus({ preventScroll: true });
@@ -548,24 +589,25 @@
       }
     }
 
-    function pickOption(q, i, box) {
+    function pickOption(q, orig, box) {
       if (state.locked) return;
       state.locked = true;
-      const ok = i === q.a;
-      Array.prototype.forEach.call(box.children, (c, k) => {
+      const ok = orig === q.a;
+      Array.prototype.forEach.call(box.children, c => {
         c.disabled = true;
-        if (k === q.a) c.classList.add("ok");
-        if (k === i && !ok) c.classList.add("no");
+        const idx = +c.dataset.orig;
+        if (idx === q.a) c.classList.add("ok");
+        if (idx === orig && !ok) c.classList.add("no");
       });
       elFb.className = "fq-fb " + (ok ? "good" : "bad");
       elFb.innerHTML = ok
         ? '<p class="fix">✓ 回答正确</p><p class="why">' + esc(q.why) + "</p>"
         : '<p class="fix" style="color:var(--danger)">✕ 正确答案：' + esc(q.opts[q.a]) + "</p><p class=\"why\">" + esc(q.why) + "</p>";
-      record(q, ok, i);
+      record(q, ok, orig);
     }
 
     elNext.onclick = () => {
-      if (state.idx < QUESTIONS.length - 1) {
+      if (state.idx < questions.length - 1) {
         state.idx++;
         renderQuestion();
       } else {
@@ -574,22 +616,29 @@
     };
 
     function finish() {
-      const result = score(state.answers, Date.now() - startedAt);
+      const result = score(state.answers, Date.now() - state.startedAt);
+      result.ids = state.ids;
+      result.seed = state.seed;
       const saved = save(result);
-      if (radarCtl) radarCtl.update(result.ability, result.measured, { final: true });
-      if (note) note.textContent = "诊断画像 · 4 维实测 / 2 维待测";
+      clearSession();
+      if (radarCtl) radarCtl.update(result.ability, result.measured, { final: true, result: result });
+      if (note) note.textContent = "本次画像 · 六个维度全部实测";
       if (opts.onFinish) { opts.onFinish(result); return; }
       renderSummary(host, result, { compact, resultHref, quizOpts: opts, summaryRadar: opts.summaryRadar, storageOk: saved });
     }
 
     renderQuestion();
-    return {
+    const handle = {
+      state: state,
+      questions: questions,
       redo() {
-        state.idx = 0; state.answers = []; state.locked = false;
+        clearSession();
         host.innerHTML = "";
         mountQuiz(host, opts);
       }
     };
+    host.__fq = handle;          // 测试与调试用：读当前题号 / 答案下标（不参与产品逻辑）
+    return handle;
   }
 
   /* ---------- 摘要（首页 / 诊断完成态） ---------- */
@@ -599,9 +648,8 @@
     result.focus.forEach(k => {
       if (k === result.strongest) return;
       const keep = result.focusKind && result.focusKind[k] === "keep";
-      parts.push('<span class="fs-chip' + (keep ? "" : " warn") + '">' + (keep ? "建议巩固" : "优先补") + " · " + DIM_LABEL[k] + " 约 " + result.ability[k] + "</span>");
+      parts.push('<span class="fs-chip' + (keep ? "" : " warn") + '">' + (keep ? "建议巩固" : "建议优先") + " · " + DIM_LABEL[k] + " 约 " + result.ability[k] + "</span>");
     });
-    parts.push('<span class="fs-chip mute">口语待测</span><span class="fs-chip mute">写作待测</span>');
     return parts.join("");
   }
 
@@ -609,13 +657,13 @@
     opts = opts || {};
     const href = opts.resultHref || "result.html";
     const showRadar = opts.summaryRadar !== false;
-    const title = opts.saved ? "上次诊断" : "诊断完成";
+    const title = opts.saved ? "上次摸底" : "摸底完成";
     const sub = opts.saved
-      ? "保存于 " + fmtDate(result.at) + " · 结果在本机" + (result.source === "app" ? "（来自应用内诊断）" : "")
+      ? "保存于 " + fmtDate(result.at) + " · 结果在本机"
       : "用时 " + fmtDur(result.durationMs) + " · " + (opts.storageOk === false ? "结果未能保存（浏览器存储不可用或已满）" : "结果已保存在本机");
     const line = result.acc === 100
-      ? "本次全对：4 个实测维度都稳。优先加测口语与写作，并用 7 天计划巩固样本最少的维度。"
-      : "起点估计 <b>" + esc(result.level) + "</b>（15 题最高估到 B1，维度等权计分）· 正确率 <b>" + result.acc + "%</b>。进入应用后，计划会按你的真实答题与遗忘曲线重排。";
+      ? "本次全对：六个维度都稳。进入应用后可以直接从更高起点开始，口语与写作可在应用里单独加测。"
+      : "起点估计 <b>" + esc(result.level) + "</b>（15 题最高估到 B1，按答对题数计）· 正确率 <b>" + result.acc + "%</b>。进入应用后，计划会按你的真实答题与遗忘曲线重排。";
     host.innerHTML =
       '<div class="fs">' +
       '  <div class="fs-head"><span class="fs-badge" aria-hidden="true">✓</span><div>' +
@@ -626,26 +674,23 @@
       '  <div class="fs-chips">' + chipHTML(result) + "</div>" +
       '  <p class="fs-line">' + line + "</p>" +
       '  <div class="fs-acts">' +
-      '    <a class="fbtn primary sm" href="' + esc(href) + '">查看完整六维报告</a>' +
+      '    <a class="fbtn primary sm" href="' + esc(href) + '">查看完整画像报告</a>' +
       '    <a class="fbtn ghost sm" href="' + esc(href) + '#plan">7 天弱项计划</a>' +
-      '    <button type="button" class="fq-replay" data-fq-redo>重新诊断</button>' +
+      '    <button type="button" class="fq-replay" data-fq-redo>重新摸底</button>' +
       "  </div>" +
-      '  <p class="fs-note">口语与写作需要开口/动笔，客观题测不了——进入应用后可加测（录音音素对齐 / 四维写作批改），不估假分。</p>' +
+      '  <p class="fs-note">六个维度都由本次 15 道客观题实测得出。口语和写作需要开口和动笔，摸底里不测——进入应用后可以单独加测。</p>' +
       "</div>";
     const radarHost = host.querySelector(".fs-radar");
     if (radarHost) {
       const ctl = createRadar(radarHost, { example: false });
-      ctl.update(result.ability, result.measured, { final: true });
+      ctl.update(result.ability, result.measured, { final: true, result: result });
     }
     const redo = host.querySelector("[data-fq-redo]");
     if (redo) redo.onclick = () => {
       host.innerHTML = "";
       const next = Object.assign({}, opts.quizOpts || {});
-      if (next.radarHost) {
-        const old = next.radarHost;
-        old.innerHTML = "";
-        next.radarHost = old;
-      }
+      next.session = null;
+      if (next.radarHost) next.radarHost.innerHTML = "";
       mountQuiz(host, next);
     };
   }
@@ -657,14 +702,14 @@
     const [a, b] = focus;
     const pick = (primary, alt) => {
       const out = [];
-      [primary, alt, "vocab", "grammar", "listening", "reading"].forEach(k => {
+      [primary, alt, "vocab", "verb", "listening", "reading"].forEach(k => {
         if (k && out.indexOf(k) === -1) out.push(k);
       });
       return out.slice(0, 2).map(k => TASK[k]);
     };
     const days = [
       { label: "第 1 天", tasks: pick(a, "vocab") },
-      { label: "第 2 天", tasks: pick(b, "grammar") },
+      { label: "第 2 天", tasks: pick(b, "verb") },
       { label: "第 3 天", tasks: pick(a, "listening") },
       { label: "第 4 天", tasks: pick(b, "reading") },
       { label: "第 5 天", tasks: pick(a, b) },
@@ -700,7 +745,7 @@
 
   function wrongJourneyHTML(result) {
     const byId = {};
-    QUESTIONS.forEach(q => { byId[q.id] = q; });
+    POOL.forEach(q => { byId[q.id] = q; });
     const wrong = (result.answers || []).filter(a => !a.ok).slice(0, 3);
     if (!wrong.length) {
       return '<div class="fcard"><p style="margin:0;font-size:14px;line-height:1.8">这次没有错题。任何一条错题在灵光里都会走同一条闭环：' +
@@ -718,48 +763,66 @@
     }).join("") + "</div>";
   }
 
+  function legacyNoticeHTML(result) {
+    return '<div class="rp-empty"><div class="big" aria-hidden="true">◐</div>' +
+      '<h1 class="fh1">画像已升级为六维</h1>' +
+      '<p class="fsub" style="margin-inline:auto">六维从「听说读写 + 词汇语法」改为词汇、格与冠词、动词与时态、语序、阅读、听力——六个维度全部由客观题实测。' +
+      "你之前的结果是旧版四维结构，重新做一遍 15 题摸底（约 4 分钟）就能看到新画像。" +
+      (result && result.level ? "旧结果：起点估计 " + esc(result.level) + (result.acc != null ? " · 正确率 " + result.acc + "%" : "") + "。" : "") +
+      "</p>" +
+      '<div class="frow" style="justify-content:center">' +
+      '<a class="fbtn primary" href="diagnostic.html">重新做 15 题摸底</a>' +
+      '<a class="fbtn ghost" href="methodology.html">先看方法与来源</a>' +
+      "</div></div>";
+  }
+
   function renderReport(host, result) {
+    if (!result || result.legacy) { host.innerHTML = legacyNoticeHTML(result); return; }
     const dims = result.measured.map(k => {
       const cell = result.by && result.by[k] ? result.by[k] : null;
       const v = Math.round(result.ability[k] || 0);
       const detail = cell ? cell.ok + "/" + cell.n + " 题 · 约 " + v : "约 " + v;
       return '<div class="rp-dim"><span class="name">' + DIM_LABEL[k] + '</span><div class="bar"><i style="width:' + v + '%"></i></div><span class="val">' + detail + "</span></div>";
     }).join("");
-    const untested = ["speaking", "writing"].filter(k => result.measured.indexOf(k) === -1)
-      .map(k => '<div class="rp-dim untested"><span class="name">' + DIM_LABEL[k] + '</span><div class="bar"><i></i></div><span class="val">待测 · ' + (k === "speaking" ? "需开口" : "需动笔") + "</span></div>").join("");
 
     host.innerHTML =
-      '<p class="fkicker">你的六维能力画像</p>' +
+      '<p class="fkicker">你的德语能力画像</p>' +
       '<h1 class="fh1">' + esc(result.level) + " 起点 · 正确率 " + (result.acc == null ? "—" : result.acc + "%") + "</h1>" +
-      '<p class="fsub">基于 ' + fmtDate(result.at) + " 的诊断" + (result.durationMs ? "（用时 " + fmtDur(result.durationMs) + "）" : "") +
-      "。词汇 / 语法 / 听力 / 阅读为实测；口语与写作未测，不估假分。结果只保存在本机浏览器。</p>" +
+      '<p class="fsub">基于 ' + fmtDate(result.at) + " 的起点摸底" + (result.durationMs ? "（用时 " + fmtDur(result.durationMs) + "）" : "") +
+      "。六个维度全部实测；结果只保存在本机浏览器。</p>" +
       '<div class="rp-hero">' +
-      '  <div class="fcard"><div class="rp-radar"></div><p class="fmuted" style="text-align:center">实线 = 实测维度；虚线轴 = 待测（进入应用可加测）</p></div>' +
+      '  <div class="fcard"><div class="rp-radar"></div><p class="fmuted" style="text-align:center">六个维度都由本次 15 道客观题实测得出。口语和写作需要开口和动笔，摸底里不测——进入应用后可以单独加测。</p></div>' +
       "  <div>" +
       '    <div class="rp-sum">' +
       '      <div class="box"><b>最强项</b><span>' + (result.strongest ? DIM_LABEL[result.strongest] + " · 约 " + Math.round(result.ability[result.strongest]) : "—") + "</span></div>" +
       result.focus.map((k, i) => {
         const keep = result.focusKind && result.focusKind[k] === "keep";
-        return '<div class="box"><b>' + (keep ? "建议巩固" : "优先补") + " " + (i + 1) + '</b><span>' + DIM_LABEL[k] + " · 约 " + Math.round(result.ability[k]) + "</span></div>";
+        return '<div class="box"><b>' + (keep ? "建议巩固" : "建议优先") + " " + (i + 1) + '</b><span>' + DIM_LABEL[k] + " · 约 " + Math.round(result.ability[k]) + "</span></div>";
       }).join("") +
       "    </div>" +
-      '    <div class="rp-dims">' + dims + untested + "</div>" +
-      '    <p class="fmuted" style="margin-top:10px">10 道客观题最高只能估到 B1；已有 B2/C1 基础可进入应用直接调整起点，无需重做。</p>' +
+      '    <div class="rp-dims">' + dims + "</div>" +
+      '    <p class="fmuted" style="margin-top:10px">15 道客观题最高只能估到 B1；已有 B2/C1 基础可进入应用直接调整起点，无需重做。</p>' +
       '    <div class="frow" style="margin-top:14px">' +
       '      <a class="fbtn primary" href="#plan">查看 7 天弱项计划 →</a>' +
-      '      <a class="fbtn ghost" href="index.html">在应用里继续（需账号）</a>' +
-      '      <a class="fbtn ghost" href="diagnostic.html">重新诊断</a>' +
+      '      <a class="fbtn ghost" href="index.html" data-authed>在应用里继续</a>' +
+      '      <a class="fbtn ghost" href="#waitlist" data-guest>加入等待名单</a>' +
+      '      <a class="fbtn ghost" href="diagnostic.html">重新摸底</a>' +
       "    </div>" +
-      '    <p class="fnote">诊断结果只保存在本机；进入应用需账号（当前邀请制），账号用于跨设备同步与云备份。</p>' +
+      '    <p class="fnote" data-guest>摸底结果只保存在本机；进入应用需账号（当前邀请制，可在下方加入等待名单），账号用于跨设备同步与云备份。</p>' +
+      '    <p class="fnote" data-authed>摸底结果只保存在本机；进入应用后会同步到你的账号。</p>' +
       "  </div>" +
       "</div>" +
+      waitlistHTML() +
       '<section class="rp-sec" id="plan">' +
       '  <p class="fkicker">未来 7 天</p>' +
       '  <h2 class="fh2">按你的实测画像排好的预览计划</h2>' +
       '  <p class="fsub">进入应用后，这份排期会按你的真实答题、到期复习量和考试日期重排；这里先给出可预期的节奏。</p>' +
       '  <div class="rp-plan">' + planHTML(result) + "</div>" +
-      '  <p class="fnote">预览版计划基于本次诊断的两个优先弱项生成，不是承诺，也不替代应用内的自适应调度。</p>' +
-      '  <div class="frow" style="margin-top:14px"><a class="fbtn primary" href="index.html">进入应用生成正式计划 →</a></div>' +
+      '  <p class="fnote">预览版计划基于本次摸底的两个优先弱项生成，不是承诺，也不替代应用内的自适应调度。</p>' +
+      '  <div class="frow" style="margin-top:14px">' +
+      '    <a class="fbtn primary" href="index.html" data-authed>进入应用生成正式计划 →</a>' +
+      '    <a class="fbtn ghost" href="#waitlist" data-guest>应用开放时通知我 ↑</a>' +
+      "  </div>" +
       "</section>" +
       '<section class="rp-sec">' +
       '  <p class="fkicker">一条错题的完整旅程</p>' +
@@ -782,18 +845,20 @@
 
     const radarHost = host.querySelector(".rp-radar");
     const ctl = createRadar(radarHost, { example: false });
-    ctl.update(result.ability, result.measured, { final: true });
+    ctl.update(result.ability, result.measured, { final: true, result: result });
     const dl = host.querySelector("[data-fq-download]");
     if (dl) dl.onclick = () => download(result);
+    mountWaitlist(host.querySelector("[data-wl]"));
   }
 
   function download(result) {
     try {
       const payload = {
-        app: "Lingguang", kind: "diagnostic", at: new Date(result.at).toISOString(),
+        app: "Lingguang", kind: "diagnostic", version: VERSION, at: new Date(result.at).toISOString(),
         level: result.level, accuracy: result.acc, dailyMinutes: result.min,
         ability: result.ability, measured: result.measured, dims: result.by,
-        strongest: result.strongest, focus: result.focus, answers: result.answers
+        strongest: result.strongest, focus: result.focus, answers: result.answers,
+        seed: result.seed, ids: result.ids
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
@@ -805,13 +870,135 @@
     } catch (e) { /* 下载失败不影响页面 */ }
   }
 
-  /* 登录态条件渲染：已登录的人不再看到任何「登录 / 注册 / 已有账号」字样。
-     - 信号与应用内一致（lingguang.acct）；各页 <head> 的内联脚本已据此给 <html> 加 is-authed，
-       CSS 隐藏 [data-guest]、显示 [data-authed]，这里只负责入口链接与服务端复核。
-     - [data-auth-login] 入口换成「进入应用」，并走同源 /api/auth/me 取用户名；
-       file:// 或静态托管下探测失败时保留「进入应用」，不报错、不显示假名。
-     - 服务端明确回答 authenticated:false（本机键残留但会话已退出 / 过期）时退回访客态，
-       否则访客会看到一个点进去却要重新登录的「进入应用」。 */
+  /* ---------- 等待名单（结果页） ---------- */
+  const LS_WAITLIST = "lingguang.waitlist";
+  const WL_EMAIL_RE = /^[A-Za-z0-9][A-Za-z0-9._%+\-]{0,63}@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$/;
+  const WL_TEXT = {
+    off: "当前打开的是离线或纯静态版本，没有连接等待名单服务，所以这里不收集邮箱。在线站点的结果页可以登记。",
+    joined: "已加入等待名单。应用开放时会给你留的邮箱发一次通知。",
+    exists: "这个邮箱已经在等待名单里了，不需要重复提交。",
+    invalid: "邮箱格式不对，请检查后再提交。邮箱没有被保存。",
+    busy: "提交太频繁，请 10 分钟后再试。邮箱没有被保存。",
+    fail: "提交失败，邮箱没有被保存。请稍后再试。",
+    left: "已退出等待名单，邮箱已从名单里删除。",
+    leaveFail: "没有成功，请稍后再点一次。你仍在等待名单里。"
+  };
+
+  function mountWaitlist(host) {
+    if (!host) return null;
+    const online = /^https?:$/.test(location.protocol);
+    let probed = null;
+    const post = (path, body) => fetch(path, {
+      method: "POST", credentials: "omit",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    });
+
+    function showOff() {
+      host.dataset.wlState = "off";
+      host.innerHTML = '<p class="wl-off">' + esc(WL_TEXT.off) + "</p>";
+    }
+
+    function showJoined(saved) {
+      host.dataset.wlState = "joined";
+      host.innerHTML =
+        '<div class="wl-joined"><span><b aria-hidden="true">✓</b> ' + esc(WL_TEXT.joined) +
+        (saved && saved.at ? "（登记于 " + esc(fmtDate(saved.at)) + "）" : "") + "</span>" +
+        '<button type="button" class="fq-replay" data-wl-leave>退出等待名单</button></div>' +
+        '<p class="wl-msg" role="status" aria-live="polite"></p>';
+      const btn = host.querySelector("[data-wl-leave]");
+      const msg = host.querySelector(".wl-msg");
+      btn.onclick = () => {
+        if (!online) { msg.className = "wl-msg bad"; msg.textContent = "退出等待名单需要在线打开本站。"; return; }
+        btn.disabled = true;
+        post("/api/waitlist/unsubscribe", { token: saved.token })
+          .then(r => r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)))
+          .then(() => {
+            removeKey(LS_WAITLIST);
+            showForm({ cls: "ok", text: WL_TEXT.left });
+          })
+          .catch(() => { btn.disabled = false; msg.className = "wl-msg bad"; msg.textContent = WL_TEXT.leaveFail; });
+      };
+    }
+
+    function showForm(note) {
+      host.dataset.wlState = "form";
+      host.innerHTML =
+        '<form class="wl-form" novalidate>' +
+        '<label class="fsr" for="wlEmail">邮箱</label>' +
+        '<input id="wlEmail" name="email" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="you@example.com">' +
+        '<button type="submit" class="fbtn primary">加入等待名单</button>' +
+        "</form>" +
+        '<p class="wl-msg" role="status" aria-live="polite"></p>';
+      const form = host.querySelector("form");
+      const input = host.querySelector("input");
+      const btn = host.querySelector("button");
+      const msg = host.querySelector(".wl-msg");
+      const say = (cls, text) => { msg.className = "wl-msg " + cls; msg.textContent = text; host.dataset.wlState = cls || "sending"; };
+      if (note) { msg.className = "wl-msg " + note.cls; msg.textContent = note.text; }
+
+      input.addEventListener("focus", () => {
+        if (probed !== null) return;
+        probed = true;
+        fetch("/api/health", { credentials: "omit" })
+          .then(r => (r.ok && /json/i.test(r.headers.get("content-type") || "")) ? r.json() : Promise.reject(new Error("no backend")))
+          .then(j => { if (!j || j.ok !== true) throw new Error("unhealthy"); })
+          .catch(() => { probed = false; showOff(); });
+      }, { once: true });
+
+      form.addEventListener("submit", ev => {
+        ev.preventDefault();
+        const email = String(input.value || "").trim().toLowerCase();
+        if (email.length > 254 || !WL_EMAIL_RE.test(email)) { say("bad", WL_TEXT.invalid); input.focus(); return; }
+        btn.disabled = true;
+        say("", "正在提交…");
+        post("/api/waitlist", { email })
+          .then(r => {
+            if (r.status === 404 || r.status === 405 || r.status === 501) { probed = false; showOff(); return null; }
+            if (r.status === 400) { say("bad", WL_TEXT.invalid); return null; }
+            if (r.status === 429) { say("bad", WL_TEXT.busy); return null; }
+            if (!r.ok) { say("bad", WL_TEXT.fail); return null; }
+            return r.json();
+          })
+          .then(j => {
+            if (!j) return;
+            if (j.status === "exists") { say("dup", WL_TEXT.exists); return; }
+            if (j.status === "joined" && j.token) {
+              const saved = { token: String(j.token), at: Date.now() };
+              writeJSON(LS_WAITLIST, saved);
+              showJoined(saved);
+              return;
+            }
+            say("bad", WL_TEXT.fail);
+          })
+          .catch(() => { say("bad", WL_TEXT.fail); })
+          .then(() => { if (btn.isConnected) btn.disabled = false; });
+      });
+    }
+
+    const saved = readJSON(LS_WAITLIST);
+    if (saved && typeof saved === "object" && typeof saved.token === "string" && saved.token) showJoined(saved);
+    else if (!online) showOff();
+    else showForm(null);
+    return { state: () => host.dataset.wlState };
+  }
+
+  function waitlistHTML() {
+    return '<section class="rp-sec" id="waitlist">' +
+      '  <div class="fcard wl">' +
+      '    <h2 class="fh2">你的 7 天弱项计划已生成</h2>' +
+      '    <div data-authed><a class="fbtn primary" href="index.html">进入 7 天计划 →</a></div>' +
+      "    <div data-guest>" +
+      '      <p class="wl-have"><a class="flink" href="index.html">已有账号？登录后进入 7 天计划</a></p>' +
+      '      <div class="wl-or" aria-hidden="true"><span>或</span></div>' +
+      '      <p class="wl-lead">应用目前是邀请制。留个邮箱，开放时第一批通知你。</p>' +
+      "      <div data-wl></div>" +
+      '      <p class="fnote wl-privacy">只用于发送开放通知，不做其他用途，随时可退订。你的摸底结果仍然保存在本机，不会随邮箱一起上传。</p>' +
+      "    </div>" +
+      "  </div>" +
+      "</section>";
+  }
+
+  /* ---------- 登录态条件渲染 ---------- */
   function setAuthed(on) {
     try { document.documentElement.classList.toggle("is-authed", !!on); } catch (e) { /* 忽略 */ }
   }
@@ -854,16 +1041,26 @@
     } catch (e) { return Promise.resolve(false); }
   }
 
+  LD.VERSION = VERSION;
   LD.DIMS = DIMS;
-  LD.applyAuthState = applyAuthState;
-  LD.QUESTIONS = QUESTIONS;
+  LD.PLAN = PLAN;
+  LD.TOTAL = TOTAL;
+  LD.POOL = POOL;
   LD.EXAMPLE = EXAMPLE;
+  LD.draw = draw;
+  LD.questionsByIds = questionsByIds;
+  LD.optionOrder = optionOrder;
+  LD.readSession = readSession;
+  LD.sessions = { start: startSession, read: readSession, ensure: ensureSession, clear: clearSession };
   LD.score = score;
+  LD.appAbility = appAbility;
   LD.save = save;
   LD.load = load;
   LD.planFor = planFor;
   LD.mountQuiz = mountQuiz;
+  LD.mountWaitlist = mountWaitlist;
   LD.createRadar = createRadar;
   LD.renderSummary = renderSummary;
   LD.renderReport = renderReport;
+  LD.applyAuthState = applyAuthState;
 })();
