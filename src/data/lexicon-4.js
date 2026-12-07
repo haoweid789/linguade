@@ -1,4 +1,4 @@
-/* LinguaDE 词库 Part 4 · B1 学术德语：大学 / 申请 / APS / 研究 */
+/* Lingguang 词库 Part 4 · B1 学术德语：大学 / 申请 / APS / 研究 */
 window.LD_LEX = (window.LD_LEX || []).concat([
 ["Bewerbung", "die", "申请", "n", "B1", "Meine Bewerbung ist eingereicht.", "我的申请已提交。"],
 ["Bewerbungsfrist", "die", "申请截止日期", "n", "B1", "Die Bewerbungsfrist endet am 15. Juli.", "申请截止到7月15日。"],

@@ -1,4 +1,4 @@
-/* LinguaDE · 纠错句库 · AEG 规则注错产物（由 tools/aeg_rules.py 生成，请勿手编）
+/* Lingguang · 纠错句库 · AEG 规则注错产物（由 tools/aeg_rules.py 生成，请勿手编）
    来源 provenance：aeg-rule × 词库例句（lexicon-1..7，src-hash 0009d5c2eff2）
    重新生成：python tools/aeg_rules.py */
 window.LD_GRAMMAR_LIBRARY = (window.LD_GRAMMAR_LIBRARY || []).concat([

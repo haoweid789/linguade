@@ -1,4 +1,4 @@
-"""LinguaDE · flow_v32：3.23.2 UI 小项回归（计划 A1–A5）
+"""Lingguang · flow_v32：3.23.2 UI 小项回归（计划 A1–A5）
 
 A1 考试倒排 tag 在 0 词被提前时隐藏
 A2 备份横幅在最近云同步 7 天内时豁免显示
@@ -47,14 +47,14 @@ def test_backup_banner_sync_exempt(page):
       for (let i = 0; i < 5; i++) S.daily[window.LD.Store.dayKey(new Date(now - i*86400000))] = 30;
       for (let i = 0; i < 60; i++) S.log.push({ t: now - i*60000, type: "vocab", ability: "vocab", ok: true, ms: 9000, item: "x" });
       window.LD.Store.save();
-      try { localStorage.setItem('linguade.lastSyncAt', String(Date.now())); } catch (e) {}
+      try { localStorage.setItem('lingguang.lastSyncAt', String(Date.now())); } catch (e) {}
       window.LD.router.go('home');
     }""")
     page.wait_for_timeout(450)
     has = page.evaluate("() => !!document.getElementById('backupBanner')")
     assert not has, "7 天内云同步后备份横幅仍出现"
     page.evaluate("""() => {
-      try { localStorage.setItem('linguade.lastSyncAt', String(Date.now() - 10*86400000)); } catch (e) {}
+      try { localStorage.setItem('lingguang.lastSyncAt', String(Date.now() - 10*86400000)); } catch (e) {}
       window.LD.router.go('home');
     }""")
     page.wait_for_timeout(450)

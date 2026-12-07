@@ -1,9 +1,11 @@
-/* LinguaDE · 路由层：路由分发 / 侧栏导航渲染 / 首页（总览）
+/* Lingguang · 路由层：路由分发 / 侧栏导航渲染 / 首页（总览）
  * 侧栏与首页的模块清单均来自 LD.modulesByGroup()（注册表 + 清单），不再手工维护。
  */
 (function () {
   const LD = (window.LD = window.LD || {});
   const S = () => LD.Store.s;
+  const esc = value => String(value == null ? "" : value).replace(/[&<>"]/g, ch =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
   let curRoute = "home";
 
   /* 模块图标：统一线性 SVG（Lucide 风格路径）。未映射的路由回退到模块自带的字符图标。 */
@@ -14,7 +16,8 @@
     chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/>',
     speech: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
     listening: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
-    drill: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    special: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    examtext: '<rect x="3" y="4" width="14" height="17" rx="2"/><path d="M7 8h6M7 12h6M7 16h4"/><path d="M17 4h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-2"/>',
     weak: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
     phonetics: '<path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"/>',
     notebook: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M16 2v20M2 6h4M2 10h4M2 14h4M2 18h4"/>',
@@ -26,15 +29,25 @@
     ocrgrade: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
     sandbox: '<path d="M10 2v7.53a2 2 0 0 1-.21.9L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.07-10.13A2 2 0 0 1 14 9.53V2"/><path d="M8.5 2h7M7 16h10"/>',
     interview: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
-    mockexam: '<path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/>'
+    mockexam: '<path d="M10 2h4"/><path d="m12 14 3-3"/><circle cx="12" cy="14" r="8"/>',
+  };
+  /* 已合并/删除模块的旧路由 → 新落点（收藏、任务回执、历史链接可能仍带旧路由） */
+  const LEGACY_ROUTE = {
+    drill: { route: "special", payload: { tab: "translate", sub: "grammar" } },
+    german: { route: "vocab" },
+    aipractice: { route: "home" },
+    examtext: { route: "mockexam", payload: { tab: "examtext" } }
   };
   function iconOf(m) {
     const p = ICON_PATHS[m.route];
-    return p ? `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>` : (m.icon || "");
+    if (p) return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+    /* 模块元数据给的是图标名（如 sparkle）时走统一图标库，避免把名字当文字渲染进导航 */
+    const byName = window.LD.icon ? window.LD.icon(m.icon) : "";
+    return byName || (m.icon || "");
   }
 
   /* 移动端「学练」入口：不再把整个学习分组硬绑到词汇页 */
-  const LEARN_ROUTES = ["vocab", "grammar", "chat", "speech", "listening", "drill", "reading", "writing", "weak", "phonetics"];
+  const LEARN_ROUTES = ["vocab", "grammar", "chat", "speech", "listening", "special", "reading", "writing", "weak", "phonetics"];
   function learnModules() {
     return LEARN_ROUTES.map(r => LD.Modules[r] ? Object.assign({ route: r }, LD.Modules[r]) : null).filter(Boolean);
   }
@@ -169,11 +182,22 @@
     const shortLicense = l => /Tatoeba/i.test(l) ? "Tatoeba CC BY 2.0 FR（音频逐条许可）" : l;
     const licenses = [...new Set(packs.map(p => shortLicense(p.license || "")).filter(Boolean))].join(" / ");
     /* 法务条款折叠到「来源与许可」里，不占学习者每天第一眼 */
-    const licDetails = licenses ? `<details class="banner-license"><summary>来源与许可</summary><div class="banner-license-body">${licenses} · 详见「关于 LinguaDE」。</div></details>` : "";
+    const licDetails = licenses ? `<details class="banner-license"><summary>来源与许可</summary><div class="banner-license-body">${licenses} · 详见「关于 Lingguang」。</div></details>` : "";
     return homeBanner("packBanner", "pack", "info", LD.icon("pack"),
       `${single ? "单文件版已内置" : "发现"} ${packs.length} 个内容包${total ? ` · 共 ${total} 条` : ""}`,
       `<div>${summary}。${single ? "正文已随单文件打包，无需联网或配置后端。" : "导入后显示来源与许可。"}${optSummary ? `<div style="margin-top:6px;font-size:12.5px;color:var(--text-3)">可选包（按需下载，不进单文件体积）：${optSummary}</div>` : ""}</div>${licDetails}`,
       '<button class="btn btn-primary" id="importPacks">一键导入</button>');
+  }
+
+  /* 算法沙盘引导：仅在诊断已完成、且从未访问过算法沙盘时展示一次；去过之后不再出现 */
+  function sandboxBanner() {
+    const s = S();
+    if (!s.diagnosed) return "";
+    if (((s.visited || {}).sandbox || 0) > 0) return "";
+    return homeBanner("sandboxBanner", "sandbox", "info", LD.icon("zap"),
+      "想亲眼验证「我们的复习算法更好」？",
+      "算法沙盘用同一个虚拟学生、同一批词，同时跑四套调度算法（HLR / SM-2 / Leitner / DSR），参数随手改、结果立即变——不是一句主张，是你可以亲自点开验证的实验。",
+      '<button class="btn btn-primary" id="goSandbox">去看算法沙盘</button>');
   }
 
   /* B7 每日内容位：每日一句 + 每日听力（确定性轮换，纯展示不进复习队列） */
@@ -252,7 +276,7 @@
     if (age < 7) return "";
     /* 云端同步豁免（3.21 起自动推送）：已同步且 7 天内，数据本就已在云端，不再提示「只存本机」 */
     let lastSyncAt = 0;
-    try { lastSyncAt = +(localStorage.getItem("linguade.lastSyncAt") || 0); } catch (e) { /* localStorage 不可用 */ }
+    try { lastSyncAt = +(localStorage.getItem("lingguang.lastSyncAt") || 0); } catch (e) { /* localStorage 不可用 */ }
     if (lastSyncAt && Date.now() - lastSyncAt < 7 * 86400000) return "";
     const message = `学习数据只存在这台设备的浏览器里${day ? `（最近一次本机快照 ${day}）` : ""}。`
       + (exportedAt
@@ -339,12 +363,12 @@
         }
       }
       const primary = LD.primaryGroups();
-      const totalModules = LD.moduleList().length;
+      const totalModules = LD.moduleList().filter(m => m.trackVisit !== false).length;
       const aboutStats = [
         [String((window.LD_LEX || []).length), "词库词条"],
         [String(totalModules), "功能模块"],
         [(m.n ? m.avg : 0) + "%", "BKT 平均掌握度"],
-        [daysLeft === null ? "未设置" : daysLeft + " 天", `距 ${s.profile.exam}`]
+        [daysLeft === null ? "未设置" : daysLeft + " 天", `距 ${esc(s.profile.exam)}`]
       ];
       const away = returnMode();
       const vocabTask = planEntry ? planEntry.tasks.find(t => t.mod === "vocab" && !LD.FirstWeek.isDone(t.id)) : null;
@@ -364,10 +388,11 @@
           ? `今天 ${planEntry.tasks.length} 项，约 ${planEntry.tasks.reduce((a, t) => a + t.min, 0)} 分钟，已完成 ${planDone} 项。${allDone ? "都完成了，可以休息或自由练习。" : ""}`
           : (recommendations.length ? "先从一项短练习开始。" : "今天没有到期复习；可以用一组短练习保持节奏。");
       const startRoute = away ? "vocab" : nextRoute;
+      const packBanner = contentPackBanner();
       host.innerHTML = `
         <section class="home-hero card${away ? " home-hero-return" : ""}" aria-labelledby="homeTitle">
           <div class="home-hero-main">
-            <div class="home-kicker">${todayLabel} · 目标 ${s.profile.exam}${daysLeft !== null ? ` · 距考试 ${daysLeft} 天` : ""}${examDate ? "" : ' · <button type="button" class="inline-link" id="openExamSetting">设置考试日期</button>'}</div>
+            <div class="home-kicker">${todayLabel} · 目标 ${esc(s.profile.exam)}${daysLeft !== null ? ` · 距考试 ${daysLeft} 天` : ""}${examDate ? "" : ' · <button type="button" class="inline-link" id="openExamSetting">设置考试日期</button>'}</div>
             <h1 id="homeTitle">${away ? "欢迎回来" : "今天学什么"}</h1>
             <p>${heroText}</p>
             ${reviveLine}
@@ -386,21 +411,23 @@
           </div>
         </section>
 
-        ${dueReminder()}
-        ${contentPackBanner()}
-        ${backupReminder()}
-
-        ${fw ? LD.FirstWeek.render(fw.plan, {
-          id: "homeFirstWeek",
-          title: "今日任务",
-          subtitle: `按每日约 ${fw.daily} 分钟安排`
-        }) : ""}
+        <div class="home-top-stack">
+          ${dueReminder()}
+          ${packBanner}
+          ${backupReminder()}
+          ${fw ? LD.FirstWeek.render(fw.plan, {
+            id: "homeFirstWeek",
+            title: "今日任务",
+            subtitle: `按每日约 ${fw.daily} 分钟安排`
+          }) : ""}
+          ${sandboxBanner()}
+        </div>
         ${dailyCardsHtml()}
 
         ${examDate ? `<div class="home-exam card">
           <div class="home-exam-days">${daysLeft}<small>天</small></div>
           <div style="flex:1;min-width:200px">
-            <b>距 ${s.profile.exam} 考试还有 ${daysLeft} 天</b>
+            <b>距 ${esc(s.profile.exam)} 考试还有 ${daysLeft} 天</b>
             <div class="hint" style="margin:2px 0 0">越临近考试，复习间隔越短，考后才会到期的词会提前复习。按每天 ${back.budget} 张，剩下 ${daysLeft} 天约能过 ${Math.min(100, Math.round(back.budget * daysLeft / Math.max(1, (window.LD_LEX || []).length) * 100))}% 的词库。<button type="button" class="inline-link" id="openExamSetting">调整考试日期</button></div>
             ${examTierHint(daysLeft)}
             ${daysLeft <= 30 ? `<div class="home-exam-acts"><button type="button" class="inline-link" data-home-route="mockexam">做一套全真模考</button><button type="button" class="inline-link" data-home-route="notebook">清错题本</button></div>` : ""}
@@ -488,10 +515,10 @@
         </details>
 
         <details class="home-about card">
-          <summary>关于 LinguaDE · 赛事信息 · 内容来源</summary>
+          <summary>关于 Lingguang · 赛事信息 · 内容来源</summary>
           <div class="home-about-body">
             <h2>AI 多模态双语留学自适应学习陪伴系统</h2>
-            <p class="hint" style="margin-top:6px">LinguaDE · 面向留德备考群体的多模态自适应学习陪伴系统 · 第十一届华为 ICT 大赛创新赛 · 赛题一</p>
+            <p class="hint" style="margin-top:6px">Lingguang · 面向留德备考群体的多模态自适应学习陪伴系统 · 第十一届华为 ICT 大赛创新赛 · 赛题一</p>
             <div class="cover-tags" style="margin-top:12px">
               <span class="tag tag-blue">${(window.LD_LEX || []).length} 词条词库</span>
               <span class="tag">${(window.LD_GRAMMAR_LIBRARY || []).length} 句纠错句库</span>
@@ -555,13 +582,15 @@
       });
       const db = host.querySelector("#dueGoVocab");
       if (db) db.onclick = () => ctx.go("vocab");
+      const gs = host.querySelector("#goSandbox");
+      if (gs) gs.onclick = () => ctx.go("sandbox");
       const backupBtn = host.querySelector("#homeExportBackup");
       if (backupBtn) backupBtn.onclick = () => {
         LD.Store.markExported();
         const blob = new Blob([LD.Store.exportData()], { type: "application/json" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "linguade-export-" + new Date().toISOString().slice(0, 10) + ".json";
+        a.download = "lingguang-export-" + new Date().toISOString().slice(0, 10) + ".json";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         LD.UI.toast("学习数据已导出到下载目录", "ok");
@@ -628,9 +657,16 @@
        避免听力/跟读的录音或系统语音跨到下一页继续响 */
     if (LD.UI && LD.UI.pauseAllAudio) LD.UI.pauseAllAudio();
     closeLearnSheet();
+    /* 设计意图：诊断未过拉回 diagnose、已过则 diagnose 回 home；旧路由重定向后混淆入口不记访问。 */
     /* 入学诊断两端都锁：未完成 → 任何路由拉回测试；已完成 → 任何入口落回首页 */
     if (!S().diagnosed) route = "diagnose";
     else if (route === "diagnose") route = "home";
+    /* 已合并/删除的模块：重定向到新落点，避免旧收藏与任务回执 404 */
+    if (route && LEGACY_ROUTE[route]) {
+      const target = LEGACY_ROUTE[route];
+      payload = payload || target.payload || null;
+      route = target.route;
+    }
     curRoute = route || "home";
     syncHash();
     document.body.dataset.route = curRoute;
@@ -644,7 +680,8 @@
     if (nm) nm.classList.remove("show");
     const menu = document.getElementById("menuBtn");
     if (menu) menu.setAttribute("aria-expanded", "false");
-    LD.Store.visit(route === "home" ? "diagnose" : route);
+    /* 答辩演示是只读讲解路径，不记录访问，避免污染学习数据 */
+    if (route !== "demo") LD.Store.visit(route === "home" ? "diagnose" : route);
     host.classList.remove("view-enter");
     void host.offsetWidth;
     host.classList.add("view-enter");
@@ -693,11 +730,12 @@
   }
   function routeFromHash() {
     const r = decodeURIComponent((location.hash || "").slice(1));
-    return r && (r === "home" || LD.Modules[r]) ? r : "";
+    return r && (r === "home" || LD.Modules[r] || LEGACY_ROUTE[r]) ? r : "";
   }
   window.addEventListener("hashchange", () => {
     const r = routeFromHash();
     if (r && r !== curRoute) go(r);
+    else if (!r && curRoute) syncHash();    /* L11：脏 hash 纠正回当前路由 */
   });
 
   LD.router = { go, renderNav, current: () => curRoute, HOME, routeFromHash };

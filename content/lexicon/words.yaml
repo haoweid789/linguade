@@ -1,4 +1,4 @@
-# LinguaDE 词库 · B1 导出（勿手改；改源 lexicon-*.js 后重跑 tools/content_export.mjs）
+# Lingguang 词库 · B1 导出（勿手改；改源 lexicon-*.js 后重跑 tools/content_export.mjs）
 words:
   # ---- lexicon-1 ----
   - de: "Zeit"

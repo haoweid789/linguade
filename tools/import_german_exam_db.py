@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""把 german_exam.db（Goethe/DWDS 词表 + 词频派生 + Tatoeba 例句）导入 LinguaDE。
+"""把 german_exam.db（Goethe/DWDS 词表 + 词频派生 + Tatoeba 例句）导入 Lingguang。
 
 为什么不是“直接接数据库”：
   - 源库是服务端 SQLite（134 MB，含 28 万条 kaikki 词典与 15k 例句），
@@ -629,7 +629,7 @@ def js_rows(rows):
     return "\n".join(lines)
 
 
-LEX_HEADER = """/* LinguaDE 词库 Part 10 · 考试词汇 A1–C2（%d 条）
+LEX_HEADER = """/* Lingguang 词库 Part 10 · 考试词汇 A1–C2（%d 条）
    来源：Goethe-Zertifikat A1/A2/B1 词表（DWDS 机器可读整理版）
         + 频率派生 B2/C1/C2（Tatoeba 语料词频，非官方 CEFR 认定）
         + kaikki.org / Wiktionary German（CC BY-SA 3.0）词形与英文释义
@@ -664,7 +664,7 @@ def write_grammar(con):
               "zh": r["title_zh"], "exp": r["explanation_zh"] or "",
               "pat": r["pattern"] or "", "ex": r["example_de"] or "",
               "exzh": r["example_zh"] or ""} for r in rows]
-    js = ("/* LinguaDE · 语法速查 A1–C2（%d 个语法点）\n"
+    js = ("/* Lingguang · 语法速查 A1–C2（%d 个语法点）\n"
           "   来源：german_exam.db grammar_points（中文讲解为本项目整理，例句为自写/改编）\n"
           "   用途：句法纠错模块右侧「语法速查」；按等级筛选，点击展开。 */\n"
           "window.LD_GRAMMAR_POINTS = " % len(items)
@@ -684,7 +684,7 @@ def write_exams(con):
         "tasks": tasks,
         "pass": passc,
     }
-    js = ("/* LinguaDE · 考试结构速查（%d 个考试 / %d 条模块）\n"
+    js = ("/* Lingguang · 考试结构速查（%d 个考试 / %d 条模块）\n"
           "   来源：german_exam.db exams / exam_tasks / pass_criteria\n"
           "   用途：全真模考首页「考试结构」折叠表；时长/题量为公开考试说明，非官方评分细则。 */\n"
           "window.LD_EXAM_PLAN = " % (len(exams), len(tasks))
@@ -761,7 +761,7 @@ def main():
         sys.exit(selftest())
     if args.check_drift:
         import tempfile
-        tmp = tempfile.mkdtemp(prefix="linguade-drift-")
+        tmp = tempfile.mkdtemp(prefix="lingguang-drift-")
         global OUT_LEX, OUT_GRAMMAR, OUT_EXAMS, OUT_REVIEW
         OUT_LEX = os.path.join(tmp, "lexicon-10.js")
         OUT_GRAMMAR = os.path.join(tmp, "grammar-exam.js")

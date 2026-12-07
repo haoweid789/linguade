@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""LinguaDE · 纠错句库规则注错管线（AEG · Artificial Error Generation）
+"""Lingguang · 纠错句库规则注错管线（AEG · Artificial Error Generation）
 
 依据 docs/content-scaling-plan.md §3.6 路线 1（规则注错，确定性、离线、零 LLM）：
 以词库（src/data/lexicon-*.js）的正确例句为原料，注入德语学习者高频错误，
@@ -126,7 +126,7 @@ def render_js(items):
                 for i in range(1, 8) if os.path.exists(os.path.join(ROOT, "src", "data", "lexicon-%d.js" % i)))
         .encode("utf-8")).hexdigest()[:12]
     lines = [
-        "/* LinguaDE · 纠错句库 · AEG 规则注错产物（由 tools/aeg_rules.py 生成，请勿手编）",
+        "/* Lingguang · 纠错句库 · AEG 规则注错产物（由 tools/aeg_rules.py 生成，请勿手编）",
         "   来源 provenance：aeg-rule × 词库例句（lexicon-1..7，src-hash %s）" % src_hash,
         "   重新生成：python tools/aeg_rules.py */",
         "window.LD_GRAMMAR_LIBRARY = (window.LD_GRAMMAR_LIBRARY || []).concat([",

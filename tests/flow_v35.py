@@ -1,4 +1,4 @@
-"""LinguaDE · flow_v31：模考计时器跨路由收口（deadline 自行交卷的覆盖写 bug）
+"""Lingguang · flow_v31：模考计时器跨路由收口（deadline 自行交卷的覆盖写 bug）
 
 根因：模考开考后，timerTick 的最终分支在路由已切换时找不到当前模块的
 mxTimer 元素直接 return，但不清 timerHandle ——于是 deadlined 后 finishSection

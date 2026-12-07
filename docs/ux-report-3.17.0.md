@@ -1,4 +1,4 @@
-# LinguaDE 3.17.0 长期使用报告（90 天 · 桌面 + 手机 + 线上）
+# Lingguang 3.17.0 长期使用报告（90 天 · 桌面 + 手机 + 线上）
 
 **一句话结论**：这一版最要命的不是内容，是一个词的笔误——`src/store.js:435` 的 `s._questsPerfect` 引用了不在作用域的 `s`，**用户做完当天 3 个每日任务的那一刻起，单词练习页的进度再也不前进，之后每次作答都抛 `ReferenceError`**，而 137 项测试全绿、没有一条覆盖这个状态。往深层看，3.17 把词库从 2000 扩到 5908，却**把产品最值钱的东西（调度算法）用在了一个会自我锁死的预算上**：连续用 90 天后，`buildQueue` 每天给的 20 张卡里**新词恒等于 0**，你从第 3 个月起不再学到任何新单词；同时新增的 3908 条机翻词把人工校订占比从 29% 稀释到 **9.7%**，并让一张 **A2 卡片**的例句变成「Wie weckt man die Begierde einer Frau? / 如何激发女人的性欲？」。综合 **5.5 / 10**：一个月 6.5 分，三个月 **4.0 分**。
 
@@ -134,7 +134,7 @@ XP、每日任务、连胜、徽章、留德时间轴、真人录音（离线可
 - `index.html` 是 `Cache-Control: no-cache` → **每次回访都要重下 880 KB**。手机流量下，一天开 3 次 ≈ 2.6 MB，一个月 ≈ 80 MB。
 - `/api/health`：`llm: true`（模型 `nvidia/nemotron-3.5-super-vl:free`）、**`asr: false`**、`ocr: true`、`redis: false`、`tts: off`、音素通道 `rule`、知识追踪 `bkt`。也就是说云端**语音转写没通**，口语测评在手机上只能回落浏览器识别或手动输入；跑的是 free 档模型，长期用户的配额与稳定性都是未知数。
 - 登录链路正常（demo 账号 200 / 0.12 s）。`GET /api/sync` 缺 `open_id` 时返回 422（契约是硬的，好评）。
-- **PWA 的代价**：`deploy/sw.js` 把 `/` 和 `/index.html`（同一个 2.3 MB 文档）都列进 `PRECACHE` → 一次安装约 2.3 MB 进 Cache Storage；缓存名 `linguade-v6` 每次改版**新增一份全量副本且从不删旧**，实测本机已有 4 份版本共存（≈ 7 MB）。手机存储和首次安装流量都要算这笔账。
+- **PWA 的代价**：`deploy/sw.js` 把 `/` 和 `/index.html`（同一个 2.3 MB 文档）都列进 `PRECACHE` → 一次安装约 2.3 MB 进 Cache Storage；缓存名 `lingguang-v6` 每次改版**新增一份全量副本且从不删旧**，实测本机已有 4 份版本共存（≈ 7 MB）。手机存储和首次安装流量都要算这笔账。
 
 ---
 
@@ -150,7 +150,7 @@ if (q.items.every(it => it.done)) s._questsPerfect = 1;   // ← questProgress �
 
 `questProgress(rec)` 只声明了 `const q = Store.todayQuests()`，`s` 是**别的函数**的局部变量。所以当天 3 个任务全部完成的那一刻，这一行抛 `ReferenceError: s is not defined`，而它被 `logAnswer()` 调用——于是**之后每一次作答都必抛**。
 
-我端到端复现了真实后果（脚本 `Temp/linguade-ux/quest_e2e.py`）：
+我端到端复现了真实后果（脚本 `Temp/lingguang-ux/quest_e2e.py`）：
 
 ```
 答最后一题前：已学 0 / 20   任务：vocab 0/1 · speaking ✓ · reading ✓
@@ -334,10 +334,10 @@ lexicon-10.js:3323  auslegen     → 「布置」              （铺设/解释/
 |---|---|
 | 首屏 133 ms / 零外部请求 / file:// 2 条 console.error | Playwright 载入 `dist/index.html`，监听 `console`/`request`/`pageerror` |
 | 队列 20 张 · 新词 0 · 到期 536 · 濒危 877（阈值 0.70 时 1071） | 注入 900 卡后调用真实 `LD.Engine.buildQueue(20)` 并统计 `isDue` |
-| 90/180/270 天累计新词 73/130/176；阈值与预算对照表 | 按 `engine.js:141` 的 HLR 常数独立复算（脚本 `Temp/linguade-ux/debt2.js`），与真引擎结果一致 |
+| 90/180/270 天累计新词 73/130/176；阈值与预算对照表 | 按 `engine.js:141` 的 HLR 常数独立复算（脚本 `Temp/lingguang-ux/debt2.js`），与真引擎结果一致 |
 | `dailyMin` 不参与队列容量 | `src/modules/vocab.js:14`、`:21-25`；`dailyMin` 全部引用点：`engine.js:374`、`router.js:215`、`analytics.js:21` |
 | 例句/词头内容事故 | `lexicon-10.js:900/3366/3396`、`lexicon-9.js:197/206/919/954`；红线只读 `row[0]`：`tools/test_content.py:100-130` |
-| 5908 / 人工 572（9.7%）/ 无例句 818（lex-9 51.8%、lex-10 2.0%）/ 语域 16 条 | 逐行解析 `src/data/lexicon-*.js`（脚本 `Temp/linguade-ux/lex_audit.py`） |
+| 5908 / 人工 572（9.7%）/ 无例句 818（lex-9 51.8%、lex-10 2.0%）/ 语域 16 条 | 逐行解析 `src/data/lexicon-*.js`（脚本 `Temp/lingguang-ux/lex_audit.py`） |
 | 错义 13/200 = 7.8%，外推 ~300 条；等级失真（Krokodil/Geldbeutel C1） | 按等级 × 有无人工覆盖分层抽样 200 条逐条判读 |
 | 581 覆盖中 27 条未落地；CHANGELOG「210 留空」实测 79 | 覆盖表 `tools/data/exam_vocab_overrides.json` 与出货词库逐键比对 |
 | 模考白屏 | 向 `mockexams` 注入一条无 `pct` 的旧形态记录 → 整页报 `Cannot read properties of undefined (reading 'lesen')`；控制组（全新数据）正常 |
@@ -345,7 +345,7 @@ lexicon-10.js:3323  auslegen     → 「布置」              （铺设/解释/
 | 小字 10–11.5px 复现清单 | 每个路由 `getComputedStyle` 遍历叶子节点 |
 | 90 天 localStorage 496 KB、buildQueue 66–77 ms | 注入后实测（5 次取分布） |
 | 线上 880,865 B / 0.97–1.73 s / `no-cache` / `asr:false` | `curl` 8 次 + 响应头 + `/api/health` |
-| **每日任务全完成后应用卡死** | `Temp/linguade-ux/quest_e2e.py`：把今日 3 个任务设成「再答 1 题即全完成」→ 真实点「轻松」→ `pageerror: s is not defined`，「已学 0 / 20」连续 5 次点击不前进，之后每次作答都抛；代码 `src/store.js:435`、产物 `dist/index.html:8600`；调用顺序证据 `src/modules/vocab.js:163-165`（先 `rate()` 后 `logAnswer()`）；徽章依赖 `dist/index.html:8706`；测试盲区 `tests/flow_v11.py::test_diagnose_does_not_feed_quests_or_xp` 只断言「诊断不推进任务」 |
+| **每日任务全完成后应用卡死** | `Temp/lingguang-ux/quest_e2e.py`：把今日 3 个任务设成「再答 1 题即全完成」→ 真实点「轻松」→ `pageerror: s is not defined`，「已学 0 / 20」连续 5 次点击不前进，之后每次作答都抛；代码 `src/store.js:435`、产物 `dist/index.html:8600`；调用顺序证据 `src/modules/vocab.js:163-165`（先 `rate()` 后 `logAnswer()`）；徽章依赖 `dist/index.html:8706`；测试盲区 `tests/flow_v11.py::test_diagnose_does_not_feed_quests_or_xp` 只断言「诊断不推进任务」 |
 | 90 天×20 卡/天 实际只学 81 新词（另一口径复算） | `Temp/ld_audit/t_sim90.js` / `t_sim900.js`（Node 载入真实 `engine.js` 跑 90 天），与我按 HLR 常数的独立推演同量级 |
 | 凌晨学习归错天 | `daily` 键用本地日（`store.js:146-149`），周日历/趋势/柱图/热力图用 UTC 日（`router.js:43`、`analytics.js:16/99/126`）；北京 00:30 → `dayKey=11-03` 而 `toISOString=11-02` |
 | 停 7 天的濒危爆炸 | 900 卡停 7 天 → HLR 濒危 ≈900/900、SM-2 到期 ≈309，队列无截断与批量工具（`engine.js:80-125`）；`buildQueue` 在 2000 积压下 15.6 ms（性能不是问题） |
@@ -354,10 +354,10 @@ lexicon-10.js:3323  auslegen     → 「布置」              （铺设/解释/
 | mock 后端仍缺 `_snapAt` | `tools/mock_backend.py:118-127` 的 `MOCK_SNAPSHOT` 无该字段、`updated_at` 为固定串 → `+iso = NaN`，冲突分支在 tests/ 全仓 grep 无命中（上一版报告指出，3.17 原样存在） |
 | PWA 首装流量 | `sw.js:6` 预缓存 5 个文件、音频不预缓存（`dist/audio` 80 个 mp3 共 928 KB 按需 cache-first）→ 首装 2.21 MB raw / 0.84 MB gzip |
 | 12px 测试为何守不住承诺 | `tests/flow_v21.py::test_small_text_floor_12px`：把 10 个写死类名的假元素插到 `left:-9999px` 量 computed style，不量任何真实页面；`tools/check.py:82` 的 file:// 冒烟同理（子串匹配，真实代码是 `new Audio(src)`） |
-| 同步整档覆盖 / `_snapAt` 不进快照 / apiKey 明文上行 | 本地 `uvicorn app.main:app` + 造较新快照复现；代码：`store.js:18`、`:643-645`（上行体）、`:653`、`:681`、`backend/app/sync.py:29-36`（`updated_at` 取服务器接收时刻）；密钥：设置里填 `sk-TESTKEY-abc123` → 点同步 → 查 `backend/data/linguade.db` 的 `snapshot.data` |
+| 同步整档覆盖 / `_snapAt` 不进快照 / apiKey 明文上行 | 本地 `uvicorn app.main:app` + 造较新快照复现；代码：`store.js:18`、`:643-645`（上行体）、`:653`、`:681`、`backend/app/sync.py:29-36`（`updated_at` 取服务器接收时刻）；密钥：设置里填 `sk-TESTKEY-abc123` → 点同步 → 查 `backend/data/lingguang.db` 的 `snapshot.data` |
 | 换时区 streak 归零 | 造 4 天连续 `daily` → `streak()` 由 4 变 0（`store.js:146-149` 的偏移折算） |
 | 写满时静默丢数据 / 两份保险不同时刻 | 覆盖 `setItem` 抛 `QuotaExceededError` → 只有 `console.warn('保存失败')`，无用户可见提示；`store.js:130-142` 与 `:169-185` |
-| `Store.load()` 整站白屏、重载不可恢复 | 把 `linguade.v1` 写成非法 JSON → 只剩顶栏，`LD.Store` 为 undefined，`location.reload()` 复现同一白屏 |
+| `Store.load()` 整站白屏、重载不可恢复 | 把 `lingguang.v1` 写成非法 JSON → 只剩顶栏，`LD.Store` 为 undefined，`location.reload()` 复现同一白屏 |
 | 脏记录让模块永久白屏（不止模考） | 注入缺 `v` 的 `daily` 项 → 学情分析报 `Cannot read properties of undefined (reading 'toUpperCase')`，**刷新后依旧**；`analytics.js:27-29`、`:174`、`store.js:97-103`（`migrate` 不校验数组元素） |
 | 200 天后 `log` 静默丢 2000 条 | 造 6001 条 log 走真实 `logAnswer` → 触发 `store.js:349` 的 `slice(-4000)` |
 
@@ -384,5 +384,5 @@ lexicon-10.js:3323  auslegen     → 「布置」              （铺设/解释/
 | **错义约 300 条（7.8%）** | **已完成并超出目标（累计 682 条）** | 3.18.2 首批 28 + 3.18.3 第二批 274 + 3.18.4 B1–C2 全量逐条 380；覆盖表 1299 条、命中 lexicon-10 1270 条（32.5%） | 重跑后 379 条落库，逐条核对全部可追溯、零误伤 |
 | **C1/C2 等级虚高 400+ 条** | **进行中（3.18.2 首批 44 条）** | 覆盖表 `lvl` 字段：C1 633→608、C2 646→627；63 条变更全部可追溯、零误伤 | `python tools/import_german_exam_db.py --check-drift` |
 | **同步无字段级合并（整档 LWW）** | **已完成（3.18.2）** | `src/store.js` 的 `Store.mergeStates()`；`sync()` 改为「拉→合并→推」，恢复改为合并 | `flow_v23::test_sync_merge_takes_union`（词卡取更晚、流水去重、XP 取 max、收藏并集） |
-| **线上 `asr:false` / `tts:off`** | **阻塞在凭据** | 代码与测试就绪（`tests/test_tts.py` 8 项通过）；ASR 需 `LINGUADE_ASR_BASE_URL`，TTS 需 `LINGUADE_TTS_CHANNEL=siliconflow` + Key（或华为云 SIS 的 AK/SK） | 降级链完整：ASR→浏览器识别→手动文本；TTS→真人录音→后端→浏览器合成 |
+| **线上 `asr:false` / `tts:off`** | **阻塞在凭据** | 代码与测试就绪（`tests/test_tts.py` 8 项通过）；ASR 需 `LINGUANG_ASR_BASE_URL`，TTS 需 `LINGUANG_TTS_CHANNEL=siliconflow` + Key（或华为云 SIS 的 AK/SK） | 降级链完整：ASR→浏览器识别→手动文本；TTS→真人录音→后端→浏览器合成 |
 | **错题本长页面** | **已完成（3.18.2）** | `src/modules/notebook.js`：每页 20 条 + 搜索（错题/答案/原因/模块） | `flow_v23::test_notebook_paginates_and_searches` |

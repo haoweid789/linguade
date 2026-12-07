@@ -52,10 +52,10 @@ def test_needs_and_by_ability():
 
 
 def test_wrapper_cross_refs():
-    """包装项 id 与 drill/listening 源码注释交叉引用存在。"""
-    drill = open("src/modules/drill.js", encoding="utf-8").read()
+    """包装项 id 与 special/listening 源码注释交叉引用存在（2026-11-18 drill 并入 special）。"""
+    special = open("src/modules/special.js", encoding="utf-8").read()
     listening = open("src/modules/listening.js", encoding="utf-8").read()
-    assert "select_genus" in drill and "conjugate" in drill and "select_case" in drill
+    assert "select_genus" in special and "conjugate" in special and "select_case" in special
     assert "listen_choice" in listening and "speak_shadow" in listening
 
 

@@ -1,4 +1,4 @@
-/* LinguaDE 词库 Part 2 · A1 高频动词 / 形容词 / 功能词 */
+/* Lingguang 词库 Part 2 · A1 高频动词 / 形容词 / 功能词 */
 window.LD_LEX = (window.LD_LEX || []).concat([
 ["sein", "-", "是（系动词）", "v", "A1", "Er ist seit zwei Jahren Student in Aachen.", "他在亚琛当学生已经两年了。"],
 ["haben", "-", "有", "v", "A1", "Ich habe eine Frage.", "我有一个问题。"],

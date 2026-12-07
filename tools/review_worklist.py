@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""LinguaDE · 人工复核工作清单生成器
+"""Lingguang · 人工复核工作清单生成器
 
 把「机器不能替你决定」的四类内容债变成可勾选、可复跑、可追踪的清单，
 供扩容（例句 / 人工词条 / 词形原形 / 阅读考试化改写）逐条消化：
@@ -25,12 +25,12 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "src", "data")
-MISSING = os.path.join(ROOT, "dist", "review-missing-forms.json")
+MISSING = os.path.join(ROOT, "docs", "review-missing-forms.json")
 AUDIO = os.path.join(ROOT, "dist", "content-pack-audio.json")
 SPEECH = os.path.join(ROOT, "dist", "content-pack-speech.json")
 READING = os.path.join(ROOT, "dist", "content-pack-reading.json")
 OUT_MD = os.path.join(ROOT, "docs", "review-worklist.md")
-OUT_JSON = os.path.join(ROOT, "dist", "review-worklist.json")
+OUT_JSON = os.path.join(ROOT, "docs", "review-worklist.json")
 LINE_RE = re.compile(r"^\s*(\[.*\]),?$")
 
 
@@ -107,7 +107,7 @@ def build():
     }
 
 
-MD = """# LinguaDE · 人工复核工作清单
+MD = """# Lingguang · 人工复核工作清单
 
 > 由 `python tools/review_worklist.py --write` 生成；机器只负责把债列清楚，判断留给人。
 > 每完成一项就在对应复选框打勾，复跑本工具会按最新数据重排优先级。

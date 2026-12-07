@@ -1,4 +1,4 @@
-/* LinguaDE 词库 Part 3 · A2 留德生活：餐饮 / 购物 / 医疗 / 行政 / 通讯 */
+/* Lingguang 词库 Part 3 · A2 留德生活：餐饮 / 购物 / 医疗 / 行政 / 通讯 */
 window.LD_LEX = (window.LD_LEX || []).concat([
 ["Mensa", "die", "学生食堂", "n", "A2", "Wir treffen uns in der Mensa.", "我们在食堂碰面。"],
 ["Restaurant", "das", "餐厅", "n", "A2", "Das Restaurant ist heute geschlossen.", "这家餐厅今天休息。"],

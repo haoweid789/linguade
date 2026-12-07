@@ -1,4 +1,4 @@
-# LinguaDE · 人工复核工作清单
+# Lingguang · 人工复核工作清单
 
 > 由 `python tools/review_worklist.py --write` 生成；机器只负责把债列清楚，判断留给人。
 > 每完成一项就在对应复选框打勾，复跑本工具会按最新数据重排优先级。

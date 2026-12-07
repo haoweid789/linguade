@@ -18,7 +18,7 @@ def test_interview_page(page):
 
 
 def test_drill_page(page):
-    goto(page, "drill")
+    goto(page, "special")
     assert len(view_html(page)) > 150
 
 

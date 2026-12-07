@@ -15,9 +15,10 @@ from .security import require_admin
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 EDITABLE = ("llm_base_url", "llm_api_key", "llm_model", "llm_api_style", "llm_api_version",
+            "vision_base_url", "vision_api_key", "vision_model", "vision_api_style", "vision_api_version",
             "asr_base_url", "asr_api_key",
             "ocr_base_url", "ocr_project_id", "ocr_ak", "ocr_sk")
-SECRETS = ("llm_api_key", "asr_api_key", "ocr_ak", "ocr_sk")
+SECRETS = ("llm_api_key", "vision_api_key", "asr_api_key", "ocr_ak", "ocr_sk")
 
 
 async def get_db():
@@ -36,6 +37,7 @@ def _active() -> dict:
     return {
         "llm": bool(settings.llm_base_url and settings.llm_api_key),
         "llm_style": settings.llm_api_style,
+        "vision": llm.channel_ready("vision"),
         "asr": bool(settings.asr_base_url),
         "ocr_hw": ocr_ready(),
     }
@@ -59,6 +61,12 @@ async def read_settings(request: Request, db: AsyncSession = Depends(get_db)):
         "llm_model": settings.llm_model,
         "llm_api_style": settings.llm_api_style,
         "llm_api_version": settings.llm_api_version,
+        "vision_base_url": settings.vision_base_url,
+        "vision_api_key": _mask(settings.vision_api_key),
+        "vision_key_set": bool(settings.vision_api_key),
+        "vision_model": settings.vision_model,
+        "vision_api_style": settings.vision_api_style,
+        "vision_api_version": settings.vision_api_version,
         "asr_base_url": settings.asr_base_url,
         "asr_api_key": _mask(settings.asr_api_key),
         "asr_key_set": bool(settings.asr_api_key),
@@ -81,6 +89,8 @@ async def write_settings(payload: dict, request: Request, db: AsyncSession = Dep
         value = str(payload[key] or "").strip()
         if key in SECRETS and not value:
             continue  # 留空表示不修改，避免把已保存的密钥清掉
+        if key in SECRETS and ("•" in value or value.startswith("•")):
+            continue  # 2026-11-18 修复 M13：掩码串回传时不得覆盖真实密钥
         changed[key] = value
     if not changed:
         raise HTTPException(400, "没有需要保存的配置")
@@ -101,3 +111,14 @@ async def test_llm(request: Request, db: AsyncSession = Depends(get_db)):
     """真实调用一次大模型，返回可诊断的结果；密钥不出后端。"""
     await require_admin(request, db)
     return await llm.test_connection()
+
+
+@router.post("/vision-test")
+async def test_vision(request: Request, db: AsyncSession = Depends(get_db)):
+    """真实调用一次视觉模型（附 1x1 占位图），验证它确实接受 image_url。
+
+    与 /llm-test 分开：纯文本模型能通过文本连通性测试，却在拍照时失败——
+    只有真的送一张图，才能在管理端当场确认「这个模型能看图」。
+    """
+    await require_admin(request, db)
+    return await llm.test_connection(channel="vision")

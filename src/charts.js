@@ -1,4 +1,4 @@
-/* LinguaDE · 轻量 SVG 图表（无外部依赖，离线可用） */
+/* Lingguang · 轻量 SVG 图表（无外部依赖，离线可用） */
 (function () {
   const NS = "http://www.w3.org/2000/svg";
   const el = (n, attrs, children) => {
@@ -16,7 +16,8 @@
   function line(elHost, data, opt) {
     opt = opt || {};
     const W = opt.w || 520, H = opt.h || 180, pad = { l: 34, r: 12, t: 14, b: 24 };
-    const vals = data.map(d => d.v);
+    /* v 为 null 表示当天无数据：不画点、断开折线，而不是当成 0 画出一个假暴跌 */
+    const vals = data.map(d => d.v).filter(v => v != null && Number.isFinite(+v));
     const max = Math.max(100, ...vals), min = 0;
     const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
     const x = i => pad.l + (data.length === 1 ? iw / 2 : i * iw / (data.length - 1));
@@ -30,11 +31,23 @@
       svg.appendChild(txt(pad.l - 6, yy + 3, Math.round(v), { "text-anchor": "end", opacity: .55 }));
     }
     if (vals.length) {
-      const pts = data.map((d, i) => `${x(i)},${y(d.v)}`).join(" ");
-      svg.appendChild(el("polyline", { points: pts, fill: "none", stroke: "var(--brand)", "stroke-width": 2, "stroke-linejoin": "round" }));
-      const area = `${pad.l},${pad.t + ih} ${pts} ${x(data.length - 1)},${pad.t + ih}`;
-      svg.appendChild(el("polygon", { points: area, fill: "var(--brand)", opacity: .1, stroke: "none" }));
-      data.forEach((d, i) => svg.appendChild(el("circle", { cx: x(i), cy: y(d.v), r: 3, fill: "var(--brand)" })));
+      const has = d => d.v != null && Number.isFinite(+d.v);
+      const runs = [];
+      let cur = [];
+      data.forEach((d, i) => {
+        if (has(d)) cur.push(i);
+        else if (cur.length) { runs.push(cur); cur = []; }
+      });
+      if (cur.length) runs.push(cur);
+      runs.forEach(run => {
+        const pts = run.map(i => `${x(i)},${y(data[i].v)}`).join(" ");
+        if (run.length > 1) {
+          svg.appendChild(el("polyline", { points: pts, fill: "none", stroke: "var(--brand)", "stroke-width": 2, "stroke-linejoin": "round" }));
+          const area = `${x(run[0])},${pad.t + ih} ${pts} ${x(run[run.length - 1])},${pad.t + ih}`;
+          svg.appendChild(el("polygon", { points: area, fill: "var(--brand)", opacity: .1, stroke: "none" }));
+        }
+      });
+      data.forEach((d, i) => { if (has(d)) svg.appendChild(el("circle", { cx: x(i), cy: y(d.v), r: 3, fill: "var(--brand)" })); });
     } else {
       svg.appendChild(txt(W / 2, H / 2, "暂无数据", { "text-anchor": "middle", opacity: .5 }));
     }

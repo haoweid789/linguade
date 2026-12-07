@@ -3,31 +3,20 @@
 import hashlib
 import json
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import JSONResponse, StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import cache, llm, asr
-from .auth import get_db
 from .config import settings
-from .schemas import (ChatTurn, CorrectReq, InterviewEvalReq, TranslateReq,
-                      InitialAssessmentIn, RecommendIn, SaveIn, ReportIn)
-from .security import account_from_request, accounts_exist, consume_ai_quota
-
-
-async def ai_quota_guard(request: Request, db: AsyncSession = Depends(get_db)):
-    if not await accounts_exist(db):
-        return None
-    acc = await account_from_request(request, db)
-    if not acc:
-        raise HTTPException(401, "请先登录")
-    allowed, message = consume_ai_quota(acc.open_id, settings.ai_daily_limit, settings.ai_minute_limit)
-    if not allowed:
-        raise HTTPException(429, message)
-    return acc
+from .schemas import ChatTurn, CorrectReq, InterviewEvalReq, TranslateReq
+from .errors import http_detail, public_detail
+from .quotas import ai_quota_guard
 
 
 router = APIRouter(prefix="/api/ai", tags=["ai"], dependencies=[Depends(ai_quota_guard)])
+
+# 语音上传上限（2026-11-18）：前端最长录音约 30 秒，20 MB 足够留余量
+MAX_AUDIO_BYTES = 20 * 1024 * 1024
 
 
 @router.post("/ping")
@@ -53,7 +42,7 @@ async def correct(req: CorrectReq):
         await cache.set(key, out, 3600)
         return out
     except Exception as e:  # LLM 故障时降级
-        return JSONResponse({"source": "fallback", "issues": [], "message": str(e)},
+        return JSONResponse({"source": "fallback", "issues": [], "message": public_detail(e, "大模型调用失败，已回落本地规则")},
                             status_code=200)
 
 
@@ -77,7 +66,7 @@ async def translate(req: TranslateReq):
         await cache.set(key, out, 86400)
         return out
     except Exception as e:
-        raise HTTPException(502, f"翻译失败：{e}")
+        raise HTTPException(*http_detail(e, "翻译失败", 502))
 
 
 @router.post("/chat")
@@ -85,14 +74,18 @@ async def chat(turn: ChatTurn):
     if not settings.llm_base_url:
         raise HTTPException(501, "后端未配置大模型，请在前端使用本地对话引擎")
     sys_prompt = _compose_prompt(turn.scene_id, turn.persona)
-    messages = [{"role": "system", "content": sys_prompt}] + turn.history[-8:] + \
+    # M12：客户端可伪造 system/assistant 消息做提示注入。只放行 user/assistant 的 content。
+    safe_history = [{"role": h["role"], "content": str(h.get("content", ""))[:4000]}
+                    for h in (turn.history or [])[-8:]
+                    if isinstance(h, dict) and h.get("role") in ("user", "assistant")]
+    messages = [{"role": "system", "content": sys_prompt}] + safe_history + \
                [{"role": "user", "content": turn.text}]
     try:
         txt = await llm.chat(messages, temperature=0.8,
                              cache_key=None)
         return {"reply": txt}
     except Exception as e:
-        raise HTTPException(502, f"大模型调用失败：{e}")
+        raise HTTPException(*http_detail(e, "大模型调用失败", 502))
 
 
 @router.post("/chat/stream")
@@ -101,7 +94,10 @@ async def chat_stream(turn: ChatTurn):
     if not settings.llm_base_url:
         raise HTTPException(501, "后端未配置大模型，请在前端使用本地对话引擎")
     sys_prompt = _compose_prompt(turn.scene_id, turn.persona)
-    messages = [{"role": "system", "content": sys_prompt}] + turn.history[-8:] + \
+    safe_history = [{"role": h["role"], "content": str(h.get("content", ""))[:4000]}
+                    for h in (turn.history or [])[-8:]
+                    if isinstance(h, dict) and h.get("role") in ("user", "assistant")]
+    messages = [{"role": "system", "content": sys_prompt}] + safe_history + \
                [{"role": "user", "content": turn.text}]
 
     async def gen():
@@ -109,7 +105,8 @@ async def chat_stream(turn: ChatTurn):
             async for chunk in llm.chat_stream(messages, temperature=0.8):
                 yield "data: " + json.dumps({"delta": chunk}, ensure_ascii=False) + "\n\n"
         except Exception as e:  # 流中断时把错误也作为一条事件送出，前端据此降级
-            yield "data: " + json.dumps({"error": str(e)}, ensure_ascii=False) + "\n\n"
+            yield "data: " + json.dumps({"error": public_detail(e, "对话中断")},
+                                        ensure_ascii=False) + "\n\n"
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(gen(), media_type="text/event-stream")
@@ -118,7 +115,11 @@ async def chat_stream(turn: ChatTurn):
 @router.post("/speech/transcribe")
 async def speech_transcribe(file: UploadFile = File(...)):
     """Whisper 转写（昇腾部署）。返回文本后由前端完成三维评分。"""
-    data = await file.read()
+    # 2026-11-18 修复 H2：语音上传此前完全没有大小上限，且随后还会 base64（再放大 4/3）。
+    data = await file.read(MAX_AUDIO_BYTES + 1)
+    if len(data) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, "音频过大（%.1f MB），请分段上传"
+                            % (len(data) / 1048576.0))
     try:
         out = await asr.transcribe(data, fmt=(file.filename or "a.webm").split(".")[-1])
         return out
@@ -143,7 +144,7 @@ async def interview_evaluate(req: InterviewEvalReq):
         parsed = _safe_json(txt)
         return parsed if isinstance(parsed, dict) else {"total": 0}
     except Exception as e:
-        raise HTTPException(502, f"评估失败：{e}")
+        raise HTTPException(*http_detail(e, "面试评估失败", 502))
 
 
 def _safe_json(txt: str):
@@ -182,68 +183,3 @@ def _compose_prompt(scene_id: str, persona: str = "") -> str:
     base = SCENE_PROMPTS.get(scene_id, SCENE_PROMPTS["aps"])
     extra = PERSONA_PROMPTS.get((persona or "").strip(), "")
     return base + ("\n" + extra if extra else "")
-
-
-# ---------- B5 AI 练习契约（aiPractice 5 端点） ----------
-# 契约对齐小站 aiPractice：initial-assessment → recommend → session(前端组装) → save → report。
-# 服务端只组「考点清单」（skill 键 + 题型 id）；题目内容由前端按 skill 从词库取。
-# 题型注册表镜像（与 src/core/exercise.js 交叉引用；改一处需同步另一处）：
-#   select_genus/conjugate/select_case/translate_de_zh/translate_zh_de/listen_choice/
-#   listen_gap/listen_full/listen_dialog/speak_repeat/speak_shadow/word_recall/
-#   match_pairs/spell_word/read_cloze/read_comprehension/write_sentence/char_trace/
-#   article_table/quick_quiz
-
-SKILL_POOL = {
-    "assessment": ["v:Haus", "v:Zeit", "art:der", "verb:sein", "prep:in", "gender:Kind", "v:Arbeit", "v:Jahr"],
-    "vocab": ["v:{w}"], "grammar": ["art:{w}", "verb:{w}", "prep:{w}", "gender:{w}"],
-    "listening": ["hear:{w}"], "mixed": ["v:{w}", "art:{w}", "hear:{w}"],
-}
-
-
-def _draw_skills(kind: str, count: int, seed: int, weak: list[dict]) -> list[dict]:
-    """确定性抽考点：assessment 按 seed 轮转；recommend 按弱点 acc 升序。"""
-    items = []
-    if kind == "recommend" and weak:
-        ranked = sorted(weak, key=lambda x: float(x.get("acc", 100)))[:count]
-        for w in ranked:
-            items.append({"skill": w.get("key", ""), "type": "word_recall", "acc": w.get("acc", 0)})
-        return items
-    pool = SKILL_POOL.get(kind, SKILL_POOL["assessment"])
-    for i in range(count):
-        items.append({"skill": pool[(seed + i) % len(pool)], "type": "word_recall", "acc": None})
-    return items
-
-
-@router.post("/practice/initial-assessment")
-async def initial_assessment(req: InitialAssessmentIn):
-    """诊断出题：返回考点清单（确定性 mock；配置 LLM 不改变此端点形状）。"""
-    return {"source": "mock", "seed": req.seed,
-            "items": _draw_skills("assessment", req.count, req.seed, [])}
-
-
-@router.post("/practice/recommend")
-async def recommend(req: RecommendIn):
-    """弱点推荐：按 acc 升序取考点。"""
-    return {"source": "mock",
-            "items": _draw_skills("recommend", req.count, 0, req.weakPoints)}
-
-
-@router.post("/practice/save")
-async def save(req: SaveIn):
-    """作答保存 + 客观题判分（前端传 items 含正确答案由前端判；此处只汇总统计与降级标记）。"""
-    total = len(req.items)
-    graded = sum(1 for it in req.items if it.answer)
-    subjective = [it.id for it in req.items if it.type == "write_sentence"]
-    out = {"sessionId": req.sessionId, "total": total, "answered": graded,
-           "subjective": subjective, "graded": graded > 0}
-    if subjective and not settings.llm_base_url:
-        out["llmGrade"] = {"graded": False, "reason": "no-llm"}
-    return out
-
-
-@router.post("/practice/report")
-async def report(req: ReportIn):
-    """报告：模板化汇总（无 LLM 也返回基础统计结构；LLM 增强留下一批次）。"""
-    return {"sessionId": req.sessionId, "template": True,
-            "sections": ["accuracy", "speed", "weakness-update"],
-            "advice": "基于本次作答的模板化建议（LLM 增强通道未配置）" if not settings.llm_base_url else "LLM 报告通道就绪"}

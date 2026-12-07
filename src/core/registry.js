@@ -1,4 +1,4 @@
-/* LinguaDE · 模块注册表
+/* Lingguang · 模块注册表
  * 模块经 LD.define(name, spec) 注册，spec 自带元数据（group/icon/label/priority/order/ds）。
  * 导航、首页与一致性校验统统据此生成 —— 新增模块只需写「一个模块文件」，无需再改别处。
  */
@@ -10,11 +10,11 @@
   const GROUPS = ["学习闭环", "沉淀与复盘", "智能内核", "场景实战"];
 
   function define(name, spec) {
-    if (LD.Modules[name]) console.warn("[LinguaDE] 模块重复注册：", name);
+    if (LD.Modules[name]) console.warn("[Lingguang] 模块重复注册：", name);
     if (!spec || typeof spec.render !== "function") {
-      console.warn("[LinguaDE] 模块缺少 render(host, ctx)：", name);
+      console.warn("[Lingguang] 模块缺少 render(host, ctx)：", name);
     }
-    if (spec && !spec.group) console.warn("[LinguaDE] 模块缺少元数据 group：", name);
+    if (spec && !spec.group) console.warn("[Lingguang] 模块缺少元数据 group：", name);
     LD.Modules[name] = spec;
     return spec;
   }

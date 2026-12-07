@@ -1,9 +1,9 @@
-"""LinguaDE · flow_v36：3.25.0 学情分析合并薄弱表 + 移除「更多工具」+ 直达错题本/专项训练
+"""Lingguang · flow_v36：3.25.0 学情分析合并薄弱表 + 移除「更多工具」+ 直达错题本/专项训练
 
 M1 合并表两段渲染；「能力诊断」分类被剔除
 M2 分类行「看错题」→ 错题本场景筛选预设生效
 M3 知识点行「看错题」（g:）→ 错题本按错误类型组卷预设生效
-M4 知识点行「专项训练 · 冠词性别」（art:）→ 专项训练预选题型
+M4 知识点行「专项训练 · 冠词性别」（art:）→ 专项训练·翻译页签·语法专项预选冠词性别
 M5 首页与导航不再出现「更多工具」；被移出导航的模块仍路由可达
 """
 
@@ -71,14 +71,15 @@ def test_skill_row_links_notebook_type(page):
 
 
 def test_drill_row_presets_type(page):
-    """M4：art: 知识点行「专项训练 · 冠词性别」→ 专项训练预选题型"""
+    """M4：art: 知识点行「专项训练 · 冠词性别」→ 专项训练（翻译页签·语法专项）预选冠词性别"""
     _seed_weak(page)
     _go(page, "analytics")
     page.locator("#weakMerged [data-drill]").first.click()
     page.wait_for_timeout(450)
     active = page.locator(".scenes .scene-chip.active")
-    assert active.count() == 1, "应恰好一个激活的题型"
-    assert "冠词性别" in active.first.inner_text(), "题型应预选为冠词性别：%r" % active.first.inner_text()
+    texts = [active.nth(i).inner_text() for i in range(active.count())]
+    # 专项页有三层 chips（技能页签 / 翻译子块 / 语法题型），预选生效体现为其中一格是「冠词性别」
+    assert any("冠词性别" in t for t in texts), "题型应预选为冠词性别：%r" % texts
     assert "冠词性别 · 规则要点" in page.locator("#view").inner_text(), "规则要点卡未随预选切换"
 
 

@@ -92,8 +92,13 @@
   };
 
   let mode = "choice", stack = [], i = 0, rate = 0.9, right = 0, wrong = 0, cur = null, finished = false, recHandle = null, recStarted = 0, activeAudio = null, taskApplied = "", roundSaved = false;
+  let audioToken = 0, questionToken = 0, renderToken = 0;
+  let activeRecognition = null;
   let remoteAudioAssets = [];
   let shadowLevel = "pause", showText = false;
+  /* 被专项训练嵌入时，浏览器当前路由是嵌入方（special），不是 listening。
+     ROUTE 收口必须认这个路由，否则渲染完立刻把本轮 token 作废，内嵌页所有按钮都会失效。 */
+  let embeddedRoute = "";
 
   const hasZh = x => !!(x && x.zh && String(x.zh).trim());
 
@@ -108,18 +113,29 @@
   }
 
   function playPrompt(item, speed) {
+    const token = ++audioToken;
     if (activeAudio) { try { activeAudio.pause(); } catch (e) { /* 已停止 */ } activeAudio = null; }
     if (window.LD.UI && window.LD.UI.pauseAllAudio) window.LD.UI.pauseAllAudio();
     if (item && /^https?:$/.test(location.protocol)) {
       /* 三级回落：Tatoeba 实人录音 → 后端 TTS 合成 → 浏览器语音合成 */
       return Promise.resolve(item.audioUrl || window.LD.Backend.tts(item.de)).then(url => {
+        if (token !== audioToken) return;
         if (!url) return window.LD.SpeechUtil.say(item.de, speed || 1);
         const audio = new Audio(url);
         if (window.LD.UI && window.LD.UI.registerAudio) window.LD.UI.registerAudio(audio);
-        const stopToSpeech = () => { if (activeAudio === audio) activeAudio = null; window.LD.SpeechUtil.say(item.de, speed || 1); };
+        const stopToSpeech = () => {
+          if (token !== audioToken) return;
+          if (activeAudio === audio) activeAudio = null;
+          window.LD.SpeechUtil.say(item.de, speed || 1);
+        };
         audio.playbackRate = Math.max(0.5, Math.min(1.25, speed || 1));
         activeAudio = audio;
-        audio.onerror = () => { if (activeAudio === audio) activeAudio = null; toast("在线发音暂时无法加载，改用系统语音合成。", "info"); stopToSpeech(); };
+        audio.onerror = () => {
+          if (token !== audioToken) return;
+          if (activeAudio === audio) activeAudio = null;
+          toast("在线发音暂时无法加载，改用系统语音合成。", "info");
+          stopToSpeech();
+        };
         audio.onended = () => { if (activeAudio === audio) activeAudio = null; };
         audio.play().catch(stopToSpeech);
       });
@@ -131,37 +147,114 @@
     const licenseUrl = /CC BY 4(?:\.0)?/i.test(license) ? "https://creativecommons.org/licenses/by/4.0/"
       : /CC BY 2\.0 FR/i.test(license) ? "https://creativecommons.org/licenses/by/2.0/fr/"
       : /CC BY-SA 4(?:\.0)?/i.test(license) ? "https://creativecommons.org/licenses/by-sa/4.0/" : "";
-    return item && item.audioUrl ? `<div class="hint" style="margin:6px 0 0">实人录音 · Tatoeba · ${licenseUrl ? `<a href="${licenseUrl}" target="_blank" rel="noopener noreferrer">${esc2(license)}</a>` : esc2(license)} · ${esc2(item.attribution || "贡献者署名见来源")}${item.sourceUrl ? ` · <a href="${esc2(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">原句与授权</a>` : ""}</div>` : "";
+    return item && item.audioUrl ? `<div class="hint" style="margin:6px 0 0">实人录音 · Tatoeba · ${licenseUrl ? `<a href="${esc2((window.LD.UI && LD.UI.safeUrl ? LD.UI.safeUrl(licenseUrl) : "about:blank"))}" target="_blank" rel="noopener noreferrer">${esc2(license)}</a>` : esc2(license)} · ${esc2(item.attribution || "贡献者署名见来源")}${item.sourceUrl ? ` · <a href="${esc2((window.LD.UI && LD.UI.safeUrl ? LD.UI.safeUrl(item.sourceUrl) : "about:blank"))}" target="_blank" rel="noopener noreferrer">原句与授权</a>` : ""}</div>` : "";
   }
-  function recordAndScore(st, host, ctx, kind) {
+  function contextCurrent(host, st, render, question) {
+    return render === renderToken && question === questionToken && host.isConnected && host.contains(st);
+  }
+
+  function releaseRecorder(h) {
+    if (!h) return;
+    try { h.rec.stop(); } catch (e) { /* 已停止 */ }
+    if (h.stream && typeof h.stream.getTracks === "function") {
+      h.stream.getTracks().forEach(track => { try { track.stop(); } catch (e) { /* 已停止 */ } });
+    }
+  }
+
+  /* 录音句柄与浏览器原生识别实例都必须在离开路由时收口，
+     否则麦克风会在其它页面继续工作，迟到的转写又会写回已卸载的题面。 */
+  function releaseActiveRecording() {
+    if (recHandle) { releaseRecorder(recHandle); recHandle = null; }
+    if (activeRecognition) {
+      try { activeRecognition.stop(); } catch (e) { /* 已停止 */ }
+      activeRecognition = null;
+    }
+  }
+
+  /* 路由离开时统一作废旧回调：render/question/audio 三者任一变化都会让
+     contextCurrent 与 playPrompt 的 token 校验失败，避免跨页发声或计分。 */
+  function invalidateForRoute() {
+    renderToken++;
+    questionToken++;
+    audioToken++;
+    releaseActiveRecording();
+    if (activeAudio) {
+      try { activeAudio.pause(); } catch (e) { /* 已停止 */ }
+      activeAudio = null;
+    }
+  }
+
+  /* ROUTE 监听按模块只在 LD 上挂一次：标志放在 LD 而非 IIFE 局部变量，
+     模块被重复求值时不会重复注册，避免同一次切页被处理两次。 */
+  function bindRouteCleanup() {
+    const LD = window.LD;
+    if (!LD || LD.__listeningRouteCleanupBound || !LD.bus || !LD.EVENTS) return;
+    LD.__listeningRouteCleanupBound = true;
+    LD.bus.on(LD.EVENTS.ROUTE, e => {
+      const route = e && e.detail && e.detail.route;
+      if (route === "listening") return;
+      if (embeddedRoute && route === embeddedRoute) return;
+      invalidateForRoute();
+    });
+  }
+
+  function scheduleAutoplay(host, st, render, question, fn) {
+    const connected = host.isConnected;
+    setTimeout(() => {
+      if (connected && contextCurrent(host, st, render, question)) fn();
+    }, 400);
+  }
+
+  function recordAndScore(st, host, ctx, kind, render, question) {
+    const current = () => contextCurrent(host, st, render, question);
+    if (!current()) return;
     const grade = kind === "shadow" ? gradeShadow : gradeRepeat;
     if (recHandle) {
       const h = recHandle; recHandle = null;
       st.querySelector("#hint").textContent = "正在转写……";
       window.LD.ASR.stopAndTranscribe(h).then(r => {
+        if (!current()) return;
         const text = String(r.text || "").trim();
         st.querySelector("#rec").classList.remove("recording");
         if (text) { st.querySelector("#rIn").value = text; grade(st, host, ctx, text, Date.now() - recStarted); }
         else toast("没有识别到语音，请重试或手动输入", "err");
-      }).catch(e => { st.querySelector("#rec").classList.remove("recording"); toast("转写失败：" + e.message, "err"); });
+      }).catch(e => {
+        if (!current()) return;
+        st.querySelector("#rec").classList.remove("recording");
+        toast("转写失败：" + e.message, "err");
+      });
       return;
     }
     if (window.LD.ASR && LD.ASR.canRecord()) {
       window.LD.ASR.createRecorder().then(h => {
+        if (!current()) { releaseRecorder(h); return; }
         recHandle = h; recStarted = Date.now(); h.rec.start();
         st.querySelector("#rec").classList.add("recording");
         st.querySelector("#hint").textContent = "正在录音（Whisper 转写）；再次点击结束";
-        setTimeout(() => { if (recHandle === h) recordAndScore(st, host, ctx, kind); }, 20000);
-      }).catch(e => toast("无法访问麦克风：" + e.message, "err"));
+        setTimeout(() => { if (current()) recordAndScore(st, host, ctx, kind, render, question); }, 20000);
+      }).catch(e => { if (current()) toast("无法访问麦克风：" + e.message, "err"); });
       return;
     }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { toast("当前浏览器没有内置语音识别。连接 Whisper 转写服务，或手动输入朗读文本。", "info"); st.querySelector("#rIn").focus(); return; }
     const rec = new SR(); rec.lang = "de-DE"; rec.continuous = kind === "shadow"; rec.interimResults = true;
+    activeRecognition = rec;
     let acc = "", t0 = Date.now();
-    rec.onresult = ev => { for (let k = ev.resultIndex; k < ev.results.length; k++) if (ev.results[k].isFinal) acc += ev.results[k][0].transcript + " "; st.querySelector("#rIn").value = acc.trim(); };
-    rec.onend = () => { st.querySelector("#rec").classList.remove("recording"); if (acc.trim()) grade(st, host, ctx, acc.trim(), Date.now() - t0); };
-    rec.onerror = e => toast("识别失败：" + e.error, "err");
+    rec.onresult = ev => {
+      if (!current()) return;
+      for (let k = ev.resultIndex; k < ev.results.length; k++) if (ev.results[k].isFinal) acc += ev.results[k][0].transcript + " ";
+      st.querySelector("#rIn").value = acc.trim();
+    };
+    rec.onend = () => {
+      if (activeRecognition === rec) activeRecognition = null;
+      if (!current()) return;
+      st.querySelector("#rec").classList.remove("recording");
+      if (acc.trim()) grade(st, host, ctx, acc.trim(), Date.now() - t0);
+    };
+    rec.onerror = e => {
+      if (activeRecognition === rec) activeRecognition = null;
+      if (current()) toast("识别失败：" + e.error, "err");
+    };
     rec.start(); st.querySelector("#rec").classList.add("recording"); st.querySelector("#hint").textContent = "正在聆听……再次点击结束";
   }
 
@@ -190,16 +283,22 @@
 
   /* 顺序播放一段对话：onend 链式衔接，逐句显示文稿 */
   function playDialogue(dlg, st, onDone) {
+    /* 对话链依赖 speechSynthesis 的 onend 逐句推进；离开路由后 cancel() 触发的
+       onend 也必须停下，否则下一句会在别的页面继续播出。 */
+    const guardRender = renderToken, guardQuestion = questionToken;
+    const stale = () => guardRender !== renderToken || guardQuestion !== questionToken;
     const spk = pickSpeakers();
     const box = st.querySelector("#dlgTurns");
     let k = 0;
     const hint = st.querySelector("#dlgHint");
     const step = () => {
+      if (stale()) return;
       if (k >= dlg.turns.length) { if (hint) hint.textContent = "播放完毕，请作答"; if (onDone) onDone(); return; }
       const t = dlg.turns[k];
       if (hint) hint.textContent = `播放中 ${k + 1} / ${dlg.turns.length} 句…`;
       window.LD.SpeechUtil.say(t.de, rate, Object.assign({
         onend: () => {
+          if (stale()) return;
           if (box) {
             box.insertAdjacentHTML("beforeend",
               `<div class="wl-ctx" data-wctx="${window.LD.WordLink ? LD.WordLink.attr(t.de.slice(0, 120)) : ""}" style="padding:6px 0;border-bottom:1px solid var(--line-soft)"><b style="color:${t.s === "A" ? "var(--brand)" : "var(--accent)"}">${t.s}:</b> ${window.LD.WordLink ? LD.WordLink.linkHTML(t.de) : t.de}</div>`);
@@ -218,7 +317,11 @@
     title: "听力训练",
     desc: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读六题型",
     render(host, ctx) {
-      window.LD.Store.visit("listening");
+      bindRouteCleanup();
+      embeddedRoute = ctx && ctx.embedded ? String(ctx.route || "special") : "";
+      renderToken++;
+      releaseActiveRecording();
+      audioToken++;
       const taskCtx = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("listening") : null;
       const saved = taskCtx && taskCtx.data && taskCtx.data.listening;
       if (taskCtx && taskApplied !== taskCtx.taskId) {
@@ -249,7 +352,9 @@
       const locked = !!taskCtx;
       host.innerHTML = `
         <div class="page-head"><h1>听力训练</h1>
-          <p>优先使用已授权真人录音；其他练习由浏览器德语语音合成生成，可离线使用。${supported ? "" : " · <span class='tag tag-warn'>当前浏览器不支持语音合成</span>"}</p></div>
+          <p>优先使用已授权真人录音；其他练习由浏览器德语语音合成生成，可离线使用。${supported ? "" : " · <span class='tag tag-warn'>当前浏览器不支持语音合成</span>"}</p>  <div class="btn-row" style="margin-top:8px">
+            <button type="button" class="btn btn-sm" data-chat-preset="">去对话室练口语</button>
+          </div></div>
         ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(taskCtx) : ""}
         <div class="hint" style="margin:-6px 0 14px">想听简明新闻？<a href="https://www.nachrichtenleicht.de/" target="_blank" rel="noopener noreferrer">前往 Nachrichtenleicht 官网收听</a>。网站音频在原站播放。</div>
         <div id="voiceWarn" style="display:none;margin-bottom:14px;padding:12px 14px;border-radius:10px;background:var(--danger-soft);border:1px solid var(--danger);font-size:13px;line-height:1.8">
@@ -298,15 +403,31 @@
             </div>
           </div>
         </div>`;
+      /* 这些控件直接改模块级设置并触发重绘：保留的旧控件（离开路由后点击、
+         或重绘前的连击）不得改写当前 render 的状态。 */
+      const render = renderToken;
+      const controlCurrent = el => render === renderToken && el.isConnected && host.isConnected && host.contains(el);
       [...host.querySelectorAll("[data-m]")].forEach(c => c.onclick = () => {
+        if (!controlCurrent(c)) return;
         if (taskCtx && c.dataset.m !== mode) { toast("今日任务已锁定题型；先退出计划练习再切换", "info"); return; }
         mode = c.dataset.m; ctx.go("listening");
       });
-      [...host.querySelectorAll("[data-sl]")].forEach(c => c.onclick = () => { shadowLevel = c.dataset.sl; ctx.go("listening"); });
+      [...host.querySelectorAll("[data-sl]")].forEach(c => c.onclick = () => {
+        if (!controlCurrent(c)) return;
+        shadowLevel = c.dataset.sl; ctx.go("listening");
+      });
       const st = host.querySelector("#showText");
-      if (st) st.onchange = () => { showText = st.checked; };
+      if (st) st.onchange = () => {
+        if (!controlCurrent(st) || host.querySelector("#showText") !== st) return;
+        showText = st.checked;
+      };
       const r = host.querySelector("#rate");
-      r.oninput = () => { rate = +r.value / 100; host.querySelector("#rateVal").textContent = rate.toFixed(2) + "×"; };
+      if (r) r.oninput = () => {
+        if (!controlCurrent(r) || host.querySelector("#rate") !== r) return;
+        const val = host.querySelector("#rateVal");
+        rate = +r.value / 100;
+        if (val) val.textContent = rate.toFixed(2) + "×";
+      };
       /* 语音包探测：无声包时整模块不可用，必须显式告知而非静默 */
       probeVoices().then(n => {
         const w = host.querySelector("#voiceWarn");
@@ -366,6 +487,7 @@
   }
 
   function paint(host, ctx) {
+    const token = ++questionToken;
     const st = host.querySelector("#stage");
     if (finished || i >= stack.length) return finish(st, ctx);
     cur = stack[i];
@@ -393,16 +515,19 @@
         const q = st.querySelector("#dlgQ");
         if (q) q.style.display = "block";
       });
-      setTimeout(() => playDialogue(cur, st, () => {
+      scheduleAutoplay(host, st, renderToken, token, () => playDialogue(cur, st, () => {
         const q = st.querySelector("#dlgQ");
         if (q) q.style.display = "block";
-      }), 400);
+      }));
       const oBox = st.querySelector("#opts");
       cur.opts.forEach((o, k) => {
         const b = document.createElement("div");
         b.className = "list-item"; b.style.cursor = "pointer";
         b.innerHTML = `<div class="main"><div class="t1">${String.fromCharCode(65 + k)}. ${o}</div></div>`;
-        b.onclick = () => judgeDlg(st, host, ctx, k === cur.a, `${cur.why}｜对话要点：${cur.turns.map(t => t.de).join(" ")}`, cur.id);
+        b.onclick = () => {
+          if (token !== questionToken || cur !== stack[i] || !host.isConnected || !host.contains(b)) return;
+          judgeDlg(st, host, ctx, k === cur.a, `${cur.why}｜对话要点：${cur.turns.map(t => t.de).join(" ")}`, cur.id);
+        };
         oBox.appendChild(b);
       });
 
@@ -421,11 +546,14 @@
         const b = document.createElement("div");
         b.className = "list-item"; b.style.cursor = "pointer";
         b.innerHTML = `<div class="main"><div class="t1">${o.zh}</div></div>`;
-        b.onclick = () => judge(st, host, ctx, o.zh === cur.zh, `原文：${cur.de}`, "listening");
+        b.onclick = () => {
+          if (token !== questionToken || cur !== stack[i] || !host.isConnected || !host.contains(b)) return;
+          judge(st, host, ctx, o.zh === cur.zh, `原文：${cur.de}`, "listening");
+        };
         oBox.appendChild(b);
       });
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);
-      setTimeout(() => playPrompt(cur, rate), 400);
+      scheduleAutoplay(host, st, renderToken, token, () => playPrompt(cur, rate));
 
     } else if (mode === "dictation") {
       const blanked = cur.de.replace(new RegExp("\\b" + escapeRe(cur.key) + "\\b", "i"), "________");
@@ -443,15 +571,20 @@
         </div>
         <div id="fb"></div>`;
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);
-      setTimeout(() => playPrompt(cur, rate), 400);
+      scheduleAutoplay(host, st, renderToken, token, () => playPrompt(cur, rate));
+      const input = st.querySelector("#dIn");
+      const button = st.querySelector("#dOk");
+      const current = () => token === questionToken && cur === stack[i] && host.isConnected &&
+        host.contains(st) && st.querySelector("#dIn") === input && st.querySelector("#dOk") === button;
       const submit = () => {
-        const v = st.querySelector("#dIn").value.trim();
+        if (!current()) return;
+        const v = input.value.trim();
         if (!v) return;
         const ok = v.toLowerCase() === cur.key.toLowerCase();
         judge(st, host, ctx, ok, `正确答案：${cur.key} —— 原句：${cur.de}`, "listening");
       };
-      st.querySelector("#dOk").onclick = submit;
-      st.querySelector("#dIn").addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
+      button.onclick = submit;
+      input.addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
 
     } else if (mode === "diktat") {
       /* ===== 整句听写：TestDaF 听力第三题同款 —— 听全句、键入全文、逐词对比 ===== */
@@ -475,7 +608,7 @@
         <div id="fb"></div>`;
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);
       st.querySelector("#playSlow").onclick = () => playPrompt(cur, Math.min(rate, 0.65));
-      setTimeout(() => playPrompt(cur, rate), 400);
+      scheduleAutoplay(host, st, renderToken, token, () => playPrompt(cur, rate));
       st.querySelectorAll("[data-ch]").forEach(b => b.onclick = () => {
         const ta = st.querySelector("#dFull");
         const pos = ta.selectionStart || ta.value.length;
@@ -483,14 +616,19 @@
         ta.focus();
         ta.selectionStart = ta.selectionEnd = pos + 1;
       });
+      const input = st.querySelector("#dFull");
+      const button = st.querySelector("#dOk");
+      const current = () => token === questionToken && cur === stack[i] && host.isConnected &&
+        host.contains(st) && st.querySelector("#dFull") === input && st.querySelector("#dOk") === button;
       const submitD = () => {
-        const v = st.querySelector("#dFull").value.trim();
+        if (!current()) return;
+        const v = input.value.trim();
         if (!v) { window.LD.UI.toast("先键入你听到的内容", "err"); return; }
         gradeDiktat(st, host, ctx, v);
       };
-      st.querySelector("#dOk").onclick = submitD;
+      button.onclick = submitD;
       st.querySelector("#showAns").onclick = () => {
-        st.querySelector("#dFull").value = cur.de;
+        input.value = cur.de;
         const line = st.querySelector("#ansLine");
         if (line && window.LD.WordLink) {
           line.innerHTML = `<div class="hint" style="margin:8px 0 2px">原文（点词可查）：</div>
@@ -498,7 +636,7 @@
           LD.WordLink.bind(line, { mode: "popover", module: "听力训练" });
         }
       };
-      st.querySelector("#dFull").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submitD(); });
+      input.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submitD(); });
 
     } else if (mode === "shadow") {
       /* ===== 影子跟读：盲听 → 对照原文 → 跟读 → 评分+词级差异 ===== */
@@ -533,14 +671,22 @@
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);
       st.querySelector("#playRec").onclick = () => {
         playPrompt(cur, rate);
-        startRec(st, host, ctx);
+        startRec(st, host, ctx, renderToken, token);
       };
-      setTimeout(() => { if (shadowLevel === "pause") playPrompt(cur, rate); }, 400);
-      st.querySelector("#rOk").onclick = () => {
-        const v = st.querySelector("#rIn").value.trim();
+      scheduleAutoplay(host, st, renderToken, token, () => {
+        if (shadowLevel === "pause") playPrompt(cur, rate);
+      });
+      const render = renderToken;
+      const input = st.querySelector("#rIn");
+      const button = st.querySelector("#rOk");
+      const current = () => contextCurrent(host, st, render, token) &&
+        st.querySelector("#rIn") === input && st.querySelector("#rOk") === button;
+      button.onclick = () => {
+        if (!current()) return;
+        const v = input.value.trim();
         if (v) gradeShadow(st, host, ctx, v, 8000);
       };
-      st.querySelector("#rec").onclick = () => startRec(st, host, ctx);
+      st.querySelector("#rec").onclick = () => startRec(st, host, ctx, renderToken, token);
       if (window.LD.WordLink) LD.WordLink.bind(st, { mode: "popover", module: "听力训练" });
 
     } else {
@@ -558,17 +704,24 @@
         </div>
         <div id="fb"></div>`;
       st.querySelector("#play").onclick = () => playPrompt(cur, rate);
-      setTimeout(() => playPrompt(cur, rate), 400);
-      st.querySelector("#rOk").onclick = () => {
-        const v = st.querySelector("#rIn").value.trim();
+      scheduleAutoplay(host, st, renderToken, token, () => playPrompt(cur, rate));
+      const render = renderToken;
+      const input = st.querySelector("#rIn");
+      const button = st.querySelector("#rOk");
+      const current = () => contextCurrent(host, st, render, token) &&
+        st.querySelector("#rIn") === input && st.querySelector("#rOk") === button;
+      button.onclick = () => {
+        if (!current()) return;
+        const v = input.value.trim();
         if (v) gradeRepeat(st, host, ctx, v, 8000);
       };
-      st.querySelector("#rec").onclick = () => recordAndScore(st, host, ctx, "repeat");
+      st.querySelector("#rec").onclick = () => recordAndScore(st, host, ctx, "repeat", renderToken, token);
     }
     saveRun();
   }
 
   function gradeRepeat(st, host, ctx, hyp, ms) {
+    if (st.querySelector('#next')) return;
     const res = E().scoreSpeech(cur.de, hyp, { ms, pauses: 2 });
     if (!res) return;
     window.LD.Store.logAnswer({ type: "listening", ability: "listening", ok: res.total >= 70, ms, item: cur.de, skill: "hear:" + cur.key });
@@ -577,15 +730,16 @@
       why: `复述评分 ${res.total} 分（${res.grade}）：${res.advice[0]}`
     });
     judge(st, host, ctx, res.total >= 70,
-      `评分 ${res.total} 分（${res.grade}）· 准确度 ${res.accuracy} · 流利度 ${res.fluency}｜原句：${cur.de}`, "listening");
+      `评分 ${res.total} 分（${res.grade}）· 准确度 ${res.accuracy} · 流利度 ${res.fluency}｜原句：${cur.de}`, "listening", false);
   }
 
   /* ===== 影子跟读：录音 + 评分 + 词级差异 ===== */
-  function startRec(st, host, ctx) {
-    recordAndScore(st, host, ctx, "shadow");
+  function startRec(st, host, ctx, render, question) {
+    recordAndScore(st, host, ctx, "shadow", render, question);
   }
 
   function gradeShadow(st, host, ctx, hyp, ms) {
+    if (st.querySelector('#next')) return;
     const res = E().scoreSpeech(cur.de, hyp, { ms, pauses: 2 });
     if (!res) return;
     window.LD.Store.logAnswer({ type: "listening", ability: "listening", ok: res.total >= 70, ms, item: cur.de, skill: "hear:" + cur.key });
@@ -614,7 +768,8 @@
         <button class="btn" id="again">再听一遍</button>
         <button class="btn" id="reRec">重新跟读</button>
       </div>`;
-    st.querySelector("#next").onclick = () => { i++; paint(host, ctx); paintBoard(host); };
+    const next = st.querySelector("#next");
+    next.onclick = e => { if (!e || e.detail <= 1) nextQuestion(host, ctx, next); };
     st.querySelector("#again").onclick = () => playPrompt(cur, rate);
     st.querySelector("#reRec").onclick = () => paint(host, ctx);
     paintBoard(host);
@@ -622,6 +777,7 @@
 
   /* ===== 整句听写：词级对比 + 准确率评分 ===== */
   function gradeDiktat(st, host, ctx, hyp) {
+    if (st.querySelector('#next')) return;
     const norm = t => (t || "").toLowerCase().replace(/[.,!?;:"„“”]/g, "").replace(/\s+/g, " ").trim();
     const A = norm(cur.de).split(" ").filter(Boolean);
     const B = norm(hyp).split(" ").filter(Boolean);
@@ -654,7 +810,8 @@
         <button class="btn" id="again">再听一遍</button>
         <button class="btn" id="retry">重写本句</button>
       </div>`;
-    st.querySelector("#next").onclick = () => { i++; paint(host, ctx); paintBoard(host); };
+    const next = st.querySelector("#next");
+    next.onclick = e => { if (!e || e.detail <= 1) nextQuestion(host, ctx, next); };
     st.querySelector("#again").onclick = () => playPrompt(cur, rate);
     st.querySelector("#retry").onclick = () => paint(host, ctx);
     paintBoard(host);
@@ -684,6 +841,7 @@
 
   /* 双人对话判题：错题沉淀带完整对话原文，便于复盘 */
   function judgeDlg(st, host, ctx, ok, whyText, itemId) {
+    if (st.querySelector('#next')) return;
     right += ok ? 1 : 0; wrong += ok ? 0 : 1;
     window.LD.Store.logAnswer({ type: "listening", ability: "listening", ok, ms: 30000, item: cur.scene, skill: "hear:dialog:" + (itemId || "") });
     if (!ok) window.LD.Store.addWrong({
@@ -700,15 +858,19 @@
         <button class="btn btn-primary" id="next">下一题</button>
         <button class="btn" id="again">重听本段对话</button>
       </div>`;
-    st.querySelector("#next").onclick = () => { i++; paint(host, ctx); paintBoard(host); };
+    const next = st.querySelector("#next");
+    next.onclick = e => { if (!e || e.detail <= 1) nextQuestion(host, ctx, next); };
     st.querySelector("#again").onclick = () => paint(host, ctx);
     paintBoard(host);
   }
 
-  function judge(st, host, ctx, ok, whyText, ability) {
+  function judge(st, host, ctx, ok, whyText, ability, record = true) {
+    if (st.querySelector('#next')) return;
     right += ok ? 1 : 0; wrong += ok ? 0 : 1;
-    window.LD.Store.logAnswer({ type: ability || "listening", ability: ability === "listening" ? "listening" : "listening", ok, ms: 9000, item: cur.de, skill: "hear:" + cur.key });
-    if (!ok) window.LD.Store.addWrong({ module: "听力训练", type: MODES[mode].nm, wrong: cur.zh, right: whyText, source: cur.de, why: "听力题未答对，建议反复精听原句" });
+    if (record) {
+      window.LD.Store.logAnswer({ type: ability || "listening", ability: "listening", ok, ms: 9000, item: cur.de, skill: "hear:" + cur.key });
+      if (!ok) window.LD.Store.addWrong({ module: "听力训练", type: MODES[mode].nm, wrong: cur.zh, right: whyText, source: cur.de, why: "听力题未答对，建议反复精听原句" });
+    }
     st.querySelector("#fb").innerHTML = `
       <div class="corr-item" style="margin-top:14px"><div class="row">
         <span class="${ok ? "badge-v" : "badge-x"}">${ok ? "✓" : "✕"}</span>
@@ -719,8 +881,17 @@
         <button class="btn btn-primary" id="next">下一题</button>
         <button class="btn" id="again">再听一遍</button>
       </div>`;
-    st.querySelector("#next").onclick = () => { i++; paint(host, ctx); paintBoard(host); };
+    const next = st.querySelector("#next");
+    next.onclick = e => { if (!e || e.detail <= 1) nextQuestion(host, ctx, next); };
     st.querySelector("#again").onclick = () => playPrompt(cur, rate);
+    paintBoard(host);
+  }
+
+  function nextQuestion(host, ctx, button) {
+    if (!button || button.disabled || !host.isConnected || !host.contains(button)) return;
+    button.disabled = true;
+    i++;
+    paint(host, ctx);
     paintBoard(host);
   }
 
@@ -791,7 +962,11 @@
   function toast(m, t) { window.LD.UI && window.LD.UI.toast(m, t); }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "听力训练", icon: "♪", group: "学习闭环", priority: "P0", order: 6, ds: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读" });
+  Object.assign(Mod, { label: "听力训练", icon: "♪", group: "学习闭环", priority: "P0", order: 6, nav: "more", ds: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读" });
+  /* 嵌入方切换页签时显式收口：嵌入路由不变（special），ROUTE 事件不会触发失效逻辑。
+     leave 同时作废本轮 token、停掉录音与正在播放的对话链。 */
+  Mod.release = releaseActiveRecording;
+  Mod.leave = invalidateForRoute;
   window.LD.define("listening", Mod);
   /* 题库导出：供「全真模考」听力节复用 */
   window.LD_LISTEN_BANK = DIALOG;

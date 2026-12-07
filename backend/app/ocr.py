@@ -18,10 +18,11 @@ import base64
 import hashlib
 import json
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from . import cache, hwcloud, llm
-from .config import settings
+from .errors import http_detail, public_detail
+from .quotas import ai_quota_guard
 
 router = APIRouter(prefix="/api/ocr", tags=["ocr"])
 
@@ -49,8 +50,12 @@ SYS_PROMPTS = {
         "无法辨认处用 [难以辨认] 标记，不要猜测。"
     ),
     "essay": (
-        "你是 Telc/TestDaF 德语写作阅卷专家。用户上传的是手写作文照片。\n"
-        "任务：1) 逐句转录作文；2) 按四维评分并给出逐句批注与升格建议。\n"
+        "你是 Telc/TestDaF 德语写作阅卷专家，按练习评分标准从严打分，不做鼓励式抬高。用户上传的是手写作文照片。\n"
+        "任务：1) 逐句转录作文；2) 四维评分（task 任务完成度 / coherence 连贯性 / vocab 词汇 / grammar 语法，各 0-100）"
+        "并给出逐句批注与升格建议。\n"
+        "评分硬约束：overall 必须由四维加权得出（0.35*task + 0.20*coherence + 0.20*vocab + 0.25*grammar，四舍五入），"
+        "不得高于该加权值；转录不足 80 词时 overall 最高 69，不足 40 词最高 49；"
+        "错误较多、论证单薄或明显跑题时四维不得给 85 以上。\n"
         "只输出 JSON：\n"
         '{"transcript":"作文全文转录","confidence":0.0-1.0,'
         '"score":{"overall":0-100,"task":0-100,"coherence":0-100,"vocab":0-100,"grammar":0-100},'
@@ -104,9 +109,15 @@ async def _grade_text(text: str, mode: str, meta: dict | None) -> dict:
 
 
 async def grade(image_bytes: bytes, mime: str, mode: str = "grammar", meta: dict | None = None) -> dict:
-    """图像 → 转录 + 批改（结构化 JSON）"""
-    if not settings.llm_base_url or not settings.llm_api_key:
-        raise RuntimeError("未配置视觉大模型：请设置 LINGUADE_LLM_BASE_URL / LINGUADE_LLM_API_KEY（需支持图片输入）")
+    """图像 → 转录 + 批改（结构化 JSON）
+
+    通道选择：视觉模型（vision_*）→ 文本大模型（llm_*）。两者都没有时给出可执行的配置提示。
+    """
+    if not llm.channel_ready("vision") and not llm.channel_ready("llm"):
+        raise RuntimeError(
+            "未配置图片识别通道：请在管理端「视觉模型」填服务地址 + API Key + 模型名"
+            "（需支持图片输入），或设置环境变量 LINGUANG_VISION_BASE_URL / LINGUANG_VISION_API_KEY / "
+            "LINGUANG_VISION_MODEL；也可退而用支持图片的 LINGUANG_LLM_*。")
     if len(image_bytes) > MAX_BYTES:
         raise RuntimeError("图片过大（%d KB），请压缩后重试" % (len(image_bytes) // 1024))
 
@@ -132,9 +143,11 @@ async def grade(image_bytes: bytes, mime: str, mode: str = "grammar", meta: dict
                 await cache.set(cache_key, parsed, ttl=86400)
                 return parsed
             ocr_note = "华为云 OCR 未识别到文字"
-        except Exception as e:  # OCR 故障不阻塞批改，回落视觉大模型
+        except Exception as e:  # OCR 故障不阻塞批改，回落视觉模型
             ocr_note = "华为云 OCR 失败：%s" % e
 
+    # 视觉通道优先；未配置时 llm.chat 内部自动回落文本通道，行为与 3.32.0 一致。
+    vision = llm.channel_ready("vision")
     data_url = "data:%s;base64,%s" % (mime, base64.b64encode(image_bytes).decode())
     user_text = "请按系统要求处理这张德语图片。"
     if meta:
@@ -151,12 +164,15 @@ async def grade(image_bytes: bytes, mime: str, mode: str = "grammar", meta: dict
         ]},
     ]
 
-    txt = await llm.chat(messages, temperature=0.2)
+    txt = await llm.chat(messages, temperature=0.2, channel="vision")
     parsed = _safe_json(txt)
     if not isinstance(parsed, dict):
         raise RuntimeError("模型未返回可解析的 JSON")
     parsed["mode"] = mode
+    # source 是前端契约（ocrgrade.js 用它显示「后端视觉大模型」标签），保持不变；
+    # channel 另标实际通道，便于排查「是视觉模型还是通用文本模型在处理图片」。
     parsed["source"] = "vision-llm"
+    parsed["channel"] = "vision" if vision else "llm"
     if ocr_note:
         parsed["ocr"] = {"channel": "vision-llm", "note": ocr_note}
     parsed.setdefault("confidence", None)
@@ -164,10 +180,13 @@ async def grade(image_bytes: bytes, mime: str, mode: str = "grammar", meta: dict
     return parsed
 
 
-@router.post("/grade")
+@router.post("/grade", dependencies=[Depends(ai_quota_guard)])
 async def ocr_grade(file: UploadFile = File(...), mode: str = Form("grammar"), meta: str = Form("{}")):
     """拍照/上传 → 识别转录 → 语法纠错 / 练习批改 / 写作批改"""
-    data = await file.read()
+    # 2026-11-18 修复 H2：先限长读取再校验，避免超大请求先把内存吃满。
+    data = await file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "图片过大（%d KB），请压缩后重试" % (len(data) // 1024))
     mime = file.content_type or "image/png"
     if not mime.startswith(ALLOWED_PREFIX):
         raise HTTPException(415, "不支持的图片类型：%s" % mime)
@@ -180,4 +199,4 @@ async def ocr_grade(file: UploadFile = File(...), mode: str = Form("grammar"), m
     except RuntimeError as e:
         raise HTTPException(501, str(e))
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(502, "识别/批改失败：%s" % e)
+        raise HTTPException(*http_detail(e, "识别/批改失败"))

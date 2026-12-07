@@ -1,4 +1,4 @@
-"""LinguaDE · flow_v33：B 系合成音源（VoxCPM2 供给链）回归
+"""Lingguang · flow_v33：B 系合成音源（VoxCPM2 供给链）回归
 
 覆盖：
   1. 音频内容包可导入（pack==="audio" 分支，audioLicense 非 NC/ND）

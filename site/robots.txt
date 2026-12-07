@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /$
+Allow: /landing.html
+Allow: /diagnostic.html
+Allow: /result.html
+Allow: /methodology.html
+Disallow: /index.html
+Disallow: /api/
+Sitemap: https://deutschweg.asia/sitemap.xml

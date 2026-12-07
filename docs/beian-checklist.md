@@ -45,7 +45,7 @@
 
 | 字段 | 建议填写 |
 |---|---|
-| 网站名称 | **LinguaDE 德语学习笔记**（见下方命名规则） |
+| 网站名称 | **Lingguang 德语学习笔记**（见下方命名规则） |
 | 网站域名 | 你注册的那个域名，**不要带 www**（www 在下一步一起加） |
 | 网站首页 URL | 先填 `http://YOUR_SERVER_IP/` 即可 |
 | 服务内容 | **其他** → 备注「个人学习工具、非经营性」 |
@@ -83,7 +83,7 @@
 ```bash
 # 1) DNS：@ 与 www 各加一条 A 记录 → YOUR_SERVER_IP
 # 2) 阿里云 SSL 控制台申请免费 DV（单域名）→ 下载 Nginx 格式
-#    上传 fullchain.pem / privkey.pem 到 /opt/auto-deploy/linguade/deploy/certs/
+#    上传 fullchain.pem / privkey.pem 到 /opt/auto-deploy/lingguang/deploy/certs/
 sed 's/__DOMAIN__/你的域名/g' deploy/nginx.https.conf > deploy/nginx.conf
 docker compose up -d --build frontend
 curl -I https://你的域名     # 期望 200

@@ -6,8 +6,8 @@
 
 | 文件 | 版本 | 模块数 | 处理 |
 |---|---|---|---|
-| `LinguaDE-德语自适应学习陪伴系统.html`（根目录 295KB） | v0.x 单文件 | 14 | 归档 → `legacy/LinguaDE-v0.html` |
-| `lingo-de-v3/lingo-de/index.html`（18KB） | v3 源码入口 | 17 | **唯一真源** → `linguade/index.html` + `src/` |
+| `Lingguang-德语自适应学习陪伴系统.html`（根目录 295KB） | v0.x 单文件 | 14 | 归档 → `legacy/Lingguang-v0.html` |
+| `lingo-de-v3/lingo-de/index.html`（18KB） | v3 源码入口 | 17 | **唯一真源** → `lingguang/index.html` + `src/` |
 | `lingo-de-v3/lingo-de/dist/index.html`（427KB） | v3 构建产物 | 17 | 不再直接维护，改由构建生成 |
 
 **模块差异比对结论**（正则提取 `window.LD.Modules.<key> =`）：
@@ -20,20 +20,20 @@
 ## 二、工程结构（Phase 1 后）
 
 ```
-linguade/
+lingguang/
 ├── index.html          # v3 源码入口（外链改为 src/**，移除平台注入脚本）
 ├── src/                # 前端源码（原 app/**，零依赖原生 JS）
 │   ├── data/  modules/  store.js engine.js llm.js charts.js main.js styles.css
 ├── backend/            # FastAPI 后端（原样迁入）
 ├── tools/build.py      # 打包脚本（ROOT 改为工程根 + 新增外链校验）
 ├── dist/index.html     # 构建产物（不再手工编辑）
-├── legacy/LinguaDE-v0.html
+├── legacy/Lingguang-v0.html
 └── docs/phase1-merge-report.md
 ```
 
 ## 三、本阶段改动清单
 
-1. 新建 `linguade/`，v3 源码迁入（`app/` → `src/`，`build.py` → `tools/`）。
+1. 新建 `lingguang/`，v3 源码迁入（`app/` → `src/`，`build.py` → `tools/`）。
 2. `index.html` 中 22 处外链由 `app/` 改为 `src/`。
 3. 移除平台注入的 `/page/page_comm/inject.js`（否则 `file://` 下产生外部请求）。
 4. `tools/build.py`：`ROOT` 上溯一级；新增产物**外链残留校验**。

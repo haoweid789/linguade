@@ -105,7 +105,7 @@
     const focus = Object.keys(byAb).map(k => ({ k, acc: byAb[k].ok / byAb[k].n })).sort((a, b) => a.acc - b.acc).slice(0, 2)
       .map(x => ({ vocab: "词汇", grammar: "语法", reading: "阅读" })[x.k]);
     const min = acc >= 70 ? 45 : acc >= 50 ? 35 : 25;
-    localStorage.setItem("linguade.diag", JSON.stringify({ level, acc, min, focus, t: Date.now() }));
+    localStorage.setItem("lingguang.diag", JSON.stringify({ level, acc, min, focus, t: Date.now() }));
     /* 用户手动设过起点（设置页/结果页）时，复测只更新能力画像，不把 C1 改回 B1 */
     const prevLevel = S().profile.level;
     const keepLevel = !!S().profile.levelTouched && prevLevel && prevLevel !== level;
@@ -163,8 +163,10 @@
             </div>
             <div class="btn-row" style="margin-top:14px">
               ${answers.some(a => !a.ok) ? '<button class="btn" id="saveDiagWrong">存入错题本</button>' : ""}
+              <button class="btn" id="toPlacement">已有基础？测得更准</button>
               <button class="btn btn-ghost" id="redoDiag">重新诊断</button>
             </div>
+            <div class="hint" style="margin-top:8px">10 题诊断最高只能估到 B1；「测得更准」用 20 道词汇 + 30 道语法给出参考级别与词汇量估算（约 8–10 分钟，不测听说读写）。</div>
           </div>
         </div>
       </details>
@@ -209,7 +211,7 @@
       ctx.go("vocab");
     };
     host.querySelector("#toPlan").onclick = () => {
-      try { sessionStorage.setItem("linguade.planFocus", window.LD.Store.dayKey()); } catch (e) { }
+      try { sessionStorage.setItem("lingguang.planFocus", window.LD.Store.dayKey()); } catch (e) { }
       ctx.go("plan");
     };
     host.querySelectorAll("[data-diag-go]").forEach(b => b.onclick = () => ctx.go(b.dataset.diagGo));
@@ -247,6 +249,8 @@
       saveDiagWrong.textContent = `已存入 ${n} 条`;
       window.LD.UI.toast(n ? `已存入错题本（${n} 条），可在「错题本」中组卷重练` : "没有需要存入的错题", n ? "ok" : "warn");
     };
+    const toPlacement = host.querySelector("#toPlacement");
+    if (toPlacement) toPlacement.onclick = () => ctx.go("placement");
     host.querySelector("#redoDiag").onclick = async () => {
       const proceed = await (window.LD.Auth && window.LD.Auth.resetDiagnosed ? window.LD.Auth.resetDiagnosed() : Promise.resolve(true));
       if (!proceed) return;

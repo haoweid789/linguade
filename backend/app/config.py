@@ -1,8 +1,10 @@
-"""LinguaDE 后端配置
+"""Lingguang 后端配置
 通过环境变量切换华为云资源：
-  DATABASE_URL = postgresql+asyncpg://user:pass@rds-host:5432/linguade   # 华为云 RDS
+  DATABASE_URL = postgresql+asyncpg://user:pass@rds-host:5432/lingguang   # 华为云 RDS
   REDIS_URL    = redis://:pass@redis-host:6379/0                        # 华为云 Redis
-  LLM_BASE_URL / LLM_API_KEY / LLM_MODEL                               # 大模型（OpenAI 兼容，含华为云 MaaS）
+  LLM_BASE_URL / LLM_API_KEY / LLM_MODEL                               # 文本大模型（OpenAI 兼容，含华为云 MaaS）
+  VISION_BASE_URL / VISION_API_KEY / VISION_MODEL                      # 视觉模型（图片识别，需支持 image_url）
+  VISION_API_STYLE / VISION_API_VERSION                                # 视觉接口类型与 Azure 版本
   ASR_BASE_URL = http://<昇腾推理服务>/v1/asr                           # Whisper 推理服务
   ASR_API_KEY                                                            # 自建服务的可选访问 Key
   OCR_BASE_URL / OCR_PROJECT_ID / OCR_AK / OCR_SK                       # 华为云 OCR（可选）
@@ -12,20 +14,40 @@
 """
 from pydantic_settings import BaseSettings
 
+import os
+
+# 兼容旧品牌环境变量：LINGUA DE_* → LINGUANG_*（新变量优先；上线迁移期保留）
+_OLD_ENV_PREFIX = "LINGUA" + "DE_"
+_NEW_ENV_PREFIX = "LINGUANG_"
+for _k, _v in list(os.environ.items()):
+    if _k.startswith(_OLD_ENV_PREFIX):
+        _nk = _NEW_ENV_PREFIX + _k[len(_OLD_ENV_PREFIX):]
+        if _nk not in os.environ:
+            os.environ[_nk] = _v
+
 
 class Settings(BaseSettings):
-    app_name: str = "LinguaDE API"
+    app_name: str = "Lingguang API"
     # 数据层：默认本地 SQLite，生产切换 RDS for PostgreSQL
-    database_url: str = "sqlite+aiosqlite:///./linguade.db"
+    database_url: str = "sqlite+aiosqlite:///./lingguang.db"
     # 缓存层：默认关闭，配置后走华为云 Redis
     redis_url: str = ""
-    # 大模型
+    # 文本大模型（对话 / 纠错 / 面试 / 翻译）
     llm_base_url: str = ""
     llm_api_key: str = ""
     llm_model: str = "gpt-4o-mini"
     # 接口类型：openai（Bearer，自动补 /chat/completions）/ azure（api-key + deployment + api-version）/ custom（完整地址原样请求）
     llm_api_style: str = "openai"
     llm_api_version: str = "2024-02-15-preview"
+    # 视觉模型（图片识别 / 拍照批改专用，2026-11-22 新增）。
+    # 与 llm_* 分开的原因：文本模型（deepseek-chat 等）不接受 image_url，混用会让拍照批改必然失败，
+    # 而错误只提示「未配置视觉大模型」，用户无法分辨是没配还是模型不支持图片。
+    # 留空 = 回落到 llm_*（既有部署零改动可用）。
+    vision_base_url: str = ""
+    vision_api_key: str = ""
+    vision_model: str = ""
+    vision_api_style: str = "openai"
+    vision_api_version: str = "2024-02-15-preview"
     # 语音：自建 Whisper 推理服务（德语唯一可用通道）；访问 Key 可选
     asr_base_url: str = ""
     asr_api_key: str = ""
@@ -56,21 +78,32 @@ class Settings(BaseSettings):
     kt_channel: str = "bkt"
     kt_base_url: str = ""
     kt_timeout: int = 20
-    # 跨域
-    cors_origins: str = "*"
-    # 账号体系：邀请码为空则关闭注册；admin_user 指定的用户名注册后自动成为管理员
+    # 跨域（2026-11-18 修复 H1）：默认空 = 不启用 CORS。
+    # 默认部署是 nginx 同源反代 /api，本就不需要 CORS；只有前后端分域部署时才需要显式配置。
+    # 特殊值 "*" 会强制关闭 allow_credentials（通配 + 凭据 = 任意站点可读登录态数据）。
+    cors_origins: str = ""
+    # 账号体系：邀请码为空则关闭注册（只能登录已有账号）。
+    # admin_user 自 2026-11-18 起**不再自动授予管理员**，仅作为"提示哪个用户名是管理员"，
+    # 真正的管理员由 backend/scripts/create_admin.py 显式创建。
     invite_code: str = ""
     admin_user: str = ""
     session_days: int = 7
     # HTTPS 部署时置 1：会话 Cookie 带 Secure，浏览器不会在明文 HTTP 上发送
     cookie_secure: bool = False
+    # 考试题目文本库目录（2026-11-20）：默认 backend/data/exam-text，挂卷时可覆盖
+    exam_text_dir: str = ""
+    # 可信反代网段（2026-11-18 修复 M6）：只有当 TCP 对端落在这个网段时，才信任
+    # X-Real-IP / X-Forwarded-For。逗号分隔 CIDR；留空 = 一律不信任代理头（直连场景）。
+    trusted_proxies: str = ""
+    # 仅本地开发/e2e 显式开启；生产空库也不得匿名访问业务接口。
+    allow_anonymous_sync: bool = False
     # AI 配额：按账号滚动 24 小时 / 每分钟；单进程内存计数
     ai_daily_limit: int = 200
     ai_minute_limit: int = 12
 
     class Config:
         env_file = ".env"
-        env_prefix = "LINGUADE_"
+        env_prefix = "LINGUANG_"
 
 
 settings = Settings()

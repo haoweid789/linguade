@@ -1,4 +1,4 @@
-/* LinguaDE 词库 Part 1 · A1 基础名词：时间 / 人 / 家庭 / 居住 / 城市 / 学业
+/* Lingguang 词库 Part 1 · A1 基础名词：时间 / 人 / 家庭 / 居住 / 城市 / 学业
    字段顺序: [德语, 冠词, 中文, 词性, 等级, 德文例句, 中文例句] */
 window.LD_LEX = (window.LD_LEX || []).concat([
 ["Zeit", "die", "时间", "n", "A1", "Ich habe heute keine Zeit.", "我今天没有时间。"],

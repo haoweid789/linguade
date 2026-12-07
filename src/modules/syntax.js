@@ -18,7 +18,10 @@
   const PREP_D = ["mit", "bei", "von", "zu", "nach", "aus", "seit", "gegenüber"];
   const PREP_AD = ["in", "an", "auf", "unter", "über", "neben", "vor", "hinter", "zwischen"];
   const PREP_G = ["wegen", "trotz", "während", "statt", "dank"];
+  /* 介词+定冠词缩合（zur = zu + der 等）：本身即介词短语，紧随其后的名词同属该短语 */
+  const PREP_CONTRACT = { zur: "zu + der（去 ← 第三格）", zum: "zu + dem（去 ← 第三格）", im: "in + dem（在 ← 第三格）", am: "an + dem（在 ← 第三格）", ins: "in + das（进 ← 第四格）", ans: "an + das（到 ← 第四格）", aufs: "auf + das（到 ← 第四格）", vom: "von + dem（从 ← 第三格）", beim: "bei + dem（在 ← 第三格）" };
   const SUBJUNCT = ["weil", "obwohl", "dass", "wenn", "falls", "ob", "nachdem", "bevor", "damit", "sodass", "während", "als", "sobald"];
+  const PRONOUNS = ["ich", "du", "er", "sie", "es", "wir", "ihr", "man", "mir", "mich", "dich", "ihm", "ihn", "uns", "euch"];
   const AUX = ["habe", "hat", "haben", "bin", "ist", "sind", "war", "waren", "werde", "wird", "werden",
     "kann", "kannst", "können", "muss", "musst", "müssen", "will", "willst", "wollen",
     "soll", "sollst", "sollen", "darf", "darfst", "dürfen", "möchte", "möchtest", "mag"];
@@ -43,13 +46,12 @@
     title: "句法透视",
     desc: "句子成分拆解 + 格标记 + 动词框架可视化，直击德语语序与格变化盲区",
     render(host, ctx) {
-      window.LD.Store.visit("syntax");
       host.innerHTML = `
         <div class="page-head"><h1>句法透视</h1>
           <p>输入或选择一句德语，系统拆解为主语 / 谓语 / 宾语 / 状语 / 介词短语 / 从句，并标注格与动词框架。</p></div>
         <div class="grid" style="grid-template-columns:1fr 300px">
           <div class="card card-pad">
-            <textarea id="sIn" style="min-height:76px">${cur}</textarea>
+            <textarea id="sIn" aria-label="待分析德语句子" style="min-height:76px">${cur}</textarea>
             <div class="btn-row" style="margin-top:10px">
               <button class="btn btn-primary" id="sGo">拆解句子</button>
               <button class="btn" id="sSay">${window.LD.icon("volume")} 朗读</button>
@@ -77,6 +79,11 @@
           </div>
         </div>`;
       const sl = host.querySelector("#sampleList");
+      /* 模块内互相返回（2026-11-20）：与句法纠错互为页签，不必靠侧栏 */
+      if (window.LD.UI && LD.UI.moduleTabs) {
+        LD.UI.moduleTabs(host, [{ route: "grammar", label: "句法纠错" },
+                                { route: "syntax", label: "句法透视", note: "结构拆解" }], "syntax");
+      }
       sl.innerHTML = SAMPLES.map((s, i) => `
         <div class="list-item" data-i="${i}" style="padding:9px 4px;cursor:pointer">
           <div class="main"><div class="t1" style="font-size:12.5px">${s}</div></div></div>`).join("");
@@ -105,37 +112,62 @@
         note = PREP_A.includes(low) ? "支配第四格 (A)" : PREP_D.includes(low) ? "支配第三格 (D)"
           : PREP_AD.includes(low) ? "双向介词：静三动四" : "支配第二格 (G)";
       }
+      // 介词+冠词缩合（zur / zum / im …）：整体是一个介词短语的开头，
+      // 必须排在谓语/冠词判断之前，否则 zur 会落入「其他」、其后名词被误标宾语
+      else if (PREP_CONTRACT[low]) { role = "介词短语"; note = PREP_CONTRACT[low]; }
       // 变位动词 / 助动词
       else if (AUX.includes(low)) { role = "谓语"; note = "变位动词（助动词/情态动词）"; }
       // 第二分词或典型实义动词（以 -en 结尾且在词库中标为动词）
       else if (isVerb(clean)) { role = "谓语"; note = "实义动词"; }
+      // 代词：必须先于冠词判断（ART 里也登记了代词，用于格标注）
+      else if (PRONOUNS.includes(low)) {
+        const prev = (tokens[i - 1] || "").toLowerCase().replace(/[.,]/g, "");
+        const isAfterPrep = [...PREP_A, ...PREP_D, ...PREP_AD, ...PREP_G].includes(prev);
+        const nominative = ["ich", "du", "er", "sie", "es", "wir", "ihr", "man"].includes(low);
+        role = isAfterPrep ? "介词短语" : (nominative ? "主语" : "宾语");
+        note = ART[low] ? `${ART[low].c} 格` : "";
+      }
       // 冠词：标注格
       else if (ART[low]) {
         const caseInfo = ART[low].c;
-        // 判断该词组在句中的角色：句首多为宾语或主语，介词后为介词宾语
+        // 介词后属于介词短语；句首的定冠词/不定冠词开启主语名词短语
         const prev = (tokens[i - 1] || "").toLowerCase().replace(/[.,]/g, "");
         const isAfterPrep = [...PREP_A, ...PREP_D, ...PREP_AD, ...PREP_G].includes(prev);
-        if (isAfterPrep) { role = "介词短语"; }
-        else if (i === 0 || /^(ich|du|er|sie|es|wir|ihr)$/.test(prev)) role = "宾语";
+        if (isAfterPrep) role = "介词短语";
+        else if (i === 0 && /^(der|die|das|ein|eine)$/i.test(low)) role = "主语";
         else role = "宾语";
         note = `冠词 → ${caseInfo} 格${ART[low].g ? " · " + ART[low].g + " 性" : ""}`;
-      }
-      // 代词
-      else if (["ich", "du", "er", "sie", "es", "wir", "ihr", "man", "mir", "mich", "dich", "ihm", "ihn", "uns"].includes(low)) {
-        role = (i === 0 || low === "ich" || low === "wir" || low === "er" || low === "es" || low === "man") ? "主语" : "宾语";
-        note = ART[low] ? `${ART[low].c} 格` : "";
       }
       // 时间 / 地点副词
       else if (/^(gestern|heute|morgen|immer|oft|nie|jetzt|schon|noch|dann|danach|jeden)$/i.test(low)) { role = "状语"; note = "时间状语"; }
       else if (/^(hier|dort|oben|unten|überall|zu|nach)$/i.test(low)) { role = "状语"; note = "地点状语"; }
-      // 名词（首字母大写且非句首）
-      else if (/^[A-ZÄÖÜ]/.test(clean) && i > 0) { role = isPrevArt(tokens[i - 1]) ? "宾语" : "宾语"; note = "名词"; }
-      else if (i === 0 && /^[A-ZÄÖÜ]/.test(clean)) { role = "主语"; note = "句首名词（多为主语）"; }
+      // 名词（首字母大写）
+      else if (/^[A-ZÄÖÜ]/.test(clean)) { role = i === 0 ? "主语" : "宾语"; note = i === 0 ? "句首名词（多为主语）" : "名词"; }
       // 形容词
       else if (/^(gute|guter|kleine|große|deutsche|lange|schöne|neue|alte|interessante)$/i.test(low)) { role = "定语"; note = "形容词（随性数格变化）"; }
 
       return { t, clean, role, note };
     });
+
+    /* 角色后处理：主语 / 介词短语的粗粒度修正。
+       这是教学提示，不追求完整句法分析；目标是常见主谓宾句不再把主语标成宾语。 */
+    const firstVerb = out.findIndex(o => o.role === "谓语");
+    /* 谓语尚未识别到时（如动词不在词库/-en 规则外），但句首主语名词短语仍应归主语：
+       以「句首定冠词/不定冠词 + 紧随其后的大写名词」作为主语兜底信号 */
+    const headIsSubjectNP = firstVerb < 0 && out.length > 1
+      && /^(der|die|das|ein|eine)$/i.test(out[0].clean)
+      && /^[A-ZÄÖÜ]/.test(out[1].clean);
+    for (let i = 0; i < out.length; i++) {
+      const o = out[i], p = out[i - 1];
+      const isNomArt = /^(der|die|das|ein|eine)$/i.test(o.clean);
+      const isAdj = /^(gute|guter|kleine|große|deutsche|lange|schöne|neue|alte|interessante)$/i.test(o.clean);
+      if (p && p.role === "介词短语" && (isNomArt || isAdj || /^[A-ZÄÖÜ]/.test(o.clean))) o.role = "介词短语";
+      if (o.role === "宾语" && i <= (firstVerb < 0 ? 0 : firstVerb) &&
+          (i === 0 ? (isNomArt || /^[A-ZÄÖÜ]/.test(o.clean)) : (p && p.role === "主语"))) {
+        o.role = "主语";
+      }
+      if (headIsSubjectNP && i === 1 && o.role === "宾语") o.role = "主语";
+    }
 
     // 结构判定
     const hasSub = tokens.some(t => SUBJUNCT.includes(t.toLowerCase().replace(/[.,]/g, "")));
@@ -200,5 +232,6 @@
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
   Object.assign(Mod, { label: "句法透视", icon: "⌗", group: "沉淀与复盘", priority: "P0", order: 12, nav: "more", ds: "句子成分拆解 + 格标记 + 动词框架可视化" });
+  window.LD.Syntax = { analyze };
   window.LD.define("syntax", Mod);
 })();

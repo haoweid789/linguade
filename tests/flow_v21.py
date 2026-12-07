@@ -22,7 +22,9 @@ def _seed_three_banners(page):
     """同时造出到期、内容包、备份三条横幅，并清空「今天不再提示」记录"""
     page.evaluate("""() => {
         const S = window.LD.Store, s = S.s;
+        /* 2–4 天前有学习：备份提醒需要 ≥3 个学习日；昨天空着才会出到期横幅 */
         s.daily = {}; s.cards = {}; s.updatedAt = Date.now(); s.lastExportAt = 0;
+        for (const k of [2, 3, 4]) s.daily[S.dayKey(new Date(Date.now() - k * 86400000))] = 10;
         for (const w of ['Zeit', 'Jahr', 'Tag', 'Woche'])
             s.cards[w] = { ef: 2.0, iv: 1, due: Date.now() - 1000, reps: 2, lapses: 1, ok: 1, bad: 1, history: [] };
         s.contentPack = null; s.contentPacksImported = {};
@@ -31,7 +33,7 @@ def _seed_three_banners(page):
                                      license: 'Tatoeba CC BY 2.0 FR', inline: false }];
         window.LD_CONTENT_PACKS_INLINE = {};
         S.save();
-        ['due', 'pack', 'backup'].forEach(k => localStorage.removeItem('linguade.banner.' + k));
+        ['due', 'pack', 'backup'].forEach(k => localStorage.removeItem('lingguang.banner.' + k));
     }""")
     _home(page)
 
@@ -64,7 +66,7 @@ def test_home_banners_dismissible_for_today(page):
 
     day = page.evaluate("""() => { const t = new Date();
         return new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }""")
-    assert page.evaluate("() => localStorage.getItem('linguade.banner.due')") == day
+    assert page.evaluate("() => localStorage.getItem('lingguang.banner.due')") == day
     _home(page)
     assert page.locator("#dueBanner").count() == 0, "当天重进首页不该再出现"
     assert page.evaluate("() => window.LD.Store.bannerDismissed('due')") is True
@@ -76,7 +78,7 @@ def test_dismissed_banner_returns_next_day(page):
     page.locator("#packBanner [data-banner-close]").click()
     page.wait_for_timeout(160)
     assert page.locator("#packBanner").count() == 0
-    page.evaluate("() => localStorage.setItem('linguade.banner.pack', '2020-01-01')")
+    page.evaluate("() => localStorage.setItem('lingguang.banner.pack', '2020-01-01')")
     _home(page)
     assert page.locator("#packBanner").count() == 1
 
@@ -323,6 +325,8 @@ def test_reading_exam_mode_times_and_locks_translation(page):
     page.locator("#toggleZh").click()
     page.wait_for_timeout(200)
     assert page.locator(".rd-zh").count() == 0, "点译文按钮也不该在交卷前放开"
+    page.locator('[data-t="0"][data-v="richtig"]').first.click()
+    page.wait_for_timeout(200)
     page.locator("#submitBtn").click()
     page.wait_for_timeout(400)
     assert page.locator("#rdClock").count() == 0, "交卷后倒计时应停"

@@ -1,10 +1,21 @@
-/* LinguaDE · UI 层：全局提示 / 顶栏状态 / 设置抽屉 / 外壳事件
+/* Lingguang · UI 层：全局提示 / 顶栏状态 / 设置抽屉 / 外壳事件
  * 从原 main.js 抽出，供模块通过 LD.UI.toast(...) 调用。
  */
 (function () {
   const LD = (window.LD = window.LD || {});
   const S = () => LD.Store.s;
   const fmtTime = t => t ? new Date(+t).toLocaleString("zh-CN") : "未知";
+
+  /* URL 协议白名单（2026-11-18 修复 M20）。
+     外部链接来自内容包 / 后端 / 资料库，可能是 javascript: 伪协议；esc() 只转义 &<>"，
+     拦不住协议本身，所以统一走这里。只放行 http / https 与 data:image/。 */
+  function safeUrl(u) {
+    const s = String(u == null ? "" : u).trim();
+    if (!s) return "about:blank";
+    if (/^https?:\/\//i.test(s)) return s;
+    if (/^data:image\//i.test(s)) return s;
+    return "about:blank";
+  }
 
   /* 网络错误 → 白话（学习者界面永不出现裸 HTTP 状态码；管理员诊断页另有原始细节） */
   function netErr(e) {
@@ -19,6 +30,9 @@
       if (n === 422) return "请求被后端拒绝（格式不对）";
       if (n === 400) return "请求被后端拒绝";
       if (n === 401 || n === 403) return "没有通过后端的身份验证";
+      if (n === 429) return "请求太频繁，请等几秒再试";
+      if (n === 408) return "请求超时，请重试";
+      if (n === 409) return "数据冲突，请刷新后重试";
       if (n >= 500) return "后端服务出错了，稍后再试";
       return "请求没有成功";
     }
@@ -47,6 +61,29 @@
     d.textContent = msg;
     wrap.appendChild(d);
     setTimeout(() => { d.style.opacity = 0; d.style.transform = "translateX(20px)"; setTimeout(() => d.remove(), 300); }, 2600);
+  }
+
+  /* 导入失败兜底文案：只透传白名单里的安全原因（校验和 / 授权等），
+     绝不把 JSON.parse 的原生异常文本或环境信息回显给用户。
+     白名单之外的 r.error 一律退回纯可执行提示。 */
+  const IMPORT_ACTION_HINT = "请确认文件是本站导出的 JSON、Anki TSV 或 LibreLingo YAML；原学习记录未被删除。可先导出学习数据备份后重试。";
+  const SAFE_IMPORT_ERRORS = new Set([
+    "内容包为空或格式无效",
+    "内容包含 NC/ND 授权音频，已拒绝导入",
+    "合成音源包为空或格式无效",
+    "合成音源包授权含 NC/ND，已拒绝导入",
+    "双语包为空或格式无效",
+    "语法包为空或格式无效",
+    "阅读包为空或格式无效",
+    "词库册为空或格式无效（无中文释义的条目不入库）",
+    "缺少有效导出校验和，已拒绝导入",
+    "校验和不匹配：导出文件可能被修改或截断，已拒绝导入",
+    "导出文件结构无效"
+  ]);
+  function importFailureToast(r) {
+    const safe = r && typeof r.error === "string" && SAFE_IMPORT_ERRORS.has(r.error)
+      ? r.error + "。" : "";
+    toast("导入没有完成：" + safe + IMPORT_ACTION_HINT, "err");
   }
 
   /* 线性 SVG 图标库（Lucide 风格路径，stroke 随 currentColor）。
@@ -201,10 +238,10 @@
       const exported = S().lastExportAt || 0;
       const protectedAt = Math.max(day ? new Date(day + "T00:00:00").getTime() : 0, exported);
       const age = protectedAt ? Math.max(0, Math.floor((Date.now() - protectedAt) / 86400000)) : Infinity;
-      /* 3.21.0：展示最近云端同步时间（含作答自动推送），由 linguade:synced 事件驱动刷新 */
+      /* 3.21.0：展示最近云端同步时间（含作答自动推送），由 lingguang:synced 事件驱动刷新 */
       let syncText = "";
       try {
-        const lastSyncAt = +(localStorage.getItem("linguade.lastSyncAt") || 0);
+        const lastSyncAt = +(localStorage.getItem("lingguang.lastSyncAt") || 0);
         syncText = lastSyncAt ? `最近云端同步：${new Date(lastSyncAt).toLocaleString("zh-CN")}` : "尚未云端同步";
       } catch (e) { /* 隐私模式忽略 */ }
       if (!day && !exported) { backupStatus.textContent = `尚无每日快照；产生学习记录并再次保存后会自动建立。建议先导出一份 JSON。${syncText ? " · " + syncText : ""}`; return; }
@@ -214,7 +251,7 @@
         ? `${snapshotText} · ${exportText}。建议现在导出 JSON 到浏览器之外。`
         : `${snapshotText} · ${exportText}。若清理浏览器站点数据，本地副本也可能被删除。`) + (syncText ? " · " + syncText : "");
     };
-    document.addEventListener("linguade:synced", paintBackupStatus);
+    document.addEventListener("lingguang:synced", paintBackupStatus);
 
     const paintContentReports = () => {
       const box = document.getElementById("contentReportStatus");
@@ -228,7 +265,7 @@
         const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), count: n, reports: S().contentReports }, null, 2)], { type: "application/json" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "linguade-content-reports-" + new Date().toISOString().slice(0, 10) + ".json";
+        a.download = "lingguang-content-reports-" + new Date().toISOString().slice(0, 10) + ".json";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         toast("纠错反馈已导出", "ok");
@@ -250,14 +287,44 @@
       if (nf) nf.checked = !!c.notify;
       const gf = document.getElementById("cfgGamify");
       if (gf) gf.checked = c.gamify !== false;
+      const sc = document.getElementById("cfgSyncContent");
+      if (sc) sc.checked = c.syncContent === true;
+      /* 本机直连通道：语音转写 / 视觉模型（仅管理员可填，不回显到日志） */
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v == null ? "" : String(v); };
+      setVal("cfgAsrApiBase", c.asrBase);
+      setVal("cfgAsrApiKey", c.asrKey);
+      setVal("cfgAsrApiModel", c.asrModel || "whisper-1");
+      setVal("cfgDirectBase", c.apiBase);
+      setVal("cfgDirectKey", c.apiKey);
+      setVal("cfgDirectModel", c.model);
       paintContentReports();
       paintBackupStatus();
       paintHealth();
       drawer.classList.add("show");
       mask.classList.add("show");
     };
-    const close = () => { drawer.classList.remove("show"); mask.classList.remove("show"); };
-    document.getElementById("settingsBtn").onclick = open;
+    const close = () => {
+      drawer.classList.remove("show"); mask.classList.remove("show");
+      drawer.removeAttribute("aria-hidden");
+      /* M25：归还焦点 */
+      if (drawer._lastFocus) { try { drawer._lastFocus.focus(); } catch (e) { } drawer._lastFocus = null; }
+    };
+    /* M25：Esc 关闭 + Tab 焦点陷阱 */
+    drawer.addEventListener("keydown", e => {
+      if (e.key === "Escape") { close(); return; }
+      if (e.key !== "Tab") return;
+      const focusables = drawer.querySelectorAll("button, input, select, textarea, a[href], [tabindex]:not([tabindex='-1'])");
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    document.getElementById("settingsBtn").onclick = () => {
+      drawer._lastFocus = document.activeElement;
+      open();
+      const first = drawer.querySelector("button, input, select, a[href]");
+      if (first) { try { first.focus(); } catch (e) { } }
+    };
     document.getElementById("closeDrawer").onclick = close;
     mask.onclick = close;
 
@@ -281,6 +348,13 @@
     bind("cfgDaily", "dailyMin", "profile");
     bind("cfgLang", "lang", "profile");
     bind("cfgExamDate", "examDate", "profile");
+    /* 本机直连：ASR（语音转写）与视觉模型（拍照批改）。Key 只存本机，导出/云同步都不带 */
+    bind("cfgAsrApiBase", "asrBase", "cfg");
+    bind("cfgAsrApiKey", "asrKey", "cfg");
+    bind("cfgAsrApiModel", "asrModel", "cfg");
+    bind("cfgDirectBase", "apiBase", "cfg");
+    bind("cfgDirectKey", "apiKey", "cfg");
+    bind("cfgDirectModel", "model", "cfg");
 
     const retention = document.getElementById("cfgRetention");
     if (retention) retention.addEventListener("input", () => {
@@ -300,6 +374,18 @@
           if (p === "granted") { S().cfg.notify = true; LD.Store.save(); toast("提醒已开启", "ok"); }
           else { notifyEl.checked = false; toast("通知权限被拒绝，未开启提醒", "err"); }
         });
+      });
+    }
+
+    /* 云同步内容开关（H8）：默认不上传对话/作文，打开后才随快照上云 */
+    const syncContentEl = document.getElementById("cfgSyncContent");
+    if (syncContentEl) {
+      syncContentEl.addEventListener("change", () => {
+        S().cfg.syncContent = syncContentEl.checked;
+        LD.Store.save();
+        toast(syncContentEl.checked
+          ? "已开启：下次同步会把对话与作文一起上传（可在云同步中查看）"
+          : "已关闭：对话与作文只留在本机，不再上传", syncContentEl.checked ? "ok" : "ok");
       });
     }
 
@@ -327,12 +413,12 @@
         const reader = new FileReader();
         reader.onload = () => {
           const r = LD.Store.importData(String(reader.result || ""), kind);
-          if (!r.ok) { toast(r.error || "导入失败", "err"); return; }
+          if (!r.ok) { importFailureToast(r); return; }
           if (r.kind === "tsv") toast(`已导入 ${r.imported} 个生词`, "ok");
           else { toast("数据已恢复，正在刷新……", "ok"); setTimeout(() => location.reload(), 600); }
           importFile.value = "";
         };
-        reader.onerror = () => toast("文件读取失败", "err");
+        reader.onerror = () => importFailureToast();
         reader.readAsText(f, "utf-8");
       };
     }
@@ -349,7 +435,7 @@
         if (!confirm(`云端与本机会合并：新增 ${merged.stats.added} 条 · 更新 ${merged.stats.updated} 条。\n\n本机设置与设备标识保留，任何一侧的学习记录都不会被删除。继续？`)) return;
         if (LD.Store.restoreSnapshot(merged.state)) { toast("已合并云端数据，正在刷新……", "ok"); setTimeout(() => location.reload(), 600); }
         else toast("快照格式异常，合并失败", "err");
-      }).catch(e => { pullBtn.disabled = false; toast("恢复失败：" + e.message, "err"); });
+      }).catch(() => { pullBtn.disabled = false; toast("云端恢复没有完成：请检查网络和后端配置，或改用「恢复本地快照」。本机学习记录未被删除。", "err"); });
     };
 
     document.getElementById("exportBtn").onclick = () => {
@@ -357,7 +443,7 @@
       const blob = new Blob([LD.Store.exportData()], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "linguade-export-" + new Date().toISOString().slice(0, 10) + ".json";
+      a.download = "lingguang-export-" + new Date().toISOString().slice(0, 10) + ".json";
       a.click();
       toast("学习数据已导出", "ok");
       if (backupStatus) backupStatus.textContent = `已在 ${new Date().toLocaleString("zh-CN")} 导出一份 JSON；请将文件保存在浏览器数据目录之外。`;
@@ -369,7 +455,7 @@
       const blob = new Blob([tsv], { type: "text/tab-separated-values;charset=utf-8" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "linguade-lexicon-" + new Date().toISOString().slice(0, 10) + ".tsv";
+      a.download = "lingguang-lexicon-" + new Date().toISOString().slice(0, 10) + ".tsv";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       toast(`词库已导出（${tsv.split("\n").length - 1} 词，可导入 Anki）`, "ok");
@@ -389,7 +475,7 @@
           else toast(`已导入 ${r.added} 词（跳过 ${r.skipped} 重复）`, "ok");
           lxYamlFile.value = "";
         };
-        reader.onerror = () => toast("文件读取失败", "err");
+        reader.onerror = () => importFailureToast();
         reader.readAsText(f, "utf-8");
       };
     }
@@ -399,20 +485,47 @@
       if (await LD.Store.restoreLocalBackup()) { toast("本地快照已恢复，正在刷新……", "ok"); setTimeout(() => location.reload(), 500); }
       else toast("没有可恢复的本地快照", "err");
     };
-    document.getElementById("resetBtn").onclick = () => {
-      if (confirm("确定清空全部学习数据？该操作不可恢复。")) {
-        const oid = LD.Store.s.open_id;
-        const cloud = (LD.Backend && LD.Backend.ready())
-          ? LD.Store.resetCloud(oid).catch(() => {})
-          : Promise.resolve();
+    document.getElementById("resetBtn").onclick = async () => {
+      if (!confirm("确定清空全部学习数据？该操作不可恢复。")) return;
+      const btn = document.getElementById("resetBtn");
+      btn.disabled = true;
+      try {
+        if (LD.Auth && LD.Auth.resetDiagnosed && !(await LD.Auth.resetDiagnosed())) {
+          throw new Error("服务端诊断状态重置失败");
+        }
+        if (LD.Backend && LD.Backend.ready()) await LD.Store.resetCloud(LD.Store.s.open_id);
         LD.Store.reset();
-        cloud.then(() => location.reload());
+        location.reload();
+      } catch (e) {
+        toast("清空失败，尚未清除本地数据：" + netErr(e), "err");
+        btn.disabled = false;
       }
     };
   }
 
   /* 外壳事件：导航（事件委托，兼容注册表动态渲染）/ 品牌 / 主题 / 同步 / 快捷键 */
   function bindShell() {
+    /* 本地存储写满横幅（2026-11-18 修复 H6）：save() 失败时显示，点导出后消失。
+       旧实现只在配额满时弹一次 toast，之后界面一切正常但数据悄悄不再增长。 */
+    const saveBanner = document.getElementById("saveFailBanner");
+    if (saveBanner) {
+      const refreshBanner = () => {
+        const failed = !!(LD.Store && LD.Store.saveFailed && LD.Store.saveFailed());
+        saveBanner.hidden = !failed;
+      };
+      window.addEventListener("ld:saved", refreshBanner);
+      document.getElementById("saveFailClose").onclick = () => { saveBanner.hidden = true; };
+      document.getElementById("saveFailExport").onclick = () => {
+        const blob = new Blob([LD.Store.exportData()], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "lingguang-rescue-" + new Date().toISOString().slice(0, 10) + ".json";
+        a.click();
+        toast("备份已导出到下载目录，请保存到浏览器数据目录之外", "ok");
+      };
+      refreshBanner();
+    }
+
     const sidebar = document.getElementById("sidebar");
     if (sidebar) {
       sidebar.addEventListener("click", e => {
@@ -420,6 +533,16 @@
         if (item && item.dataset.route) { e.preventDefault(); closeNav(); LD.router.go(item.dataset.route); }
       });
     }
+    /* 跨模块「去对话室」入口（2026-11-20）：任何页面放一个 [data-chat-preset] 按钮即可，
+       点击后带上当前句子进对话室；对话室再用「跟读评分」把句子送回口语测评。 */
+    document.addEventListener("click", e => {
+      const b = e.target.closest("[data-chat-preset]");
+      if (!b) return;
+      const preset = b.getAttribute("data-chat-preset") || "";
+      if (!preset) { LD.router.go("chat"); return; }
+      LD.router.go("chat", { preset: preset, scene: "aps" });
+    });
+
     const brand = document.querySelector(".brand");
     if (brand) {
       brand.onclick = () => LD.router.go("home");
@@ -446,6 +569,12 @@
       if (navMask) navMask.classList.remove("show");
       if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
     }
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || !sidebar || !sidebar.classList.contains("open")) return;
+      e.preventDefault();
+      closeNav();
+      if (menuBtn) menuBtn.focus();
+    });
 
     const themeBtn = document.getElementById("themeBtn");
     if (themeBtn) themeBtn.onclick = () => {
@@ -468,7 +597,7 @@
     };
 
     document.addEventListener("keydown", e => {
-      if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+      if (/^(TEXTAREA|INPUT|SELECT|BUTTON|A)$/.test(e.target.tagName) || e.target.isContentEditable) return;
       if (LD.router.current() !== "vocab" || e.ctrlKey || e.metaKey || e.altKey) return;
       const view = document.getElementById("view");
       if (e.code === "Space") {
@@ -503,9 +632,9 @@
   /* ---- 学习计划（3.20 / 3.22）：首页、诊断、计划页共用同一套任务与勾选 ----
      任务身份由引擎按「日期 + 内容」派生；勾选是自报完成，不等于能力掌握。
      勾选状态存主档案（可导出/云同步），localStorage 镜像只用于兼容旧页面。 */
-  const FW_KEY = "linguade.planDone";
-  const FW_CTX = "linguade.taskContext";
-  const FW_RUN = "linguade.taskRun.v1";
+  const FW_KEY = "lingguang.planDone";
+  const FW_CTX = "lingguang.taskContext";
+  const FW_RUN = "lingguang.taskRun.v1";
   const fwEsc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   function fwReadRun() {
     try {
@@ -599,13 +728,15 @@
       return `<button type="button" class="fw-day${cls ? " " + cls : ""}" data-fw-day="${d.date}" title="${d.date} · ${n}/${d.tasks.length} 完成">
         <b>${dt.wd}</b><span>${dt.md}</span><i>${n}/${d.tasks.length}</i></button>`;
     }).join("");
-    const compactWeek = !!(window.matchMedia && window.matchMedia("(max-width:680px)").matches);
+    /* 两套周视图始终都在 DOM 中，由 styles.css 按视口隐藏其中一套。
+       不再用 matchMedia 在渲染时二选一：视口变化（桌面→320px）时无需重绘，
+       节点身份与勾选状态都保持不变。 */
     const weekDesktop = `<div class="fw-days fw-days-desktop" aria-label="本周安排">${days}</div>`;
     const weekMobile = `<details class="fw-week-mobile">
       <summary><span>本周安排</span><b>${doneN}/${total} · 第 ${dayIndex} 天</b></summary>
       <div class="fw-days">${days}</div>
     </details>`;
-    const week = compactWeek ? weekMobile : weekDesktop;
+    const week = weekDesktop + weekMobile;
     const full = opts.full
       ? `<div class="fw-week-grid">${plan.map(d => fwDay(d)).join("")}</div>`
       : `<div class="fw-today">
@@ -803,12 +934,12 @@
     });
     host.querySelectorAll("[data-fw-plan]").forEach(a => a.onclick = e => {
       e.preventDefault();
-      try { sessionStorage.setItem("linguade.planFocus", (LD.Store && LD.Store.dayKey) ? LD.Store.dayKey() : ""); } catch (err) { }
+      try { sessionStorage.setItem("lingguang.planFocus", (LD.Store && LD.Store.dayKey) ? LD.Store.dayKey() : ""); } catch (err) { }
       if (handlers && handlers.onGo) handlers.onGo("plan");
     });
     host.querySelectorAll("[data-fw-day]").forEach(a => a.onclick = e => {
       e.preventDefault();
-      try { sessionStorage.setItem("linguade.planFocus", a.dataset.fwDay || ""); } catch (err) { }
+      try { sessionStorage.setItem("lingguang.planFocus", a.dataset.fwDay || ""); } catch (err) { }
       if (handlers && handlers.onGo) handlers.onGo("plan");
     });
   }
@@ -825,7 +956,7 @@
     if (back) {
       const c = fwContext();
       if (c && c.returnTo === "plan" && c.date) {
-        try { sessionStorage.setItem("linguade.planFocus", c.date); } catch (err) { }
+        try { sessionStorage.setItem("lingguang.planFocus", c.date); } catch (err) { }
       }
       if (LD.router) LD.router.go((c && c.returnTo) || "home");
       return;
@@ -859,7 +990,7 @@
       fwClearContext();
       if (LD.UI && LD.UI.toast) LD.UI.toast("已记入今日任务", "ok");
       if (c.returnTo === "plan" && c.date) {
-        try { sessionStorage.setItem("linguade.planFocus", c.date); } catch (err) { }
+        try { sessionStorage.setItem("lingguang.planFocus", c.date); } catch (err) { }
       }
       if (LD.router) LD.router.go(c.returnTo || "home");
     }
@@ -872,7 +1003,47 @@
     target: fwTarget, bump: fwBump, update: fwUpdate, evidence: fwEvidence,
     evidenceLabel: fwEvidenceLabel, attempt: c => c && c.attemptId
   };
+  /* 直连大模型配置弹窗（可复用）：填 apiBase/apiKey/model → 存 cfg。Key 只存本机。 */
+  function openAiConfig() {
+    return new Promise(resolve => {
+      const c = (window.LD.Store.s.cfg) || {};
+      const prevFocus = document.activeElement;
+      const mask = document.createElement("div");
+      mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999";
+      const card = document.createElement("div");
+      card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+      card.style.cssText = "background:var(--panel,#fff);color:var(--text,#111);border-radius:12px;padding:18px;width:min(92vw,430px);box-shadow:0 12px 40px rgba(0,0,0,.3);font-size:13.5px";
+      const field = (label, id, type, ph) => `<label style="display:block;margin-bottom:8px">${label}<input id="${id}"${type ? ` type="${type}"` : ""} style="width:100%;margin-top:3px;padding:6px 8px;border:1px solid var(--line,#ddd);border-radius:6px;background:transparent;color:inherit" placeholder="${ph}"></label>`;
+      card.innerHTML = `
+        <div style="font-weight:600;font-size:15px;margin-bottom:4px">语义批改配置（直连大模型）</div>
+        <div style="color:var(--text-3,#888);font-size:12px;margin-bottom:12px">OpenAI 兼容 /chat/completions。Key 仅存本机、不进导出/云同步；留空则用本地规则。</div>
+        ${field("API Base", "aiCfgBase", "", "https://api.openai.com/v1")}
+        ${field("API Key", "aiCfgKey", "password", "sk-...")}
+        ${field("Model", "aiCfgModel", "", "gpt-4o-mini")}
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+          <button class="btn" id="aiCfgCancel">取消</button>
+          <button class="btn btn-primary" id="aiCfgSave">保存</button>
+        </div>`;
+      mask.appendChild(card); document.body.appendChild(mask);
+      const base = card.querySelector("#aiCfgBase"), key = card.querySelector("#aiCfgKey"), model = card.querySelector("#aiCfgModel");
+      base.value = c.apiBase || ""; key.value = c.apiKey || ""; model.value = c.model || "";
+      const close = ok => { document.removeEventListener("keydown", onKey); mask.remove(); if (prevFocus && prevFocus.focus) { try { prevFocus.focus(); } catch (e) { } } resolve(ok); };
+      const onKey = e => { if (e.key === "Escape") close(false); };
+      document.addEventListener("keydown", onKey);
+      mask.addEventListener("click", e => { if (e.target === mask) close(false); });
+      card.querySelector("#aiCfgCancel").onclick = () => close(false);
+      card.querySelector("#aiCfgSave").onclick = () => {
+        const cc = window.LD.Store.s.cfg;
+        cc.apiBase = base.value.trim(); cc.apiKey = key.value.trim(); cc.model = model.value.trim() || "gpt-4o-mini";
+        window.LD.Store.save();
+        updateChips(); toast("已保存", "ok");
+        close(true);
+      };
+      setTimeout(() => base.focus(), 0);
+    });
+  }
   LD.UI = { toast, updateChips, bindSettings, bindShell, moduleTabs, netErr, bindReadingSerif,
-             registerAudio, unregisterAudio, registerSpeech, unregisterSpeech, pauseAllAudio };
+             registerAudio, unregisterAudio, registerSpeech, unregisterSpeech, pauseAllAudio,
+             safeUrl, openAiConfig };
   LD.icon = icon;
 })();

@@ -1,4 +1,4 @@
-/* LinguaDE 词库 Part 5 · B1 连接词 / 介词 / 学术动词 / 抽象表达（TestDaF 冲刺） */
+/* Lingguang 词库 Part 5 · B1 连接词 / 介词 / 学术动词 / 抽象表达（TestDaF 冲刺） */
 window.LD_LEX = (window.LD_LEX || []).concat([
 ["obwohl", "-", "虽然（接从句）", "conj", "B1", "Obwohl es regnet, gehe ich spazieren.", "虽然下雨，我还是去散步。"],
 ["weil", "-", "因为（接从句）", "conj", "B1", "Ich lerne Deutsch, weil ich in Deutschland studieren will.", "我学德语，因为我想去德国读书。"],

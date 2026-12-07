@@ -1,4 +1,4 @@
-"""LinguaDE · e2e 公共夹具
+"""Lingguang · e2e 公共夹具
 
 提供：
   - site_url：以 http 方式服务工程根（便于加载 src/*.js，并让 getUserMedia 等更接近真实环境）
@@ -32,7 +32,7 @@ SEED = {
     "ability": {"vocab": 60, "grammar": 55, "listening": 50, "speaking": 50, "reading": 55, "writing": 50},
 }
 
-ROUTES = ["vocab", "grammar", "chat", "speech", "listening", "drill", "weak", "phonetics",
+ROUTES = ["vocab", "grammar", "chat", "speech", "listening", "special", "weak", "phonetics",
           "notebook", "analytics", "plan", "syntax", "writing", "reading", "ocrgrade",
           "sandbox", "interview", "mockexam"]   # diagnose 为一次性入口，不在常驻路由内
 
@@ -45,11 +45,41 @@ def _free_port():
     return port
 
 
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    """后端限速表是模块级 dict，跨测试共享——不清会让第 6 个起的所有注册/登录全 429。"""
+    try:
+        sys.path.insert(0, str(ROOT / "backend"))
+        from app.security import reset_rate_limits, _ai_calls
+        reset_rate_limits()
+        _ai_calls.clear()
+    except Exception:
+        pass
+    try:
+        from app.config import settings
+        old_anonymous = settings.allow_anonymous_sync
+        settings.allow_anonymous_sync = True
+    except Exception:
+        old_anonymous = None
+    yield
+    if old_anonymous is not None:
+        settings.allow_anonymous_sync = old_anonymous
+
+
+class _TestHandler(http.server.SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+
+class _TestHTTPServer(http.server.ThreadingHTTPServer):
+    request_queue_size = 128
+    daemon_threads = True
+
+
 @pytest.fixture(scope="session")
 def site_url():
     port = _free_port()
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    handler = functools.partial(_TestHandler, directory=str(ROOT))
+    srv = _TestHTTPServer(("127.0.0.1", port), handler)
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     yield "http://127.0.0.1:%d" % port
@@ -107,7 +137,7 @@ def errors():
 @pytest.fixture
 def page(browser, site_url, errors):
     ctx = browser.new_context()
-    ctx.add_init_script("localStorage.setItem('linguade.v1', %s)" % json.dumps(json.dumps(SEED, ensure_ascii=False)))
+    ctx.add_init_script("localStorage.setItem('lingguang.v1', %s)" % json.dumps(json.dumps(SEED, ensure_ascii=False)))
     pg = ctx.new_page()
     pg.on("pageerror", lambda e: errors.append("pageerror: %s" % e))
 
@@ -124,7 +154,7 @@ def page(browser, site_url, errors):
 
     pg.on("console", _on_console)
     pg.goto(site_url + "/index.html")
-    pg.wait_for_selector(".nav-item", timeout=10000)
+    pg.wait_for_selector(".nav-item", timeout=20000)   # 全量跑几百个用例后浏览器变慢，10s 偶尔不够（setup 抖动）
     yield pg
     ctx.close()
 

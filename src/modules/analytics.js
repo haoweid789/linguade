@@ -2,12 +2,12 @@
 (function () {
   const S = () => window.LD.Store.s, E = () => window.LD.Engine;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmt = n => Number(n || 0).toLocaleString("zh-CN");
 
   const Mod = {
     title: "学情分析",
     desc: "学习数据闭环：趋势、薄弱点雷达、分类正确率与学习时长分布",
     render(host, ctx) {
-      window.LD.Store.visit("analytics");
       const s = S();
       const recent = s.log.slice(-300);
       // 近 14 天趋势（按天聚合正确率）
@@ -27,6 +27,14 @@
       const due = E().dueCount();
       const m = E().masterySummary();
       const badges = window.LD.Store.badgeList();
+      const pl = s.profile.placement || null;
+      const R = window.LD.Report;
+      const rpt = R ? R.collect() : null;
+      const rptPrev = s.profile.lastReport || null;
+      const rptDelta = (rpt && rptPrev) ? R.deltas(rpt, rptPrev) : [];
+      const rptChanged = rptDelta.filter(x => x.diff !== 0).length;
+      const rptEmpty = !rpt || (rpt.answers.all === 0 && !rpt.placement && rpt.minTotal === 0);
+      const pctOf = r => r.answers.all ? Math.round(r.answers.ok / r.answers.all * 100) : 0;
 
       host.innerHTML = `
         <div class="page-head"><h1>学情分析</h1>
@@ -36,6 +44,48 @@
           <div class="card card-pad stat"><div class="k">今日进度</div><div class="v">${Math.min(today, target)}<small>/${target}分</small></div><div class="s"><div class="pbar" style="margin-top:5px"><div class="pbar-in" style="width:${Math.min(100, today / target * 100)}%"></div></div></div></div>
           <div class="card card-pad stat"><div class="k">累计作答</div><div class="v">${totalLog}<small>题</small></div><div class="s">总正确率 ${acc}%</div></div>
           <div class="card card-pad stat"><div class="k">待复习词条</div><div class="v">${due}</div><div class="s">间隔重复队列</div></div>
+        </div>
+        <div class="card card-pad" style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <div style="min-width:220px">
+              <div style="font-size:13.5px;font-weight:600">
+                ${pl ? `起点参考 <span class="tag tag-blue">${esc(pl.level)}</span> · 词汇约 ${fmt(pl.vocabEst)} 词` : "还没测过起点"}
+              </div>
+              <div class="hint" style="margin:4px 0 0">${
+                pl ? `测于 ${new Date(pl.at).toLocaleDateString("zh-CN")} · 参考性质，不是官方等级`
+                   : "10 题入学诊断最高只能估到 B1；分级测评给参考级别与词汇量估算（约 8–10 分钟）"
+              }</div>
+            </div>
+            <div class="btn-row" style="margin:0">
+              <button class="btn btn-sm" data-pl-go="result">${pl ? "看结果" : "去测评"}</button>
+              ${pl ? '<button class="btn btn-sm btn-ghost" data-pl-go="restart">重测</button>' : ""}
+            </div>
+          </div>
+        </div>
+        <div class="card card-pad" style="margin-bottom:14px">
+          <h2 style="margin:0 0 10px;font-size:13.5px">阶段成效报告</h2>
+          ${rptEmpty ? `
+            <p class="hint" style="margin:0">还没有可报告的数据：先完成<b>分级测评</b>（给起点基线）或做几轮练习（产生作答与时长），这里会汇总成一份可导出的 Markdown 报告。</p>
+            <div class="btn-row" style="margin-top:10px">
+              <button class="btn btn-sm" data-pl-go="result">先做分级测评</button>
+            </div>
+          ` : `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <span class="tag tag-blue">学习 ${fmt(rpt.daysUsed)} 天</span>
+              <span class="tag">掌握词 ${fmt(rpt.vocab.mastered)}</span>
+              <span class="tag">累计 ${fmt(rpt.minTotal)} 分钟</span>
+              <span class="tag">${rpt.answers.all ? `累计正确率 ${pctOf(rpt) }%` : "暂无作答"}</span>
+              ${rptDelta.length ? `<span class="tag tag-ok">较上次报告 ${rptChanged} 项变化</span>` : '<span class="tag">首次报告，本次为对比基线</span>'}
+            </div>
+            ${rptDelta.length && rptChanged ? `<div class="hint" style="margin:8px 0 0">${rptDelta.filter(x => x.diff !== 0).map(x =>
+              `${x.label} ${fmt(x.old)} → ${fmt(x.cur)}（${x.diff > 0 ? "+" : ""}${x.diff}${x.unit}）`).join(" · ")}</div>`
+              : (rptDelta.length ? '<div class="hint" style="margin:8px 0 0">较上次报告：各项数值无变化（本次生成未产生新学习数据）。</div>'
+                : '<div class="hint" style="margin:8px 0 0">下次生成报告时，会与本次数值逐项对比。</div>')}
+            <div class="hint" style="margin:6px 0 0">口径：掌握词 = FSRS 稳定性 ≥ ${window.LD.Report.WORD_MASTER_DAYS} 天；正确率基于最近 ${window.LD.Report.LOG_WINDOW} 条作答。过程数据，非考试分数；参数为默认档案，待真实数据校准。</div>
+            <div class="btn-row" style="margin-top:10px">
+              <button class="btn btn-sm" id="reportExport">导出 Markdown</button>
+            </div>
+          `}
         </div>
         <div class="grid g2" style="margin-bottom:14px">
           <div class="card card-pad"><h2 style="margin:0 0 10px;font-size:13.5px">近 14 天正确率趋势</h2><div id="trend"></div></div>
@@ -118,8 +168,8 @@
       /* 合并薄弱表（3.25.0）：分类正确率（实际作答，剔除能力诊断）+ 优先复习知识点（BKT）。
          每行带明确行动：看错题 → 错题本对应筛选；art/verb/aux/prep → 专项训练明确题型。 */
       const EXCLUDE_TYPE = { diagnose: true };   // 能力诊断是一次性测试，不进分类正确率
-      const SKILL_CAT = { v: "vocab", g: "grammar", g2: "grammar", art: "drill", verb: "drill", aux: "drill", prep: "drill", chat: "chat", speak: "speech", pron: "phonetics", hear: "listening", read: "reading", write: "writing", mx: "mockexam" };
-      const NB_MODULE = { vocab: "单词", grammar: "句法纠错", listening: "听力训练", drill: "专项训练", reading: "阅读理解", writing: "写作批改", speech: "口语测评", phonetics: "发音专项", chat: "德语对话室" };
+      const SKILL_CAT = { v: "vocab", g: "grammar", g2: "grammar", art: "special", verb: "special", aux: "special", prep: "special", chat: "chat", speak: "speech", pron: "phonetics", hear: "listening", read: "reading", write: "writing", mx: "mockexam" };
+      const NB_MODULE = { vocab: "单词", grammar: "句法纠错", listening: "听力训练", special: "专项训练", drill: "专项训练", reading: "阅读理解", writing: "写作批改", speech: "口语测评", phonetics: "发音专项", chat: "德语对话室" };
       const DRILL_OF = { art: ["art", "冠词性别"], verb: ["verb", "动词变位"], aux: ["verb", "动词变位"], prep: ["prep", "介词支配格"] };
       const bkt = s.bkt || {}, bktN = s.bktN || {};
       const catBkt = {};
@@ -135,7 +185,7 @@
       const nbBtn = attr => `<button type="button" class="btn btn-sm" ${attr}>看错题</button>`;
       const catRows = cats.map(t => {
         const b = catBkt[t.key], mod = NB_MODULE[t.key];
-        return `<tr><td>${typeLabel(t.key)}</td><td>${t.total} 题</td><td>${t.acc}% ${accTag(t.acc)}</td>
+        return `<tr><td>${esc(typeLabel(t.key))}</td><td>${t.total} 题</td><td>${t.acc}% ${accTag(t.acc)}</td>
           <td>${b ? Math.round(b.sum / b.n * 100) + "%" : "—"}</td>
           <td>${mod ? nbBtn(`data-nb="${esc(mod)}"`) : '<span class="hint" style="margin:0">—</span>'}</td></tr>`;
       }).join("");
@@ -147,7 +197,7 @@
           : pre === "v" || pre === "hear" ? nbBtn(`data-nb="${pre === "v" ? "单词" : "听力训练"}"`)
           : pre === "g" || pre === "g2" ? nbBtn(`data-nbtype="${esc(val)}"`)
           : nbBtn(`data-nbq="${esc(val)}"`);
-        return `<tr><td>${skillName(w.k)}</td><td>${bktN[w.k] || 0} 次</td><td>${E().bktPredict(w.k)}% <span class="tag">预测</span></td><td>${Math.round(w.v * 100)}%</td><td>${action}</td></tr>`;
+        return `<tr><td>${esc(skillName(w.k))}</td><td>${bktN[w.k] || 0} 次</td><td>${E().bktPredict(w.k)}% <span class="tag">预测</span></td><td>${Math.round(w.v * 100)}%</td><td>${action}</td></tr>`;
       }).join("");
       const mergedHead = `<thead><tr><th>分类 / 知识点</th><th>作答</th><th>正确率</th><th>掌握概率</th><th>行动</th></tr></thead>`;
       const groupRow = t => `<tr><th colspan="5" style="text-align:left;background:var(--panel-2);color:var(--text-2);font-size:12px">${t}</th></tr>`;
@@ -160,7 +210,21 @@
       [...host.querySelectorAll("[data-nb]")].forEach(b => b.onclick = () => window.LD.router.go("notebook", { module: b.dataset.nb }));
       [...host.querySelectorAll("[data-nbtype]")].forEach(b => b.onclick = () => window.LD.router.go("notebook", { type: b.dataset.nbtype }));
       [...host.querySelectorAll("[data-nbq]")].forEach(b => b.onclick = () => window.LD.router.go("notebook", { q: b.dataset.nbq }));
-      [...host.querySelectorAll("[data-drill]")].forEach(b => b.onclick = () => window.LD.router.go("drill", { type: b.dataset.drill }));
+      [...host.querySelectorAll("[data-drill]")].forEach(b => b.onclick = () => window.LD.router.go("special", { tab: "translate", sub: "grammar", g: b.dataset.drill }));
+      [...host.querySelectorAll("[data-pl-go]")].forEach(b => b.onclick = () => window.LD.router.go("placement",
+        b.dataset.plGo === "restart" ? { restart: true } : undefined));
+      const repBtn = host.querySelector("#reportExport");
+      if (repBtn) repBtn.onclick = () => {
+        const r = window.LD.Report.buildAndStore();
+        const blob = new Blob(["\uFEFF" + r.md], { type: "text/markdown;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "lingguang-report-" + new Date().toISOString().slice(0, 10) + ".md";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        window.LD.UI.toast("报告已导出到下载目录（并作为下次对比基线）", "ok");
+        Mod.render(host, ctx);
+      };
 
       // 热力图
       const heat = host.querySelector("#heat");
@@ -179,7 +243,7 @@
   const heatColor = l => ["var(--line-soft)", "#e4e8ee", "#c3ccd9", "#8b9bb3", "#5b6f90"][l];
   const nameOf = k => ({ vocab: "词汇", grammar: "语法", reading: "阅读", listening: "听力", speaking: "口语", writing: "写作" }[k] || k);
   /* 题型/模块 key 的中文名（分类正确率表用） */
-  const typeLabel = k => ({ vocab: "单词", grammar: "句法纠错", chat: "对话室", speaking: "口语", listening: "听力", reading: "阅读", writing: "写作", speech: "口语测评", drill: "专项训练", phonetics: "发音", diagnose: "能力诊断", notebook: "错题本", sandbox: "算法沙盘", ocrgrade: "拍照批改", mockexam: "全真模考", interview: "AI 面试", weak: "弱点突破" }[k] || k);
+  const typeLabel = k => ({ vocab: "单词", grammar: "句法纠错", chat: "对话室", speaking: "口语", listening: "听力", reading: "阅读", writing: "写作", speech: "口语测评", special: "专项训练", "special.grammar": "语法专项", drill: "专项训练", phonetics: "发音", diagnose: "能力诊断", notebook: "错题本", sandbox: "算法沙盘", ocrgrade: "拍照批改", mockexam: "全真模考", interview: "AI 面试", weak: "弱点突破" }[k] || k);
   const skillName = k => {
     const [pre, valRaw] = k.split(":");
     const val = String(valRaw || "").replace(/^[a-z]{2,4}$/, s => s.toUpperCase());   // aps → APS

@@ -1,4 +1,4 @@
-"""LinguaDE · flow_v27：3.20.1 巡检修复回归
+"""Lingguang · flow_v27：3.20.1 巡检修复回归
 
 覆盖：
   1. 320px 全路由无横向溢出（弱点页 .g2 的 1fr min-content 曾撑破 10px）
@@ -17,7 +17,7 @@ def _context(browser, viewport, backend=""):
     seed = json.loads(json.dumps(SEED))
     if backend:
         seed["cfg"]["backend"] = backend
-    ctx.add_init_script("localStorage.setItem('linguade.v1', %s)" % json.dumps(json.dumps(seed, ensure_ascii=False)))
+    ctx.add_init_script("localStorage.setItem('lingguang.v1', %s)" % json.dumps(json.dumps(seed, ensure_ascii=False)))
     return ctx
 
 
@@ -93,6 +93,37 @@ def test_tts_skipped_when_health_reports_off(browser, site_url):
     got = pg.evaluate("async () => await window.LD.Backend.tts('Guten Tag')")
     assert got is None
     assert tts_calls == [], "健康检查已说明 TTS 未启用，不应再请求 /api/tts"
+    ctx.close()
+
+
+def test_home_first_task_visible_above_mobile_nav_at_320(browser, site_url):
+    ctx = _context(browser, {"width": 320, "height": 700})
+    pg = ctx.new_page()
+    pg.goto(site_url + "/index.html")
+    pg.wait_for_selector("#homeFirstWeek", timeout=10000)
+    pg.wait_for_timeout(400)
+    boxes = pg.evaluate("""() => {
+      const t = document.querySelector('#homeFirstWeek .fw-task').getBoundingClientRect();
+      const n = document.getElementById('mobileTabs').getBoundingClientRect();
+      return { taskBottom: Math.round(t.bottom), navTop: Math.round(n.top) };
+    }""")
+    assert boxes["taskBottom"] <= boxes["navTop"], \
+        "320px 首屏第一项任务被底栏遮挡：task=%s nav=%s" % (boxes["taskBottom"], boxes["navTop"])
+    ctx.close()
+
+
+def test_all_module_routes_no_overflow_at_320(browser, site_url):
+    """320px 下所有注册模块路由都不应横向溢出（aipractice 曾用内联 1fr 1fr 撑破 19px）"""
+    ctx = _context(browser, {"width": 320, "height": 700})
+    pg = ctx.new_page()
+    pg.goto(site_url + "/index.html")
+    pg.wait_for_selector(".nav-item", timeout=10000)
+    routes = pg.evaluate("() => ['home', ...Object.keys(window.LD.Modules)]")
+    for route in routes:
+        pg.evaluate("(r) => { location.hash = '#' + r; }", route)
+        pg.wait_for_timeout(380)
+        overflow = pg.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
+        assert overflow <= 1, "%s 在 320px 下横向溢出 %spx" % (route, overflow)
     ctx.close()
 
 

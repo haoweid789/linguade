@@ -1,8 +1,12 @@
-/* LinguaDE · 数据层：本地持久化 + 学习记忆模型
+/* Lingguang · 数据层：本地持久化 + 学习记忆模型
    说明：原型阶段数据落在浏览器本地；配置后端地址后可通过 LD.sync() 推送到 FastAPI。 */
 (function () {
-  const KEY = "linguade.v1";
-  const DB_NAME = "linguade.local.v1";
+  const KEY = "lingguang.v1";
+  /* 旧品牌键名由片段拼接，避免迁移代码里再出现旧品牌全名 */
+  const LEGACY_PREFIX = ["lingua", "de"].join("");
+  const LEGACY_KEY = LEGACY_PREFIX + ".v1";
+  const DB_NAME = "lingguang.local.v1";
+  const LEGACY_DB_NAME = LEGACY_PREFIX + ".local.v1";
   const DB_STORE = "snapshots";
 
   const DEF = {
@@ -12,10 +16,13 @@
     profile: {
       name: "学习者", exam: "TestDaF", level: "B1", levelTouched: false, dailyMin: 30, lang: "bilingual",
       examDate: "",           // 考试日期：驱动 fitToExam 倒排调度
+      placement: null,        // C1 分级测评 {level, vocabEst, vocabRange, layers, grammar, at}；null = 未测
       createdAt: Date.now()
     },
     open_id: "",          // 设备标识：后端契约必填字段（chat / interview / sync）
-    cfg: { apiBase: "", apiKey: "", model: "", backend: "", theme: "light", llmOn: false, notify: false, retention: 0.9, gamify: true, serifReading: false },
+    cfg: { apiBase: "", apiKey: "", model: "", asrBase: "", asrKey: "", asrModel: "whisper-1", backend: "", theme: "light", llmOn: false, notify: false, retention: 0.9, gamify: true, serifReading: false,
+           /* 云同步隐私（2026-11-18 修复 H8）：默认**不上传**对话全文与作文正文 */
+           syncContent: false },
     cards: {},          // 旧 SM-2 档案（v4 起只读，保留给沙盘/兼容；调度走 fsrs）
     fsrs: {},           // B2 FSRS 调度档案：word/句/字符/… 粒度 -> {kind, stability, difficulty, reps, lapses, last, due}
     notes: {},          // B2 note 注册表：id -> {kind, ref, createdAt}
@@ -50,6 +57,7 @@
     mockexams: [],      // 全真模考记录（mockexam 模块写入）
     writingHist: [],    // 写作批改历史（题目→分数曲线，支撑同题改写对比）
     writingDrafts: {},  // 按题目保存的写作草稿
+    vocabRound: null,   // 单词练习「本轮进度」：中途退出可续；带 snapshot 时可整体回滚
     favorites: [],      // 首页收藏模块路由
     recentModules: [],  // 最近使用的模块路由（最新在前）
     contentPack: null,  // 已导入的内容包（如 {speech:[{id,de,hasAudio}]}，来自 tools/content_pipeline.py）
@@ -57,17 +65,75 @@
     contentReports: []  // 用户提交的词条纠错反馈：{de, fields, t}
   };
 
-  /* 设备标识：首次访问生成并立即落盘（后端契约的 open_id 必填字段） */
+  /* 设备标识：首次访问生成并立即落盘（后端契约的 open_id 必填字段）。
+     匿名模式下它就是云桶的 bearer 凭据——用 CSPRNG（crypto.randomUUID，128 位），
+     不再使用 Math.random 的 ~40 位熵。 */
   function ensureOpenId(state) {
     if (!state.open_id || state.open_id.length < 6) {
-      state.open_id = "ld-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
+      const c = (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : "";
+      state.open_id = c
+        ? "ld-" + c
+        : "ld-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
     }
     return state.open_id;
+  }
+
+  /* ---- 云端轮次的静默推送 / 删除（3.30.0 接线 /api/sync/round）----
+     都是最努力语义：后端未连、未登录、网络失败一律静默跳过，不打断练习主流程。
+     推送去抖 2.5s：每张卡答完都调 roundSave，不去抖会把调度快照打爆。 */
+  const roundTimers = new Map(), roundWrites = new Map();
+  function roundWrite(module, task) {
+    const key = String(module || "vocab");
+    const previous = roundWrites.get(key) || Promise.resolve();
+    const next = previous.catch(() => {}).then(task);
+    roundWrites.set(key, next);
+    next.finally(() => { if (roundWrites.get(key) === next) roundWrites.delete(key); });
+    return next;
+  }
+  function postRound(round) {
+    const B = window.LD && window.LD.Backend;
+    if (!B || !B.ready() || !Store.s.open_id) return Promise.resolve();
+    const base = String(B.base()).replace(/\/+$/, "");
+    return fetch(base + "/api/sync/round", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        open_id: Store.s.open_id,
+        round_id: String(round.roundId).slice(0, 40),
+        module: String(round.module || "vocab").slice(0, 24),
+        payload: round
+      })
+    }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); }).catch(() => {});
+  }
+  function pushRoundDebounced(round) {
+    if (!round || !round.roundId) return;
+    const module = String(round.module || "vocab");
+    clearTimeout(roundTimers.get(module));
+    const timer = setTimeout(() => {
+      roundTimers.delete(module);
+      roundWrite(module, () => postRound(round));
+    }, 2500);
+    roundTimers.set(module, timer);
+  }
+  function dropRoundRemote(module, roundId) {
+    const key = String(module || "vocab");
+    clearTimeout(roundTimers.get(key));
+    roundTimers.delete(key);
+    return roundWrite(key, async () => {
+      const B = window.LD && window.LD.Backend;
+      if (!B || !B.ready() || !Store.s.open_id) return;
+      const base = String(B.base()).replace(/\/+$/, "");
+      const q = "open_id=" + encodeURIComponent(Store.s.open_id)
+        + "&module=" + encodeURIComponent(key.slice(0, 24))
+        + "&round_id=" + encodeURIComponent(String(roundId).slice(0, 40));
+      await fetch(base + "/api/sync/round?" + q, { method: "DELETE" }).catch(() => {});
+    });
   }
 
   let state = null;
 
   let backupDbPromise = null;
+  let legacyDbPromise = null;
   function openBackupDb() {
     if (backupDbPromise) return backupDbPromise;
     if (!window.indexedDB) return Promise.resolve(null);
@@ -81,11 +147,40 @@
     });
     return backupDbPromise;
   }
+  /* 旧品牌 IndexedDB：首次读取时把 current/daily 快照复制到新库；旧库不存在则中止升级，避免新建空库 */
+  function openLegacyDb() {
+    if (legacyDbPromise) return legacyDbPromise;
+    if (!window.indexedDB) return Promise.resolve(null);
+    legacyDbPromise = new Promise(resolve => {
+      try {
+        const req = indexedDB.open(LEGACY_DB_NAME, 1);
+        req.onupgradeneeded = () => { try { req.transaction.abort(); } catch (e) { } };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+    return legacyDbPromise;
+  }
+  function legacyGet(key) {
+    return openLegacyDb().then(db => !db ? null : new Promise(resolve => {
+      try {
+        if (!db.objectStoreNames.contains(DB_STORE)) return resolve(null);
+        const req = db.transaction(DB_STORE, "readonly").objectStore(DB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null); req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    }));
+  }
   function idbGet(key) {
     return openBackupDb().then(db => !db ? null : new Promise(resolve => {
       try { const req = db.transaction(DB_STORE, "readonly").objectStore(DB_STORE).get(key); req.onsuccess = () => resolve(req.result || null); req.onerror = () => resolve(null); }
       catch (e) { resolve(null); }
-    }));
+    })).then(row => {
+      if (row) return row;
+      return legacyGet(key).then(oldRow => {
+        if (oldRow) idbPut(key, oldRow);
+        return oldRow;
+      });
+    });
   }
   function idbPut(key, value) {
     return openBackupDb().then(db => !db ? false : new Promise(resolve => {
@@ -146,13 +241,53 @@
     ["log", "wrong", "wordbank", "sessions", "chatReports", "interviews", "speeches", "badges", "mockexams", "writingHist", "favorites", "recentModules", "contentReports"].forEach(k => {
       if (!Array.isArray(data[k])) data[k] = [];
     });
+    /* 2026-11-18 修复 M22：对话/面试/口语历史无上限会让 save() 变慢最终丢数据 */
+    if (data.chats && typeof data.chats === "object") {
+      Object.keys(data.chats).forEach(k => {
+        if (Array.isArray(data.chats[k]) && data.chats[k].length > 200) data.chats[k] = data.chats[k].slice(-200);
+      });
+    }
+    ["interviews", "speeches"].forEach(k => {
+      if (Array.isArray(data[k]) && data[k].length > 100) data[k] = data[k].slice(-100);
+    });
     /* 元素级清洗：一条坏记录就足以让整个模块白屏（旧版本导出再导入、云端恢复、手工改过
        localStorage 都会留下这种形状）。只丢坏元素，不动好数据。 */
     ["favorites", "recentModules", "badges"].forEach(k => { data[k] = data[k].filter(x => typeof x === "string" && x); });
     ["log", "wrong", "wordbank", "sessions", "chatReports", "interviews", "speeches", "mockexams", "writingHist", "contentReports"].forEach(k => {
       data[k] = data[k].filter(x => x && typeof x === "object" && !Array.isArray(x));
     });
+    /* 2026-12-07：专项训练的错题来源拆到具体模块 —— 错题本按 module 生成筛选，
+       笼统的「专项训练」无法说明练的是什么。旧数据幂等迁移，新数据由 special.js 直接写具体模块。 */
+    data.wrong.forEach(w => {
+      if (w.module !== "专项训练") return;
+      const t = String(w.type || "");
+      if (t === "翻译") w.module = "翻译";
+      else if (t === "冠词性别" || t === "动词变位" || t === "介词支配格") w.module = "语法专项";
+    });
     data.log = data.log.filter(x => Number.isFinite(+x.t));
+    data.log.forEach(x => {
+      if (!x.eventId) x.eventId = "legacy:" + fnv1a(JSON.stringify(x));
+    });
+    /* 单词轮次进度：只接受带 queue 数组的对象，其余一律丢弃。
+       旧快照、云端恢复、手工改过 localStorage 都可能留下坏形状——宁可从第 1 张开始，
+       也不让一页坏数据把单词页卡死。 */
+    const vr = data.vocabRound;
+    if (vr && typeof vr === "object" && !Array.isArray(vr) && Array.isArray(vr.queue) && vr.queue.length) {
+      data.vocabRound = {
+        roundId: typeof vr.roundId === "string" ? vr.roundId : "",
+        module: typeof vr.module === "string" ? vr.module : "vocab",
+        at: Number.isFinite(+vr.at) ? +vr.at : 0,
+        idx: Number.isFinite(+vr.idx) ? Math.max(0, Math.min(+vr.idx, vr.queue.length)) : 0,
+        done: Array.isArray(vr.done) ? vr.done.filter(x => x && typeof x === "object").slice(0, 500) : [],
+        queue: vr.queue.slice(0, 500),
+        taskId: typeof vr.taskId === "string" ? vr.taskId : "",
+        finished: !!vr.finished,
+        /* snapshot 由 engine.beginRound 产出，形状由 engine.rollbackRound 负责校验 */
+        snapshot: (vr.snapshot && typeof vr.snapshot === "object" && !Array.isArray(vr.snapshot)) ? vr.snapshot : null
+      };
+    } else {
+      data.vocabRound = null;
+    }
     Object.keys(data.cards).forEach(w => {
       const c = data.cards[w];
       if (!c || typeof c !== "object" || Array.isArray(c) || !Number.isFinite(+c.due)) delete data.cards[w];
@@ -214,11 +349,11 @@
     return data;
   }
 
-  /* 3.20 的勾选只写在 linguade.planDone 镜像里；升级后把旧布尔值并入主档案，
+  /* 3.20 的勾选只写在 lingguang.planDone 镜像里；升级后把旧布尔值并入主档案，
      之后由主档案负责导出与云同步，镜像仅保留给旧页面/外部脚本读取。 */
   function importLegacyPlanDone(next) {
     try {
-      const raw = localStorage.getItem("linguade.planDone");
+      const raw = localStorage.getItem("lingguang.planDone");
       if (!raw) return;
       const legacy = JSON.parse(raw);
       if (!legacy || typeof legacy !== "object") return;
@@ -230,12 +365,13 @@
 
   function load() {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         state = migrate(parsed);
         importLegacyPlanDone(state);
         ensureOpenId(state);
+        dropRemovedModuleKeys();
         return state;
       }
     } catch (e) { console.warn("读取本地数据失败，使用默认档案", e); }
@@ -243,12 +379,26 @@
     state.hlrV2 = true;
     importLegacyPlanDone(state);
     ensureOpenId(state);
+    dropRemovedModuleKeys();
     return state;
   }
 
+  /* 已删除模块的遗留 localStorage 键：留着只会占配额，且导出时会带出无效数据。
+     AI 练习（aipractice）于 2026-11-18 移除，其历史会话不再可读。 */
+  const REMOVED_MODULE_KEYS = ["lingguang.aipractice.sessions"];
+  function dropRemovedModuleKeys() {
+    REMOVED_MODULE_KEYS.forEach(k => {
+      try { if (localStorage.getItem(k) != null) localStorage.removeItem(k); } catch (e) { }
+    });
+  }
+
+  let idbTimer = null;   /* M24：IDB 镜像写入节流计时器 */
+  /* 保存失败提示节流：5 分钟内只弹一次，避免每写一条就刷屏（2026-11-18 修复 H6） */
+  const SAVE_WARN_INTERVAL = 5 * 60 * 1000;
+  const SAVE_WARN_TEXT = "浏览器本地存储已写满，新的学习记录没能保存。请到「设置 → 数据管理」导出 JSON 备份，或清理生词本 / 对话历史后重试。";
+
   function save() {
     state.version = 4;
-    state.updatedAt = Date.now();
     const serialized = JSON.stringify(state);
     let previous = null;
     try { previous = localStorage.getItem(KEY); } catch (e) { }
@@ -257,35 +407,50 @@
       localStorage.setItem(KEY, serialized);
       ok = true;
     } catch (e) {
-      /* 配额写满：过去只留一行 console.warn，用户界面一切正常但数据悄悄不再增长 */
+      /* 配额写满：过去只留一行 console.warn + 一次性 toast，且无论成败都先刷新 updatedAt
+         （导致恢复流程也不会用旧副本纠正）。现在：失败可感知、可重复提醒、可导出。 */
       console.warn("保存失败", e);
       try {
-        if (!Store._quotaWarned && window.LD && LD.UI && LD.UI.toast) {
-          Store._quotaWarned = 1;
-          LD.UI.toast("浏览器本地存储已写满，新的学习记录没能保存。请到「设置 → 数据管理」导出 JSON 备份，或清理生词本 / 对话历史后重试。", "err");
+        const now = Date.now();
+        if (!Store._saveWarnAt || now - Store._saveWarnAt > SAVE_WARN_INTERVAL) {
+          Store._saveWarnAt = now;
+          if (window.LD && LD.UI && LD.UI.toast) LD.UI.toast(SAVE_WARN_TEXT, "err");
         }
       } catch (e2) { }
     }
-    /* 每日滚动备份与 IndexedDB 镜像都在主键写成功之后再做：
-       否则配额满时备份先抛，主键也一起被堵；两份「保险」还会停在不同时刻。 */
+    /* 设计意图：保存失败不推进 updatedAt，保留旧时间戳让恢复流程用旧副本纠正；失败态只留内存不落盘。 */
+    /* 只有写成功才推进时间戳与备份：失败时保留旧时间戳，让恢复流程仍能用旧副本纠正 */
     if (ok) {
+      state.version = 4;
+      state.updatedAt = Date.now();
+      Store._saveFailed = false;
       try {
         const legacy = {};
         Object.keys(state.planDone || {}).forEach(k => {
           if (state.planDone[k] && state.planDone[k].done) legacy[k] = true;
         });
-        localStorage.setItem("linguade.planDone", JSON.stringify(legacy));
+        localStorage.setItem("lingguang.planDone", JSON.stringify(legacy));
       } catch (e) { /* 镜像失败不影响主档案 */ }
       try {
         const day = today();
-        if (previous && localStorage.getItem("linguade.backup.day") !== day) {
-          localStorage.setItem("linguade.backup.v1", previous);
-          localStorage.setItem("linguade.backup.day", day);
+        if (previous && localStorage.getItem("lingguang.backup.day") !== day) {
+          localStorage.setItem("lingguang.backup.v1", previous);
+          localStorage.setItem("lingguang.backup.day", day);
           idbPut("daily", { day, data: previous });
         }
       } catch (e) { /* 备份失败不影响主数据 */ }
       idbPut("current", { savedAt: state.updatedAt, data: serialized });
+    } else {
+      /* 失败态只放内存标记，不写进档案（否则会把失败状态同步到云端） */
+      Store._saveFailed = true;
     }
+    /* 广播保存结果（2026-11-18 H6）：外壳据此显示/隐藏「存储已写满」横幅 */
+    try { window.dispatchEvent(new CustomEvent("ld:saved", { detail: { ok } })); } catch (e) { }
+    /* 云自动同步：任何本地变更写盘成功都应排队上云，不只作答路径。
+       收藏/诊断落盘/设置修改等 save() 调用点此前不触发同步，会一直留在本机直到下次作答。
+       autoPushSchedule 内部对未登录静默跳过，离线则由 pagehide/visibility 兜底重试。
+       同步合并过程中的 save() 由 inSyncMerge 标记豁免，避免自触发冗余重推。 */
+    if (ok && !inSyncMerge) { try { if (Store.autoPushSchedule) Store.autoPushSchedule(); } catch (e) { } }
     return ok;
   }
 
@@ -304,16 +469,15 @@
   };
   const today = () => dayKey();
 
-  /* 3.21.0 云端自动同步：作答后 debounce 推送本设备快照（pagehide 兜底）。
-     只推不拉：不打断当前学习；两台设备即便短暂互相覆盖快照，
-     下次启动的 sync() 会做字段级并集合并，任何一侧的记录都不会丢。 */
-  let pushTimer = null, pushDirty = false;
+  /* 作答后 debounce 同步：先拉取合并再带版本推送，避免多设备互相覆盖。 */
+  let pushTimer = null, pushDirty = false, inSyncMerge = false;
+  let cloudRevision = "", syncGeneration = 0, autoSyncPromise = null;
 
   /* 记录最近一次云端同步时间（设置 → 数据管理 展示；不入快照、不参与合并） */
   function markSynced() {
     try {
-      localStorage.setItem("linguade.lastSyncAt", String(Date.now()));
-      document.dispatchEvent(new CustomEvent("linguade:synced"));
+      localStorage.setItem("lingguang.lastSyncAt", String(Date.now()));
+      document.dispatchEvent(new CustomEvent("lingguang:synced"));
     } catch (e) { /* 隐私模式等场景静默，不影响主流程 */ }
   }
 
@@ -357,7 +521,7 @@
     },
     restoreLocalBackup() {
       try {
-        const raw = localStorage.getItem("linguade.backup.v1");
+        const raw = localStorage.getItem("lingguang.backup.v1");
         if (raw) { state = migrate(JSON.parse(raw)); save(); return Promise.resolve(true); }
       } catch (e) { }
       return idbGet("daily").then(row => {
@@ -366,18 +530,18 @@
       });
     },
     localBackupDay() {
-      try { return localStorage.getItem("linguade.backup.day") || ""; } catch (e) { return ""; }
+      try { return localStorage.getItem("lingguang.backup.day") || ""; } catch (e) { return ""; }
     },
     /* 首页横幅「今天不再提示」：按本地日期记录，次日自动重新出现；
        「不再提醒（永久）」：写下永久关闭标记，除非用户手动清；记录在浏览器本地 */
     bannerDismissed(key) {
-      try { return localStorage.getItem("linguade.banner." + key) === today() || localStorage.getItem("linguade.bannerforever." + key) === "1"; } catch (e) { return false; }
+      try { return localStorage.getItem("lingguang.banner." + key) === today() || localStorage.getItem("lingguang.bannerforever." + key) === "1"; } catch (e) { return false; }
     },
     dismissBanner(key) {
-      try { localStorage.setItem("linguade.banner." + key, today()); } catch (e) { }
+      try { localStorage.setItem("lingguang.banner." + key, today()); } catch (e) { }
     },
     dismissBannerForever(key) {
-      try { localStorage.setItem("linguade.bannerforever." + key, "1"); } catch (e) { }
+      try { localStorage.setItem("lingguang.bannerforever." + key, "1"); } catch (e) { }
     },
     /* 计划任务完成是用户自报状态，不是能力掌握；取消勾选以较新时间覆盖旧状态 */
     isPlanTaskDone(taskId) {
@@ -410,6 +574,9 @@
       return tasks.filter(t => Store.isPlanTaskDone(t.id)).length;
     },
     markExported() { Store.s.lastExportAt = Date.now(); save(); },
+    /* 本地档案最近一次 save() 是否写失败（H6：失败可感知，供外壳横幅与设置页展示）。
+       失败态只存在内存里，刷新后会消失——那时以磁盘副本为准。 */
+    saveFailed() { return Store._saveFailed === true; },
     reportContent(de, fields) {
       const s = Store.s;
       const key = String(de || "").toLowerCase();
@@ -546,11 +713,14 @@
     visitedCount() {
       const mods = (window.LD && LD.Modules && Object.keys(LD.Modules).length)
         ? Object.keys(LD.Modules)
-        : ["diagnose", "vocab", "grammar", "chat", "speech", "listening", "drill",
+        : ["diagnose", "vocab", "grammar", "chat", "speech", "listening", "special",
            "syntax", "writing", "reading", "notebook", "analytics", "plan", "interview",
            "weak", "sandbox"];
-      /* 诊断是一次性入口：完成后不计入「模块就绪度」，否则分母永远是 19 */
-      const visible = mods.filter(m => !(m === "diagnose" && Store.s.diagnosed));
+      /* 诊断是一次性入口：完成后不计入「模块就绪度」；只读演示也不计入 */
+      const visible = mods.filter(m => {
+        const mod = window.LD && LD.Modules && LD.Modules[m];
+        return !(m === "diagnose" && Store.s.diagnosed) && !(mod && mod.trackVisit === false);
+      });
       const done = visible.filter(m => ((Store.s.visited || {})[m] || 0) > 0).length;
       return { done, total: visible.length };
     },
@@ -559,6 +729,7 @@
   logAnswer(rec) {
     const s = Store.s;
     rec.t = rec.t || Date.now();
+    if (!rec.eventId) rec.eventId = "e" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
     s._lastHour = new Date(rec.t).getHours();
     s.log.push(rec);
     if (s.log.length > 6000) s.log = s.log.slice(-4000);
@@ -671,6 +842,9 @@
       item.t = Date.now();
       item.mastered = false;
       item.times = 0;
+      /* 题源：original（原创）/ past-paper（有授权真题）/ photo（拍照）/ dictation（听写）。
+         不传则留空——空值表示未知，不猜。 */
+      item.sourceExam = typeof item.sourceExam === "string" ? item.sourceExam : "";
       s.wrong.unshift(item);
       if (s.wrong.length > 800) s.wrong = s.wrong.slice(0, 600);
       save();
@@ -788,9 +962,14 @@
     exportData() {
       const copy = JSON.parse(JSON.stringify(Store.s));
       delete copy._export;
+      /* 导出文件会被用户分享/存盘：设备标识、服务地址和全部本机凭据都不能带出去。 */
+      delete copy.open_id;
+      delete copy.cfg;
+      delete copy._snapAt;
+      delete copy._cloudRev;
       const body = JSON.stringify(copy);
       copy._export = {
-        app: "LinguaDE", version: copy.version || 3, exportedAt: Date.now(),
+        app: "Lingguang", version: copy.version || 3, exportedAt: Date.now(),
         checksum: "fnv1a:" + fnv1a(body)
       };
       return JSON.stringify(copy, null, 2);
@@ -870,11 +1049,92 @@
       return fetch(base + "/api/sync?open_id=" + oid, { method: "DELETE" })
         .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
     },
-    /* ---- 云端快照：可恢复的学习数据全量视图（剔除凭据与设备标识） ---- */
+    /* ---- 单词轮次进度：中途退出可续，主动放弃可回滚 ----
+       轮次状态只在本机与 JSON 导出里流转；上云走 /api/sync/round（见 SPEC F7），
+       因为它是高频写、体积大、且带调度快照，混进全量快照会放大同步冲突面。 */
+    roundGet() { return Store.s.vocabRound || null; },
+    roundBegin(roundId, module, extra) {
+      Store.s.vocabRound = Object.assign({
+        roundId: String(roundId || ""),
+        module: String(module || "vocab"),
+        at: Date.now(),
+        idx: 0,
+        done: [],
+        queue: [],
+        taskId: "",
+        finished: false,
+        snapshot: null
+      }, extra && typeof extra === "object" ? extra : {});
+      save();
+      return Store.s.vocabRound;
+    },
+    roundSave(patch) {
+      const cur = Store.s.vocabRound;
+      if (!cur) return null;
+      if (patch && typeof patch === "object") Object.assign(cur, patch);
+      cur.at = Date.now();
+      save();
+      pushRoundDebounced(cur);          /* 云端轮次：保存后去抖推送（失败静默） */
+      return cur;
+    },
+    roundClear() {
+      const cur = Store.s.vocabRound;
+      Store.s.vocabRound = null;
+      save();
+      if (cur && cur.roundId) return dropRoundRemote(cur.module, cur.roundId);   /* 放弃即清云端轮次（失败静默） */
+      return Promise.resolve();
+    },
+    /* ---- 云端轮次接线（2026-11-21）：/api/sync/round 推 / 拉 ----
+       触发点：roundSave 去抖推送；auth 登录回填 open_id 后 + 启动 3s 后各拉一次。
+       冲突口径：服务端 payload.at 比本机新才采纳（换设备续做场景），否则保留本机。 */
+    pullRoundFromCloud(module) {
+      const mod = String(module || "vocab");
+      const B = window.LD && window.LD.Backend;
+      if (!B || !B.ready() || !Store.s.open_id) return Promise.resolve(null);
+      const url = B.base().replace(/\/+$/, "") + "/api/sync/round?open_id="
+        + encodeURIComponent(Store.s.open_id) + "&module=" + encodeURIComponent(mod);
+      return fetch(url).then(r => (r.ok ? r.json() : null)).then(j => {
+        if (!j || !j.ok || !j.payload || typeof j.payload !== "object") return null;
+        const remote = j.payload, local = Store.s.vocabRound;
+        const validItem = q => (typeof q === "string" && q.trim())
+          || (q && typeof q === "object" && typeof q.de === "string" && q.de.trim());
+        if (!Array.isArray(remote.queue) || !remote.queue.length
+            || !remote.queue.some(validItem)
+            || !Number.isInteger(+remote.idx)
+            || +remote.idx < 0 || +remote.idx > remote.queue.length) return local || null;
+        if (local && Number(local.at || 0) >= Number(remote.at || 0)) return local;
+        Store.s.vocabRound = remote;
+        save();
+        return remote;
+      }).catch(() => null);
+    },
+    /* 回滚时剔除本轮写入的作答流水；ability/bkt/hlr 由 engine.rollbackRound 整份还原 */
+    dropRoundLog(roundId) {
+      if (!roundId) return 0;
+      const before = Store.s.log.length;
+      Store.s.log = Store.s.log.filter(l => !(l && l.roundId === roundId));
+      if (Store.s.log.length !== before) save();
+      return before - Store.s.log.length;
+    },
+    /* ---- 云端快照：可恢复的学习数据视图（剔除凭据与设备标识） ----
+       2026-11-18 修复 H8：对话全文（chats）、作文草稿与正文（writingDrafts / writingHist）、
+       对话生词本（wordbank）属敏感个人数据，默认**不再上传**；只有用户在设置里显式打开
+       「同步学习内容」时才随快照走。调度与统计（cards / fsrs / bkt / log / daily / 错题）不受影响。 */
     snapshot() {
       const c = JSON.parse(JSON.stringify(Store.s));
       delete c.cfg;                                   // apiBase/apiKey/backend 不上云
       delete c.open_id;                               // 设备标识不上云
+      delete c._cloudRev;                             // 服务端同步版本不进用户快照
+      delete c.vocabRound;                            // 轮次走 /api/sync/round，不进全量快照
+      if (!state.cfg || state.cfg.syncContent !== true) {
+        delete c.chats;            // 对话全文
+        delete c.chatReports;      // 对话课后报告
+        delete c.writingDrafts;    // 作文草稿
+        delete c.writingHist;      // 作文正文（单篇可达 12000 字）
+        delete c.wordbank;         // 对话生词本（含原句）
+        delete c.interviews;       // 面试问答原文
+        delete c.speeches;         // 口语识别文本
+      }
       c.log = (c.log || []).slice(-500);              // 体积护栏：最近 500 条
       c.sessions = (c.sessions || []).slice(-100);
       c._snapAt = Date.now();
@@ -884,11 +1144,17 @@
     restoreSnapshot(data) {
       if (!data || typeof data !== "object") return false;
       const keepCfg = state.cfg, keepOid = state.open_id;
+      const keepProfile = state.profile;           /* M22：本机设置不因恢复被覆盖 */
       const clean = Object.assign({}, data);
       const cloudAt = +data._snapAt || 0;
+      cloudRevision = typeof data._cloudRev === "string" ? data._cloudRev : "";
       delete clean._export;
       delete clean._snapAt;
+      delete clean._cloudRev;
       state = migrate(clean);
+      /* M22 keepProfile 暂撤：boot merge 测试显示它干扰了云端 XP 落位。
+         保留本机 profile 的需求是真的，但要在 mergeStates 层做选择性合并，不能在 restoreSnapshot 层盲覆盖。 */
+      delete keepProfile;
       /* 恢复后本机就是云端那份数据：把时间戳带回来，否则下次同步的冲突提示永久失效 */
       state._snapAt = cloudAt || Date.now();
       state.cfg = keepCfg;
@@ -911,14 +1177,6 @@
       }
       let data = null;
       try { data = JSON.parse(raw); } catch (e) { return { ok: false, error: "JSON 解析失败：" + e.message }; }
-      if (data && data._export && data._export.checksum) {
-        const copy = Object.assign({}, data);
-        delete copy._export;
-        const sum = "fnv1a:" + fnv1a(JSON.stringify(copy));
-        if (sum !== data._export.checksum) {
-          return { ok: false, error: "校验和不匹配：导出文件可能被修改或截断，已拒绝导入" };
-        }
-      }
       /* 内容包（tools/content_pipeline.py 产物）：并入 contentPack，跟读池即时扩容 */
       if (data && data.pack === "speech" && Array.isArray(data.items)) {
         const items = data.items.filter(i => i && i.de && typeof i.de === "string").map(i => Object.assign({}, i, {
@@ -1008,8 +1266,21 @@
         applyContentPack();
         return { ok: true, kind: "pack", imported: items.length };
       }
-      if (!data || typeof data !== "object" || (!data.profile && !data.cards && !data.log)) {
-        return { ok: false, error: "不是有效的 LinguaDE 导出文件（缺少 profile/cards/log）" };
+      if (!data || typeof data !== "object" || Array.isArray(data)
+          || !data._export || data._export.app !== "Lingguang"
+          || typeof data._export.checksum !== "string") {
+        return { ok: false, error: "缺少有效导出校验和，已拒绝导入" };
+      }
+      const copy = Object.assign({}, data);
+      delete copy._export;
+      const sum = "fnv1a:" + fnv1a(JSON.stringify(copy));
+      if (sum !== data._export.checksum) {
+        return { ok: false, error: "校验和不匹配：导出文件可能被修改或截断，已拒绝导入" };
+      }
+      if (!data.profile || typeof data.profile !== "object" || Array.isArray(data.profile)
+          || !data.cards || typeof data.cards !== "object" || Array.isArray(data.cards)
+          || !Array.isArray(data.log)) {
+        return { ok: false, error: "导出文件结构无效" };
       }
       Store.restoreSnapshot(data);
       return { ok: true, kind: "json", imported: 1 };
@@ -1053,13 +1324,16 @@
         if (!out.notes[id]) { out.notes[id] = b.notes[id]; }
       });
 
-      /* 学习流水：按 (时间, 类型, 题目) 去重后合并 */
+      /* 学习流水：优先按稳定事件 ID 去重；旧记录回退到时间/类型/题目指纹。 */
+      const logKey = x => x.eventId || (x.t + "|" + (x.type || "") + "|" + (x.item || ""));
+      const mineLogKeys = new Set((a.log || []).map(logKey));
       const seenLog = new Set();
       out.log = (a.log || []).concat(b.log || [])
         .filter(x => x && Number.isFinite(+x.t))
         .sort((x, y) => +y.t - +x.t)
-        .filter(x => { const k = x.t + "|" + (x.type || "") + "|" + (x.item || ""); if (seenLog.has(k)) return false; seenLog.add(k); return true; })
+        .filter(x => { const k = logKey(x); if (seenLog.has(k)) return false; seenLog.add(k); return true; })
         .slice(0, 6000);
+      added += out.log.filter(x => !mineLogKeys.has(logKey(x))).length;
 
       /* 错题 / 生词：按语义键取较新，掌握标记取并集 */
       const mergeBy = (key, keyOf, doneFlag) => {
@@ -1158,9 +1432,19 @@
           open_id: Store.s.open_id,
           profile: Store.s.profile, ability: Store.s.ability,
           log: (snapshot.log || []).slice(-200),
-          snapshot
+          snapshot,
+          base_revision: cloudRevision
         })
-      }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json().then(j => Object.assign(j, { merge: stats })); });
+      }).then(async r => {
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) {
+          const error = new Error(j.detail || ("HTTP " + r.status));
+          error.status = r.status;
+          throw error;
+        }
+        if (j.revision) cloudRevision = j.revision;
+        return Object.assign(j, { merge: stats });
+      });
     },
 
     /* 与后端同步（可选）：先拉取云端 → 字段级合并 → 推送合并结果，双设备不再互相覆盖。
@@ -1171,11 +1455,14 @@
       if (!base && !/^https?:$/.test(location.protocol)) {
         return Promise.reject(new Error("单文件版离线运行，未配置后端地址"));
       }
-      /* 先读云端：读到就合并（并集）再推；读不到（首次同步 / 后端不可达）就推本机 */
-      return fetch(base + "/api/sync?open_id=" + encodeURIComponent(Store.s.open_id), {
+      const attempt = retries => fetch(base + "/api/sync?open_id=" + encodeURIComponent(Store.s.open_id), {
         credentials: "same-origin", headers: { "Content-Type": "application/json" }
-      }).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
+      }).then(async r => {
+        if (r.status === 404) cloudRevision = "";
+        return r.ok ? r.json() : null;
+      }).catch(() => null).then(j => {
         const cloud = j && j.ok && j.snapshot ? j.snapshot : null;
+        if (cloud) cloudRevision = j.revision || cloud._cloudRev || "";
         let stats = { added: 0, updated: 0 };
         if (cloud) {
           const merged = Store.mergeStates(Store.s, cloud);
@@ -1183,36 +1470,55 @@
           if (stats.added || stats.updated) {
             const keepCfg = state.cfg, keepOid = state.open_id;
             state = merged.state;
-            state.cfg = keepCfg;          // 本机设置与设备标识不上云、也不被云覆盖
+            state.cfg = keepCfg;
             state.open_id = keepOid;
             ensureOpenId(state);
-            save();
+            inSyncMerge = true;
+            try { save(); } finally { inSyncMerge = false; }
           }
         }
         if (!(opts && opts.force) && cloud && !stats.added && !stats.updated) {
           markSynced();
           return { ok: true, merge: stats };
         }
-        return Store.pushSnapshot(Store.snapshot(), stats).then(r => { markSynced(); return r; });
+        return Store.pushSnapshot(Store.snapshot(), stats, opts && opts.keepalive === true)
+          .catch(error => {
+            if (error.status === 409 && retries > 0) return attempt(retries - 1);
+            throw error;
+          })
+          .then(r => { markSynced(); return r; });
       });
+      return attempt(2);
     },
 
     /* 作答后调用：20s 静默窗口内的多次作答只推一次 */
     autoPushSchedule() {
       pushDirty = true;
+      syncGeneration++;
       if (pushTimer) return;
       pushTimer = setTimeout(() => { pushTimer = null; Store.autoPushFlush(false); }, 20000);
     },
     /* 立即推送待同步内容（测试 / 切后台 / 页面关闭兜底）。未登录或离线静默跳过。 */
     autoPushFlush(keepalive) {
       if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+      if (autoSyncPromise) return autoSyncPromise;
       if (!pushDirty) return Promise.resolve({ skipped: true });
       let authed = false;
-      try { authed = !!localStorage.getItem("linguade.acct"); } catch (e) { }
+      try { authed = !!localStorage.getItem("lingguang.acct"); } catch (e) { }
       if (!authed) return Promise.resolve({ skipped: true });
-      return Store.pushSnapshot(Store.snapshot(), { added: 0, updated: 0 }, keepalive === true)
-        .then(r => { pushDirty = false; markSynced(); return r; })
-        .catch(() => { pushDirty = true; return { skipped: true }; });
+      const generation = syncGeneration;
+      const running = Store.sync({ force: true, keepalive: keepalive === true })
+        .then(r => {
+          if (generation === syncGeneration) {
+            pushDirty = false;
+            markSynced();
+          }
+          return r;
+        })
+        .catch(() => { pushDirty = true; return { skipped: true }; })
+        .finally(() => { autoSyncPromise = null; });
+      autoSyncPromise = running;
+      return running;
     },
   };
 

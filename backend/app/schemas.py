@@ -10,6 +10,7 @@ class SyncPayload(BaseModel):
     ability: dict = {}
     log: list[dict] = []
     snapshot: dict = {}   # 全量学习快照（前端剔除凭据后上传，供跨设备恢复）
+    base_revision: str = Field(default="", max_length=100)
 
 
 class ChatTurn(BaseModel):
@@ -57,30 +58,9 @@ class KTPredictReq(BaseModel):
     history: list[dict] = []   # [{ok: bool}, ...]
 
 
-# ---------- B5 AI 练习契约（aiPractice 5 端点，对齐小站 aiPractice） ----------
-
-class InitialAssessmentIn(BaseModel):
-    seed: int = 0
-    count: int = Field(default=5, ge=1, le=20)
-
-
-class RecommendIn(BaseModel):
-    weakPoints: list[dict] = []          # [{key, acc, total}]（前端 Engine.weakPoints 摘要）
-    count: int = Field(default=10, ge=1, le=40)
-
-
-class PracticeItemIn(BaseModel):
-    id: str
-    type: str                            # B3 注册表题型 id
-    answer: str = ""                     # 客观题作答（选项文本）
-    text: str = ""                       # 主观题作答（write_sentence）
-    ms: int = 0
-
-
-class SaveIn(BaseModel):
-    sessionId: str
-    items: list[PracticeItemIn] = []
-
-
-class ReportIn(BaseModel):
-    sessionId: str
+class RoundSyncIn(BaseModel):
+    """单词轮次进度（2026-11-18）：按 open_id + module + round_id upsert。"""
+    open_id: str = Field(min_length=6, max_length=64)
+    round_id: str = Field(min_length=1, max_length=40)
+    module: str = Field(default="vocab", max_length=24)
+    payload: dict = {}

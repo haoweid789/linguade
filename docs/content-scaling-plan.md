@@ -1,4 +1,4 @@
-# LinguaDE 技术方案 · 内容规模化（解决"内容耗尽"）
+# Lingguang 技术方案 · 内容规模化（解决"内容耗尽"）
 
 > 问题来源：**学习者使用体验报告（2026-10-25）** 将「内容耗尽」列为致命级缺陷 #1——全部内容 2–4 周见底，是 30 天流失的第一原因。
 > 现状基线（3.4.0 发布后）：词汇 476 词（B2/C1 首批 167 词已入），阅读 5 篇、写作 6 题、跟读 10 句、面试 12 题、纠错句库 20 句——除词汇外其余五个池未变。
@@ -56,7 +56,7 @@
 
 | 资源 | 说明 | 授权 |
 |---|---|---|
-| [GerVLPro](https://aclanthology.org/2026.lrec-1.935.pdf) | CEFR 分级德语词表（LREC 2026 论文）：4,015 条 lemma-POS，A1 611 / A2 1,134 / B1 903 / B2 1,103——**与 LinguaDE 的 HLR/FSRS 调度直接兼容** | 学术，以论文声明为准 |
+| [GerVLPro](https://aclanthology.org/2026.lrec-1.935.pdf) | CEFR 分级德语词表（LREC 2026 论文）：4,015 条 lemma-POS，A1 611 / A2 1,134 / B1 903 / B2 1,103——**与 Lingguang 的 HLR/FSRS 调度直接兼容** | 学术，以论文声明为准 |
 | [DAFlex（UCLouvain CENTAL）](https://cental.uclouvain.be/cefrlex/daflex/) | DaF 专用 CEFR 分级词汇资源 | 以站点声明为准 |
 | [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords)（1577★） | OpenSubtries 字幕词频表含德语，CC-BY-SA——高频口语词排序依据 | CC-BY-SA |
 | [Top 40k German words 开放数据集](https://www.reddit.com/r/German/comments/1l2m049/an_open_dataset_of_the_top_40k_german_words_for)（2025） | 高频词 + AI 释义标注 | 以发布页为准 |

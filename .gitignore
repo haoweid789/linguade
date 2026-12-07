@@ -1,4 +1,4 @@
-# LinguaDE · Git 忽略清单
+# Lingguang · Git 忽略清单
 
 # 部署产物与密钥（务必不要提交）
 .auto-deploy/
@@ -47,6 +47,13 @@ deploy/certs/*.pem
 
 # TTS 批量生成产物（音频 + manifest，按需重新生成）
 tools/tts-out/
+dist/audio-v2/
+
+# B1 内容管线的往返验证产物（按需重跑 tools/content_export.mjs 生成）
+content/_roundtrip/
+
+# 本地 UI 巡检工具与截图（本机 QA 用，不入库）
+.ux-sim/
 
 # 本地备份与 QA 截图（不入库）
 .lexicon-backup-*/

@@ -124,7 +124,7 @@ def test_ai_reading_written_tagged_and_duplicate_rejected(page):
     r = page.evaluate("() => window.LD.AIGen.generateReading({ level: 'B2', topic: '注册' })")
     assert r["ok"] is True, r
     item = r["item"]
-    assert item["src"] == "AI 生成 · 待校对" and item["source"] == "ai"
+    assert item["src"] == "AI 生成 · 未人工审校" and item["source"] == "ai"
     assert len(item["paras"]) == 2 and len(item["headings"]) == 2 and len(item["headingAns"]) == 2
     assert len(item["tfng"]) == 2 and len(item["mcq"]) == 2 and item["lv"] == "B2"
     dup = page.evaluate("() => window.LD.AIGen.generateReading({ level: 'B2', topic: '注册' })")
@@ -154,6 +154,6 @@ def test_ai_vocab_skips_words_already_in_lexicon(page):
     des = [x["de"] for x in r["items"]]
     assert "Zeit" not in des, "词库已有的 Zeit 不该被当作新词写回"
     assert any("Studienplatz" in d for d in des)
-    assert all(x["src"] == "AI 生成 · 待校对" for x in r["items"])
+    assert all(x["src"] == "AI 生成 · 未人工审校" for x in r["items"])
     page.evaluate("() => window.LD.AIGen.generateVocab({ level: 'C1', domain: '留学事务', count: 5 })")
     assert page.evaluate("() => window.LD.Store.s.contentPack.lexicon.length") == len(des)

@@ -143,3 +143,76 @@ def test_merged_due_includes_fsrs(page):
     )
     assert r["includes"] is True
     assert r["after"] >= r["before"]
+
+# ---------- 2026-11-18 H7：FSRS-5 对齐回归 ----------
+
+def test_fsrs5_param_count_and_values():
+    """默认参数必须是 FSRS-5 官方 19 个值（w17/w18 才是同日复习参数）。"""
+    v = json.loads(_node_eval(
+        "return {n: window.LD.Srs.DEFAULT_W.length,"
+        "w9: window.LD.Srs.DEFAULT_W[9], w17: window.LD.Srs.DEFAULT_W[17],"
+        "w18: window.LD.Srs.DEFAULT_W[18]};"
+    ))
+    assert v["n"] == 19, "FSRS-5 应为 19 参数，实际 %d" % v["n"]
+    assert abs(v["w9"] - 0.1192) < 1e-6, "w9 应为 FSRS-5 的 0.1192"
+    assert abs(v["w17"] - 0.51655) < 1e-6
+    assert abs(v["w18"] - 0.6621) < 1e-6
+
+
+def test_fsrs5_initial_difficulty_matches_official_formula():
+    """D0(G) = w4 − e^{w5·(G−1)} + 1：Again 最高、Easy 最低。"""
+    v = json.loads(_node_eval(
+        "var w=window.LD.Srs.DEFAULT_W;"
+        "return {d1: window.LD.Srs.initialDifficulty(w,1),"
+        "d4: window.LD.Srs.initialDifficulty(w,4)};"
+    ))
+    assert v["d1"] > v["d4"], "Again 的初始难度应高于 Easy"
+    assert abs(v["d1"] - 7.1949) < 1e-6, "D0(1) 应等于 w4"
+    assert v["d4"] < v["d1"] - 2, "D0(4) 应明显低于 D0(1)"
+
+
+def test_fsrs5_difficulty_mean_reverts_to_d0_easy():
+    """难度均值回归目标应是 D0(4)，而不是常数 5。"""
+    v = json.loads(_node_eval(
+        "var w=window.LD.Srs.DEFAULT_W;var d0=window.LD.Srs.initialDifficulty(w,4);"
+        "var d=d0;for(var i=0;i<200;i++){d=window.LD.Srs.nextDifficulty(w,d,3);}"
+        "return {d0:d0,end:d};"
+    ))
+    assert abs(v["end"] - v["d0"]) < 0.5, "反复 Good 后难度应收敛到 D0(4)=%s，实际 %s" % (v["d0"], v["end"])
+    assert abs(v["d0"] - 5) > 1, "D0(4) 不应等于旧实现回归的常数 5"
+
+
+def test_fsrs5_retention_changes_interval():
+    """同一稳定度下，目标保持率越高间隔越短（此前 next() 写死 0.9）。"""
+    v = json.loads(_node_eval(
+        "var t=Date.now();"
+        "var c=window.LD.Srs.next(window.LD.Srs.initCard('word'),2,t,{retention:0.7});"
+        "var lo=c.due-t;"
+        "var c2=window.LD.Srs.next(window.LD.Srs.initCard('word'),2,t,{retention:0.95});"
+        "var hi=c2.due-t;"
+        "return {lo:lo,hi:hi};"
+    ))
+    assert v["hi"] < v["lo"], "目标保持率 0.95 的间隔应短于 0.7：%r" % v
+    assert v["lo"] > 0 and v["hi"] > 0
+
+
+def test_fsrs5_no_double_decay_for_new_again():
+    """新卡首评 Again：S 应等于 w[0]，不再被旧实现二次衰减成 w0×w5。"""
+    v = json.loads(_node_eval(
+        "var w=window.LD.Srs.DEFAULT_W;"
+        "var c=window.LD.Srs.next(window.LD.Srs.initCard('word'),0,Date.now());"
+        "return {s:c.stability,w0:w[0]};"
+    ))
+    assert abs(v["s"] - v["w0"]) < 1e-9, "首评 Again 的稳定度应就是 w0"
+
+
+def test_fsrs5_failure_never_increases_stability():
+    """遗忘分支 S' = min(公式, S)：失败后稳定度不得上升。"""
+    v = json.loads(_node_eval(
+        "var t=Date.now(),day=86400000;"
+        "var c=window.LD.Srs.next(window.LD.Srs.initCard('word'),2,t);"
+        "c.stability=30;c.last=t-10*day;"   # 模拟一条已学 10 天、S=30 的词
+        "var nc=window.LD.Srs.next(c,0,t);"
+        "return {before:30,after:nc.stability};"
+    ))
+    assert v["after"] < v["before"], "遗忘后稳定度应下降"

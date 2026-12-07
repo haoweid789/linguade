@@ -1,4 +1,4 @@
-"""LinguaDE · 工程一致性校验（零依赖，仅用标准库）
+"""Lingguang · 工程一致性校验（零依赖，仅用标准库）
 
 检查项：
   1) 每个模块文件都含 window.LD.define("<文件名>", ...) 且带元数据 group / order

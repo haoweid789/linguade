@@ -1,4 +1,4 @@
-/* LinguaDE 词库 Part 9 · 2000 词扩展（1428 条，开放词典机器对齐，已做一轮治理）
+/* Lingguang 词库 Part 9 · 2000 词扩展（1428 条，开放词典机器对齐，已做一轮治理）
    来源：English Wiktionary German extract via kaikki.org（CC BY-SA 3.0）
         + ECDICT 英汉词典（MIT，skywind3000/ECDICT）
    说明：德语词条 → 英文释义 → 中文释义的机器对齐；中文释义、词性仍需人工抽检。

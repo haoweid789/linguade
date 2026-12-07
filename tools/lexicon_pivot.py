@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""LinguaDE · 2000 词扩展（开放词典机器对齐，待校对）
+"""Lingguang · 2000 词扩展（开放词典机器对齐，待校对）
 
 来源与许可：
   · 德英释义：English Wiktionary 的 German 提取版（kaikki.org），CC BY-SA 3.0
@@ -316,7 +316,7 @@ def main():
     for x in picked:
         rows.append([x["de"], x["art"], x["zh"], x["pos"], x["lvl"], "", ""])
 
-    header = """/* LinguaDE 词库 Part 9 · 2000 词扩展（%d 条，开放词典机器对齐，待校对）
+    header = """/* Lingguang 词库 Part 9 · 2000 词扩展（%d 条，开放词典机器对齐，待校对）
    来源：English Wiktionary German extract via kaikki.org（CC BY-SA 3.0）
         + ECDICT 英汉词典（MIT，skywind3000/ECDICT）
    说明：德语词条 → 英文释义 → 中文释义的机器对齐；中文释义、词性、等级需人工抽检。

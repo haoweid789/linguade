@@ -1,4 +1,4 @@
-"""LinguaDE · flow_v24：设计系统 v5（3.19.0）渲染结果断言
+"""Lingguang · flow_v24：设计系统 v5（3.19.0）渲染结果断言
 
 对应 docs/ui-upgrade-plan-v5.md 的验收标准。3.17 报告的教训：测 CSS 声明的测试守不住承诺，
 这里全部量「渲染后的真实页面」——computed style、document.fonts、SVG computed fill。
@@ -20,7 +20,11 @@ import pytest
 from conftest import goto, ROUTES
 
 DIST = pathlib.Path(__file__).resolve().parent.parent / "dist" / "index.html"
-SIZE_CAP = 2.6 * 1024 * 1024
+# 3.24.1 起 2.6MB 改为构建警告（SW 外壳缓存后回访不重复下载）；
+# 这里保留一个更宽的硬上限，只防体积失控，不再把 2.6MB 当硬失败。
+# 2026-11-20：3.0 → 3.3 MB。全真模考并入 465 条官方考试资源库（约 284 KB 原始数据），
+# 这是有版权的链接目录，无法再压缩；仍保留上限以防后续无节制膨胀。
+SIZE_CAP = 3.3 * 1024 * 1024
 
 FORBIDDEN_ICONS = list("🎙📷🎯🔥🏆✅📊⏰📦💾🔊💪🏅🌱📅💎📚🧭🎓🌙🌅🧹🔒⟳✦📒🔍🔁📝👥♪⚔⚗☷✎✍📖🎧🐢❓✍️")
 
@@ -184,11 +188,11 @@ def test_reading_serif_toggle(page):
 
 
 def test_dist_size_cap_and_inline_fonts():
-    """构建产物：≤2.6MB 且字体已内联为 data:（无外链 woff2）；dist 未构建时跳过"""
+    """构建产物：体积不失控（≤3.3MB 硬上限）且字体已内联为 data:（无外链 woff2）；dist 未构建时跳过"""
     if not DIST.exists():
         pytest.skip("dist/index.html 不存在（先跑 python tools/build.py）")
     size = DIST.stat().st_size
-    assert size <= SIZE_CAP, "单文件 %.2f MB 超过 %.1f MB 红线" % (size / 1048576, SIZE_CAP / 1048576)
+    assert size <= SIZE_CAP, "单文件 %.2f MB 超过 %.1f MB 硬上限" % (size / 1048576, SIZE_CAP / 1048576)
     txt = DIST.read_text(encoding="utf-8", errors="ignore")
     assert "data:font/woff2;base64," in txt, "构建产物应内联字体"
     assert "assets/fonts/" not in txt, "构建产物不应残留外链字体引用"

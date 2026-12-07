@@ -1,4 +1,4 @@
-/* LinguaDE · 自适应学习与测评引擎
+/* Lingguang · 自适应学习与测评引擎
    1) SM-2 简化间隔重复（单词/错题复习调度）
    2) 难度动态调整（依据正确率、作答耗时、错题类型）
    3) 薄弱点诊断与能力画像
@@ -42,7 +42,9 @@
     if (Srs) {
       s.fsrs = s.fsrs || {};
       const cur = s.fsrs[word] || Srs.initCard("word");
-      s.fsrs[word] = Srs.next(cur, q, Date.now());
+      /* H7：把「目标保持率」设置透传进 FSRS（此前写死 0.9，设置项对主调度无效） */
+      s.fsrs[word] = Srs.next(cur, q, Date.now(),
+        { retention: (s.cfg && Number.isFinite(+s.cfg.retention) ? +s.cfg.retention : 0.9) });
       s.notes = s.notes || {};
       if (!s.notes[word]) s.notes[word] = { kind: "word", ref: word, createdAt: Date.now() };
     }
@@ -85,6 +87,7 @@
     return 1.0;
   }
 
+  /* 设计意图：队列预算由「每日分钟」推导（下限 20 / 上限 120），到期与新词按配额分流，避免到期词挤空新词名额。 */
   /* 每日预算：由「设置 → 每日分钟」推导（约 1.2 分钟/张），下限 20、上限 120。
      写死 20 会让到期词把新词名额挤成 0 —— 见 docs/ux-report-3.17.0.md。 */
   function dailyBudget() {
@@ -134,6 +137,9 @@
       if (c && Number.isFinite(c.due)) c.due += shift;
       const h = s.hlr && s.hlr[w];
       if (h && Number.isFinite(h.last)) h.last += shift;
+      /* 2026-11-18 修复 M16：FSRS 是主调度，不改 fsrs.due 则顺延无效 */
+      const f = s.fsrs && s.fsrs[w];
+      if (f && Number.isFinite(f.due)) f.due += shift;
     });
     window.LD.Store.save();
     return targets.length;
@@ -162,12 +168,14 @@
     const need = reviewOnly ? 0 : Math.max(0, size - dueMerged.length);
     const seen = new Set(dueAll);
     const names = window.LD_LEX_NAME_WORDS || new Set();
-    /* 新词队列排除：已标注的复数变体（原形单独学）、纯专名（Ali / Rom）、粗口辱骂词（register=vulgar） */
+    /* 新词队列排除：已标注的复数变体（原形单独学）、纯专名（Ali / Rom）、粗口辱骂词（register=vulgar）
+       2026-11-18 修复 M18：也要排除已有 fsrs/notes 档案的词（否则迁移/多粒度/回滚后重复出现） */
     const pool = LEX().filter(w => !seen.has(w[0]) && w[8] !== "plural"
-      && !names.has(String(w[0]).toLowerCase()) && w[9] !== "vulgar");
+      && !names.has(String(w[0]).toLowerCase()) && w[9] !== "vulgar"
+      && !(s.fsrs && s.fsrs[w[0]]) && !(s.notes && s.notes[w[0]]));
 
     const weightOf = w => {
-      const card = s.cards[w[0]];
+      const card = s.cards[w[0]] || (s.fsrs && s.fsrs[w[0]]) || (s.notes && s.notes[w[0]]);
       if (card) return 0;
       let base = levelWeight(w[4], s.profile.level, s.profile.exam);
       // 有可靠例句的词优先（例句是词卡的第二释义）
@@ -246,6 +254,13 @@
     return s.hlr[word];
   }
 
+  /* L8：只读查询——未练过的词返回 null，不往 state 写新键。
+     词卡渲染每显示一张都调 hlrRecall，如果走 hlrState 会在浏览 6423 词后写满 state。 */
+  function hlrPeek(word) {
+    const hlr = S().hlr || {};
+    return hlr[word] || null;
+  }
+
   function hlrUpdate(word, ok) {
     const s = S();
     s.hlr = s.hlr || {};
@@ -265,8 +280,8 @@
 
   /* 当前回忆概率（%）：Δ 为距上次练习天数 */
   function hlrRecall(word) {
-    const st = hlrState(word);
-    if (!st.last) return 0;                       // 未练过：无记忆强度
+    const st = hlrPeek(word);
+    if (!st || !st.last) return 0;                // 未练过：无记忆强度（不写 state）
     const deltaDays = Math.max(0, (Date.now() - st.last) / 86400000);
     return Math.round(Math.pow(2, -deltaDays / st.h) * 100);
   }
@@ -281,6 +296,63 @@
       .map(w => ({ w, p: hlrRecall(w), h: hlr[w].h }))
       .filter(x => x.p < ((S().cfg && S().cfg.retention) || HLR.dueAt) * 100)
       .sort((a, b) => a.p - b.p);
+  }
+
+  /* ============ 轮次快照与回滚 ============
+     单词练习「放弃本轮并回滚」用：beginRound 在评第一张卡之前抓一份档案副本，
+     rollbackRound 只把本轮涉及的词还原，其余词条一律不动。
+     快照覆盖 cards / fsrs / notes / hlr（按词）+ bkt / bktN / ability / xp（整份，
+     因为它们是本轮开始时的完整副本，整份还原等价于"本轮从未发生"）。 */
+  function beginRound(words) {
+    const s = S();
+    const list = (words || []).filter(w => typeof w === "string");
+    const snap = {
+      at: Date.now(),
+      words: list,
+      cards: {}, fsrs: {}, notes: {}, hlr: {},
+      bkt: Object.assign({}, s.bkt || {}),
+      bktN: Object.assign({}, s.bktN || {}),
+      ability: Object.assign({}, s.ability || {}),
+      xp: Number.isFinite(+s.xp) ? +s.xp : 0,
+      wrongLen: Array.isArray(s.wrong) ? s.wrong.length : 0
+    };
+    list.forEach(w => {
+      if (s.cards && s.cards[w]) snap.cards[w] = Object.assign({}, s.cards[w]);
+      if (s.fsrs && s.fsrs[w]) snap.fsrs[w] = Object.assign({}, s.fsrs[w]);
+      if (s.notes && s.notes[w]) snap.notes[w] = Object.assign({}, s.notes[w]);
+      if (s.hlr && s.hlr[w]) snap.hlr[w] = Object.assign({}, s.hlr[w]);
+    });
+    return snap;
+  }
+
+  /* 还原本轮：返回还原的词条数；快照超过 12 小时视为陈旧，返回 -1 拒绝执行 */
+  function rollbackRound(snap) {
+    if (!snap || typeof snap !== "object" || !Array.isArray(snap.words)) return 0;
+    if (!Number.isFinite(+snap.at) || Date.now() - snap.at > 12 * 3600 * 1000) return -1;
+    const s = S();
+    let n = 0;
+    const restoreWords = (target, saved) => {
+      if (!target || typeof target !== "object") return;
+      snap.words.forEach(w => {
+        if (saved && saved[w]) { target[w] = Object.assign({}, saved[w]); n++; }
+        else delete target[w];                 // 本轮新学的词不该留下
+      });
+    };
+    restoreWords(s.cards, snap.cards);
+    restoreWords(s.fsrs, snap.fsrs);
+    restoreWords(s.notes, snap.notes);
+    restoreWords(s.hlr, snap.hlr);
+    /* 知识点 / 能力值 / 经验值：整份还原（快照即本轮开始时的完整状态） */
+    s.bkt = Object.assign({}, snap.bkt || {});
+    s.bktN = Object.assign({}, snap.bktN || {});
+    if (snap.ability && Object.keys(snap.ability).length) s.ability = Object.assign({}, snap.ability);
+    s.xp = Number.isFinite(+snap.xp) ? +snap.xp : (s.xp || 0);
+    /* L9：截断本轮新增的错题（beginRound 快照里记了 wrongLen） */
+    if (Number.isFinite(+snap.wrongLen) && Array.isArray(s.wrong) && s.wrong.length > snap.wrongLen) {
+      s.wrong.length = +snap.wrongLen;
+    }
+    window.LD.Store.save();
+    return n;
   }
 
   /* 记忆强度分档（Duolingo strength meter 风格） */
@@ -729,11 +801,13 @@
     return { due: Math.min(exam - day, Math.max(now + day, target)), adjusted: true, daysLeft, compressed: Math.round(iv * 1) };
   }
 
-  /* 考试模式下的今日队列：到期 + 被倒排压缩进来的词条 */
+  /* 考试模式下的今日队列：到期 + 被倒排压缩进来的词条
+     2026-11-18 修复 M17：FSRS 是主调度，examQueue 应遍历 fsrs；cards 仅兜底 */
   function examQueue(size, examDate) {
     const s = S();
-    const list = Object.keys(s.cards).map(w => {
-      const c = s.cards[w];
+    const fsrsSrc = (s.fsrs && Object.keys(s.fsrs).length) ? s.fsrs : s.cards;
+    const list = Object.keys(fsrsSrc).map(w => {
+      const c = fsrsSrc[w];
       const fit = fitToExam(c.due || Date.now(), examDate);
       return { w, due: fit.due, adjusted: fit.adjusted };
     }).filter(x => x.due <= Date.now() + 86400000)
@@ -771,7 +845,7 @@
   const HLR_DUE_AT = 0.9;                       // 回忆概率降到 90% 即触发复习
   const FSRS_DESIRED_R = 0.9;                   // DSR 默认目标保持率（此设定下间隔 ≈ 稳定性 S）
   /* DSR 间隔公式（沿用 FSRS 论文形式，自研简化实现）：interval = S / FACTOR × (R^(1/DECAY) − 1)
-     FACTOR = 0.9^(1/DECAY) − 1；DECAY = −0.5（FSRS-4.5 遗忘曲线形状）
+     FACTOR = 0.9^(1/DECAY) − 1；DECAY = −0.5（FSRS-4.5 起固定的遗忘曲线形状，FSRS-5 沿用）
      性质：R=0.9 时 interval = S；R 越高间隔越短（复习越密），R 越低间隔越长。 */
   const FSRS_DECAY = -0.5;
   const FSRS_FACTOR = Math.pow(0.9, 1 / FSRS_DECAY) - 1;
@@ -936,6 +1010,7 @@
 
   window.LD.Engine = {
     rate, getCard, dueList, buildQueue, entryOf, nextDifficulty,
+    beginRound, rollbackRound,
     dailyBudget, backlogStats, deferDue, mergedDue,
     weakPoints, radarData, scoreSpeech, hitRatio, makePlan, planBase, planForDays, firstWeekPlan, todayPlan, planTaskId, LEVELS,
     bktUpdate, bktState, bktPredict, masterySummary, fitToExam, examQueue, BKT,

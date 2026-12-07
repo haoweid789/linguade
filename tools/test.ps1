@@ -1,4 +1,4 @@
-# LinguaDE · 一键质量门（构建 → 一致性 → 内容产物 → 装配冒烟 → e2e）
+# Lingguang · 一键质量门（构建 → 一致性 → 内容产物 → 装配冒烟 → e2e）
 # 用法（在工程根目录）：powershell -File tools/test.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot

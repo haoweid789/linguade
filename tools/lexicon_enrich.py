@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""LinguaDE · 词表富化管线（3.5.0-d）：候选高频词 → LLM 批量富化 → 质检 → 入库
+"""Lingguang · 词表富化管线（3.5.0-d）：候选高频词 → LLM 批量富化 → 质检 → 入库
 
 依据 docs/content-scaling-plan.md §3.1 与 §六 的质量红线：
   · 候选来源：频率表（.content-cache/de_50k.txt 前 N）− 现有词库（src/data/lexicon-*.js）
@@ -224,7 +224,7 @@ def pack(passed, rejected):
             de, o.get("art", "—"), o.get("zh", ""), o.get("pos", ""), o.get("lvl", ""),
             o.get("ex", "").replace('"', "'"), o.get("exzh", "").replace('"', "'"))
         for de, o, _ in passed)
-    header = ("/* LinguaDE 词库 Part 8 · 由 tools/lexicon_enrich.py 生成（%s）\n"
+    header = ("/* Lingguang 词库 Part 8 · 由 tools/lexicon_enrich.py 生成（%s）\n"
               "   来源：频率表候选 + LLM 富化 + 质检红线（无中文释义不入库）；请勿手工编辑 */\n"
               % time.strftime("%Y-%m-%d"))
     body = "window.LD_LEX = (window.LD_LEX || []).concat([\n" + rows + "]);\n"
@@ -317,7 +317,7 @@ def selftest():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="LinguaDE 词表富化管线（候选 → LLM → 质检 → 入库）")
+    ap = argparse.ArgumentParser(description="Lingguang 词表富化管线（候选 → LLM → 质检 → 入库）")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--candidates", action="store_true")
     ap.add_argument("--enrich", action="store_true")

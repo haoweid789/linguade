@@ -5,9 +5,9 @@
 <meta data-page-node-id="6a7D0aXWv8E5sUBAskbxTV" charset="UTF-8">
 <meta data-page-node-id="dnG4nbc3UaWYmow64qtxfb" content="width=device-width, initial-scale=1.0" name="viewport">
 <meta name="theme-color" content="#2c3a55">
-<meta name="description" content="LinguaDE：面向 TestDaF / DSH / Telc / 歌德考试的 AI 多模态德语学习系统，19 个自适应学习模块，离线优先。">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%232c3a55'/%3E%3Ctext%20x='32'%20y='43'%20font-family='Arial,sans-serif'%20font-size='28'%20font-weight='700'%20text-anchor='middle'%20fill='%23fff'%3EDE%3C/text%3E%3Ccircle%20cx='52'%20cy='12'%20r='5'%20fill='%23b08430'/%3E%3C/svg%3E">
-<title data-page-node-id="xsy1qfNfXvCmrs165fsKFK" data-pnid-children="PIyqbY5cyTu7M6yvnpNies">LinguaDE · AI 多模态双语留学自适应学习陪伴系统</title>
+<meta name="description" content="Lingguang：面向 TestDaF / DSH / Telc / 歌德考试的 AI 多模态德语学习系统，21 个自适应学习模块，离线优先。">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%232c3a55'/%3E%3Ctext%20x='32'%20y='43'%20font-family='Arial,sans-serif'%20font-size='28'%20font-weight='700'%20text-anchor='middle'%20fill='%23fff'%3ELG%3C/text%3E%3Ccircle%20cx='52'%20cy='12'%20r='5'%20fill='%23b08430'/%3E%3C/svg%3E">
+<title data-page-node-id="xsy1qfNfXvCmrs165fsKFK" data-pnid-children="PIyqbY5cyTu7M6yvnpNies">Lingguang · AI 多模态双语留学自适应学习陪伴系统</title>
 <link data-page-node-id="mqPTk8mYfMrc0M3d9IlFnJ" href="src/styles.css" rel="stylesheet">
 </head>
 <body data-page-node-id="ytWJ79PYV52II2f7puqUNu">
@@ -16,7 +16,7 @@
 <!-- 登录门禁：仅在能连到同源 /api 时启用（file:// 单文件版与纯静态托管不受影响） -->
 <div id="authGate" class="auth-gate" hidden>
   <div class="auth-card">
-    <div class="auth-brand"><span class="brand-logo">DE</span><strong>LinguaDE</strong></div>
+    <div class="auth-brand"><span class="brand-logo">LG</span><strong>Lingguang</strong></div>
     <p class="hint" id="authSub">请登录后继续</p>
     <div class="form-row"><label for="authUser">用户名</label>
       <input id="authUser" type="text" autocomplete="username" placeholder="3–32 位，中英文/数字/下划线"></div>
@@ -38,9 +38,9 @@
   <header data-page-node-id="kA0q1ysOKCLfVUo2ldULib" class="topbar">
     <button class="icon-btn" id="menuBtn" title="菜单" aria-label="打开导航菜单" aria-controls="sidebar" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <div data-page-node-id="7sSSSkl8SaCKicRj5r16Cz" class="brand">
-      <div data-page-node-id="D0mdx1pKgWkBsxRbvWYL1c" class="brand-logo"><!--pnid:2Lwf7ymsJLIAP5vVMUORqP-->DE</div>
+      <div data-page-node-id="D0mdx1pKgWkBsxRbvWYL1c" class="brand-logo"><!--pnid:2Lwf7ymsJLIAP5vVMUORqP-->LG</div>
       <div data-page-node-id="VG9MQdqxCemiWc4zboYMwt" class="brand-text">
-        <strong data-page-node-id="bskdavabVCe2VPmFtx8WdW"><!--pnid:a2vsuWtLOp5zLNM9b0cEtJ-->LinguaDE</strong>
+        <strong data-page-node-id="bskdavabVCe2VPmFtx8WdW"><!--pnid:a2vsuWtLOp5zLNM9b0cEtJ-->Lingguang</strong>
       </div>
     </div>
     <div data-page-node-id="7bGqsi9iFJg88DvOU7Jbry" class="topbar-right">
@@ -64,7 +64,20 @@
     </nav>
 
     <!--pnid:GAtx69Ww4E1WUp087HV0P5--><!-- 主内容 -->
-    <main data-page-node-id="pwF4atjCea12TlEn1pLHpl" class="content" id="view" tabindex="-1"></main>
+    <main data-page-node-id="pwF4atjCea12TlEn1pLHpl" class="content" id="view" tabindex="-1">
+      <div class="boot-loader" id="bootLoader" role="status" aria-live="polite">
+        <span class="boot-mark" aria-hidden="true">◐</span>
+        <span class="boot-title">Lingguang</span>
+        <span class="boot-status" id="bootStatus">正在启动…</span>
+      </div>
+    </main>
+  </div>
+
+  <!-- 本地存储写满的持久横幅（H6）：save() 失败时由 ui.js 显示，导出后自动消失 -->
+  <div class="save-fail-banner" id="saveFailBanner" role="alert" hidden>
+    <span>浏览器本地存储已写满，新的学习记录没能保存。</span>
+    <button type="button" class="btn btn-sm" id="saveFailExport">立即导出备份</button>
+    <button type="button" class="btn btn-sm btn-ghost" id="saveFailClose" aria-label="关闭提示">✕</button>
   </div>
 
   <div data-page-node-id="qTASCYDJ3GC1U05NKpADmp" class="toast-wrap" id="toastWrap" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -90,9 +103,9 @@
 
   <!--pnid:77AyBZwNfqqjt7azGzv5M9--><!-- 设置抽屉 -->
   <div data-page-node-id="aTlV5ErYSvGPGB7DeIgQYk" class="drawer-mask" id="drawerMask"></div>
-  <aside data-page-node-id="V2YSdBFlLrqAwnZL5qqFDy" class="drawer" id="settingsDrawer">
+  <aside data-page-node-id="V2YSdBFlLrqAwnZL5qqFDy" class="drawer" id="settingsDrawer" role="dialog" aria-modal="true" aria-label="设置">
     <div data-page-node-id="SnRVupiUGsWRGhRltoNNip" class="drawer-head">
-      <h3 data-page-node-id="FGZcX7OtHEGpK31K8dLOCd"><!--pnid:QrQJvcmJYgvsrhoiLmyObB-->设置</h3>
+      <h3 data-page-node-id="FGZcX7OtHEGpK31K8dLOCd" id="settingsTitle"><!--pnid:QrQJvcmJYgvsrhoiLmyObB-->设置</h3>
       <button data-page-node-id="m2kUM4ayBvvLY7u0eipn7k" class="icon-btn" id="closeDrawer" aria-label="关闭设置" title="关闭"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
     <div data-page-node-id="aTgVPoKN3yP9KplJryr7cF" class="drawer-body">
@@ -151,11 +164,46 @@
       </div>
 
       <div id="adminBox" hidden>
+      <div class="divider"><span>本机直连（仅管理员）</span></div>
+      <div class="cfg-group" id="directBox">
+        <div class="cfg-title">语音转写（本机直连，可选）</div>
+        <p class="hint">填 OpenAI 兼容的转写服务（OpenAI / Groq / SiliconFlow 等的 <code>/audio/transcriptions</code>）。录音由浏览器直接发到该服务，不经过本站后端；留空则依次回退到后端 Whisper → 浏览器识别 → 手动输入。</p>
+        <div class="form-row">
+          <label>服务地址</label>
+          <input id="cfgAsrApiBase" placeholder="https://api.openai.com/v1" type="text">
+        </div>
+        <div class="form-row">
+          <label>API Key</label>
+          <input id="cfgAsrApiKey" placeholder="sk-…（只存本机，导出文件不含）" type="password">
+        </div>
+        <div class="form-row">
+          <label>模型</label>
+          <input id="cfgAsrApiModel" placeholder="whisper-1" type="text">
+        </div>
+      </div>
+
+      <div class="cfg-group">
+        <div class="cfg-title">视觉模型（拍照批改 / 图片识别，本机直连）</div>
+        <p class="hint">填支持图片输入的 OpenAI 兼容模型（如 gpt-4o-mini / qwen-vl-max）。图片仅在点「开始识别」时从浏览器直发该模型，服务端不落盘；留空则只走后端通道。</p>
+        <div class="form-row">
+          <label>服务地址</label>
+          <input id="cfgDirectBase" placeholder="https://api.openai.com/v1" type="text">
+        </div>
+        <div class="form-row">
+          <label>API Key</label>
+          <input id="cfgDirectKey" placeholder="sk-…（只存本机，导出文件不含）" type="password">
+        </div>
+        <div class="form-row">
+          <label>模型</label>
+          <input id="cfgDirectModel" placeholder="gpt-4o-mini（需支持图片输入）" type="text">
+        </div>
+      </div>
+
       <div class="divider"><span>AI 配置（仅管理员）</span></div>
       <p class="hint">保存到服务器，全站立即生效、无需重启；密钥以打码形式回显，浏览器拿不到原文。</p>
 
       <div class="cfg-group">
-        <div class="cfg-title">大模型（对话 / 纠错 / 面试 / 拍照批改共用）</div>
+        <div class="cfg-title">文本大模型（对话 / 纠错 / 面试 / 翻译）</div>
         <div class="btn-row" style="margin:6px 0 8px">
           <button class="btn btn-primary btn-sm" id="llmTest" type="button">检测连接</button>
         </div>
@@ -185,7 +233,42 @@
           <input id="cfgApiVersion" placeholder="2024-02-15-preview" type="text">
         </div>
         <p class="hint" id="apiStyleHint"></p>
-        <p class="hint">拍照批改会直接把图片交给这个模型，因此请选支持图片输入的型号。</p>
+        <p class="hint">负责对话、纠错、模拟面试等纯文本任务。<strong>拍照批改不依赖这里</strong>，见下方「视觉模型」。</p>
+      </div>
+
+      <div class="cfg-group">
+        <div class="cfg-title">视觉模型（拍照批改 / 图片识别）</div>
+        <p class="hint">拍照批改需要能「看图」的模型。若留空，系统会退回上面的文本大模型尝试处理图片——<strong>纯文本模型会失败</strong>，此时请在这里单独填写支持图片输入的模型。</p>
+        <div class="btn-row" style="margin:6px 0 8px">
+          <button class="btn btn-primary btn-sm" id="visionTest" type="button">检测连接（含图片）</button>
+        </div>
+        <div class="hint" id="visionTestOut" style="margin:0 0 10px;line-height:1.6"></div>
+        <div class="form-row">
+          <label>接口类型</label>
+          <select id="cfgVisionStyle">
+            <option value="openai">OpenAI 兼容（Bearer · 自动补 /chat/completions）</option>
+            <option value="azure">Azure OpenAI（api-key · deployment · api-version）</option>
+            <option value="custom">自定义完整地址（原样请求 · 华为云 MaaS / 网关）</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>服务地址</label>
+          <input id="cfgVisionBase" placeholder="留空 = 用上面的文本大模型；如 https://dashscope.aliyuncs.com/compatible-mode/v1" type="text">
+        </div>
+        <div class="form-row">
+          <label>API Key</label>
+          <input id="cfgVisionKey" placeholder="只保存到服务器，不回显原文" type="password">
+        </div>
+        <div class="form-row">
+          <label id="visionModelLabel">模型名称</label>
+          <input id="cfgVisionModel" placeholder="需支持图片，如 qwen-vl-max / gpt-4o" type="text">
+        </div>
+        <div class="form-row" id="rowVisionVersion" hidden>
+          <label>API 版本</label>
+          <input id="cfgVisionVersion" placeholder="2024-02-15-preview" type="text" value="2024-02-15-preview">
+        </div>
+        <p class="hint" id="visionStyleHint"></p>
+        <p class="hint">「检测连接」会真的发一张 1×1 占位图，用来确认这个模型接受图片输入——纯文本模型会在这里失败，而不是等到你拍照时才发现。</p>
       </div>
 
       <div class="cfg-group">
@@ -238,6 +321,10 @@
         <label for="cfgNotify" style="margin:0;font-size:12.5px;color:var(--text-2)">学习提醒（浏览器通知：隔日未复习时提醒我）</label>
       </div>
       <div class="form-row" style="display:flex;align-items:center;gap:8px">
+        <input id="cfgSyncContent" type="checkbox" style="width:auto">
+        <label for="cfgSyncContent" style="margin:0;font-size:12.5px;color:var(--text-2)">同步学习内容到云端（默认关：对话全文、作文正文与草稿属敏感内容，默认只留在本机；打开后才会随快照上云）</label>
+      </div>
+      <div class="form-row" style="display:flex;align-items:center;gap:8px">
         <input id="cfgGamify" type="checkbox" style="width:auto">
         <label for="cfgGamify" style="margin:0;font-size:12.5px;color:var(--text-2)">显示游戏化元素（XP / 连胜 / 每日任务）</label>
       </div>
@@ -246,6 +333,7 @@
         <input id="cfgSerif" type="checkbox" style="width:auto">
         <label for="cfgSerif" style="margin:0;font-size:12.5px;color:var(--text-2)">阅读页正文用衬线字体（印刷品质感 · 实验性）</label>
       </div>
+      <div class="hint" id="dataFreedomHint">数据属于你：学习档案默认只存本机，可随时导出 JSON；词库支持 Anki TSV，阶段报告支持 Markdown。换设备或换工具都能带走。</div>
       <div data-page-node-id="jKjK4oe1QTyOwue4cahgBm" class="btn-row">
         <button data-page-node-id="F5SaaqMlOsnRbY3j1FjZLC" class="btn btn-ghost" id="exportBtn"><!--pnid:NfnUplNmwQXXJZdGfL9HHU-->导出学习数据</button>
         <button class="btn btn-ghost" id="restoreLocalBackupBtn">恢复本地快照</button>
@@ -278,7 +366,9 @@
 <script src="src/data/lexicon-human.js"></script><!-- 3.20 人工校订覆盖（唯一手工维护的复核文件） -->
 <script src="src/data/lexicon-review.js"></script><!-- 3.20 AI 辅助自动复核批次（tools/review_batch.py 生成） -->
 <script src="src/data/grammar-exam.js"></script><!-- 语法速查 A1–C2（german_exam.db grammar_points） -->
+<script src="src/data/placement-grammar.js"></script><!-- C1 定级测评：语法题库（A1–C1 各 6 题，手写） -->
 <script src="src/data/exam-plan.js"></script><!-- 考试结构速查（Goethe / telc / TestDaF） -->
+<script src="src/data/exam-resources.js"></script><!-- 官方真题资料：全真模考页「官方真题与练习资源」折叠区读取（2026-11-18 核验） -->
 <script data-page-node-id="Gd0U7GWHAWYnVTEdv41OOs" src="src/data/corpus.js"></script>
 <script src="src/data/grammar-aeg.js"></script><!-- AEG 规则注错产物（tools/aeg_rules.py 生成） -->
 <script data-page-node-id="Wz6W2UPMVuWycLRqqqS5aN" src="src/data/rules.js"></script>
@@ -289,9 +379,12 @@
 <!--pnid:core01--><!-- 核心层：事件总线 / 模块注册表 -->
 <script src="src/core/bus.js"></script>
 <script src="src/core/registry.js"></script>
+<script src="src/core/brand-migrate.js"></script><!-- 品牌改名迁移：linguade.* → lingguang.*（必须在 store.js 前） -->
 <script src="src/core/daily.js"></script><!-- B7 每日内容位：确定性轮换（每日一句/每日听力） -->
 <script src="src/core/srs.js"></script><!-- B2 FSRS 调度器：store 迁移与 engine 调度依赖 -->
 <script src="src/core/exercise.js"></script><!-- B3 题型注册表：纯目录，无运行时依赖 -->
+<script src="src/core/placement.js"></script><!-- C1 定级测评：分层抽样/判分/定级，纯函数 -->
+<script src="src/core/report.js"></script><!-- C2 阶段成效报告：collect/toMarkdown，口径 report-v1 -->
 <script data-page-node-id="ukzlsQFNt1NS84E0CMydvB" src="src/store.js"></script>
 <script data-page-node-id="C3xejQGGQfmdRe1PDs2Tkm" src="src/engine.js"></script>
 <script src="src/phonetics.js"></script><!-- 德语音素引擎：G2P + 音素级对齐（3.6.0） -->
@@ -318,22 +411,25 @@
 <script src="src/modules/chat.js"></script>
 <script src="src/modules/speech.js"></script>
 <script src="src/modules/listening.js"></script>
-<script src="src/modules/drill.js"></script>
+<script src="src/modules/special.js"></script>
 <script src="src/modules/weak.js"></script>
 <script src="src/modules/notebook.js"></script>
 <script src="src/modules/analytics.js"></script>
 <script src="src/modules/plan.js"></script>
 <script src="src/modules/syntax.js"></script>
 <script src="src/modules/writing.js"></script>
-<script src="src/modules/german.js"></script>
 <script src="src/modules/reading.js"></script>
-<script src="src/modules/aipractice.js"></script>
 <script src="src/modules/sandbox.js"></script>
 <script src="src/modules/interview.js"></script>
 <script src="src/modules/mockexam.js"></script>
+<script src="src/modules/placement.js"></script>
 <script src="src/modules/ocrgrade.js"></script>
 <script src="src/modules/phonetics.js"></script>
+<script src="src/modules/demo.js"></script>
 <!--modules:end-->
+<!-- core 库（非模块，构建器不改 modules 块）：examtext 的切题器依赖，必须在 examtext.js 之前加载 -->
+<script src="src/core/examparse.js"></script>
+<script src="src/core/examtext.js"></script>
 <script src="src/auth.js"></script><!-- 账号门禁 + 管理员配置（仅在可连到同源 /api 时生效） -->
 <!--content-packs:start--><!--content-packs:end-->
 <script data-page-node-id="eIY3V17paihye2VI1lql68" src="src/main.js"></script>

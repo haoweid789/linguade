@@ -20,7 +20,7 @@ POS_ENUM = {"n", "v", "adj", "adv", "prep", "art", "num", "pron", "conj", "phras
 CEFR_ENUM = {"A1", "A2", "B1", "B2", "C1", "C2"}
 GENUS_ENUM = {"der", "die", "das", "-"}
 
-HEADER = """/* LinguaDE 词库 Part 11 · 高频扩展（%d 条）
+HEADER = """/* Lingguang 词库 Part 11 · 高频扩展（%d 条）
    来源：德语词汇资料包 v4（8000 词）
         - 词频主干：FrequencyWords 德语字幕词频（CC BY-SA 4.0）
         - 中文释义：资料包 v4 人工精校（8000/8000）

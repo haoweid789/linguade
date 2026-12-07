@@ -18,11 +18,11 @@ def _seq(page, word, actions):
 
 
 def test_hlr_constants(page):
-    """HLR 常量与论文规则一致"""
+    """HLR 常量（3.24 调参：initH 3.5 / growLate 2.0，避免积压只增不减）"""
     hlr = page.evaluate("() => window.LD.Engine.HLR")
-    assert hlr["initH"] == 1.0
+    assert hlr["initH"] == 3.5
     assert hlr["growOk"] == 1.9
-    assert hlr["growLate"] == 1.35
+    assert hlr["growLate"] == 2.0
     assert hlr["dropWrong"] == 0.5
     assert hlr["minH"] == 0.5
 
@@ -30,21 +30,22 @@ def test_hlr_constants(page):
 def test_hlr_initial_half_life(page):
     """未练过的词半衰期为 initH"""
     h = page.evaluate("() => window.LD.Engine.hlrState('HLR_INIT').h")
-    assert h == pytest.approx(1.0)
+    assert h == pytest.approx(3.5)
 
 
 def test_hlr_growth_on_correct(page):
-    """答对：前期 ×1.9（前两次），之后 ×1.35（边际递减）"""
+    """答对：前两次 ×1.9，之后 ×2.0"""
     seq = _seq(page, "HLR_OK", [True, True, True])
-    assert seq[0] == pytest.approx(1.9)
-    assert seq[1] == pytest.approx(3.61)
-    assert seq[2] == pytest.approx(3.61 * 1.35)
+    assert seq[0] == pytest.approx(3.5 * 1.9)
+    assert seq[1] == pytest.approx(3.5 * 3.61)
+    assert seq[2] == pytest.approx(3.5 * 3.61 * 2.0)
 
 
 def test_hlr_decay_on_wrong_with_floor(page):
     """答错：半衰期减半，且不低于 0.5 天"""
     seq = _seq(page, "HLR_BAD", [False, False, False, False, False])
-    assert seq[0] == pytest.approx(0.5)          # 1.0 × 0.5 直接触底
+    assert seq[0] == pytest.approx(1.75)         # 3.5 × 0.5
+    assert seq[-1] == pytest.approx(0.5)         # 连续答错后触底
     assert min(seq) == pytest.approx(0.5)
 
 

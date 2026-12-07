@@ -1,4 +1,4 @@
-"""LinguaDE · TTS 批量发音音频生成（词表/例句 → mp3/wav）
+"""Lingguang · TTS 批量发音音频生成（词表/例句 → mp3/wav）
 
 在已有华为云接口（backend/app/hwcloud.py 的 AK/SK 通道）之外，新增「语言 API Key」通道，
 两个通道可插拔切换，用于给词表/例句批量生成发音音频（回填内容库的音频列）。
@@ -30,9 +30,9 @@
                     供回填内容库音频列时做映射。
 
 凭证（命令行 flag > 环境变量；AK/SK 是账号级 IAM 凭证，SIS 可直接复用 OCR 的）：
-  LINGUADE_SILICONFLOW_API_KEY     语言 API Key（sk-...）
-  LINGUADE_TTS_SIS_ENDPOINT / LINGUADE_TTS_SIS_PROJECT_ID / LINGUADE_TTS_SIS_AK / LINGUADE_TTS_SIS_SK
-  兜底：LINGUADE_OCR_AK / LINGUADE_OCR_SK / LINGUADE_OCR_PROJECT_ID
+  LINGUANG_SILICONFLOW_API_KEY     语言 API Key（sk-...）
+  LINGUANG_TTS_SIS_ENDPOINT / LINGUANG_TTS_SIS_PROJECT_ID / LINGUANG_TTS_SIS_AK / LINGUANG_TTS_SIS_SK
+  兜底：LINGUANG_OCR_AK / LINGUANG_OCR_SK / LINGUANG_OCR_PROJECT_ID
 
 典型用法：
   python tools/tts_generate.py --selftest
@@ -307,9 +307,9 @@ def safe_slug(text: str, item_id: str) -> str:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="LinguaDE TTS 批量发音音频生成（详见文件头 docstring）")
+    ap = argparse.ArgumentParser(description="Lingguang TTS 批量发音音频生成（详见文件头 docstring）")
     ap.add_argument("--selftest", action="store_true", help="零凭证自测：mock 通道跑 2 条并校验 WAV 头")
-    ap.add_argument("--channel", default=os.environ.get("LINGUADE_TTS_CHANNEL", "siliconflow"),
+    ap.add_argument("--channel", default=os.environ.get("LINGUANG_TTS_CHANNEL", "siliconflow"),
                     choices=["siliconflow", "hwcloud", "voxcpm", "mock"])
     ap.add_argument("--text", help="单句模式")
     ap.add_argument("--input", help="词表文件：.txt 每行一句 / .jsonl 每行 {id,text}")
@@ -321,8 +321,8 @@ def main():
     ap.add_argument("--retries", type=int, default=2, help="每个（模型，音色）候选的重试次数")
     ap.add_argument("--timeout", type=float, default=60.0)
     # siliconflow（语言 API Key 通道）
-    ap.add_argument("--base-url", default=os.environ.get("LINGUADE_SILICONFLOW_BASE", SF_DEFAULT_BASE))
-    ap.add_argument("--api-key", default=os.environ.get("LINGUADE_SILICONFLOW_API_KEY", ""))
+    ap.add_argument("--base-url", default=os.environ.get("LINGUANG_SILICONFLOW_BASE", SF_DEFAULT_BASE))
+    ap.add_argument("--api-key", default=os.environ.get("LINGUANG_SILICONFLOW_API_KEY", ""))
     ap.add_argument("--model", default=SF_DEFAULT_MODEL,
                     help="默认 heygen/heygen-voice-1-turbo；以模型页「API」标签给出的 ID 为准")
     ap.add_argument("--voice", default="",
@@ -333,23 +333,23 @@ def main():
     ap.add_argument("--sample-rate", type=int, default=44100)
     ap.add_argument("--speed", type=float, default=1.0, help="siliconflow 语速 0.25~4.0")
     # hwcloud（SIS / AK-SK 通道）
-    ap.add_argument("--endpoint", default=os.environ.get("LINGUADE_TTS_SIS_ENDPOINT", ""))
+    ap.add_argument("--endpoint", default=os.environ.get("LINGUANG_TTS_SIS_ENDPOINT", ""))
     ap.add_argument("--project-id",
-                    default=os.environ.get("LINGUADE_TTS_SIS_PROJECT_ID",
-                                           os.environ.get("LINGUADE_OCR_PROJECT_ID", "")))
-    ap.add_argument("--ak", default=os.environ.get("LINGUADE_TTS_SIS_AK",
-                                                   os.environ.get("LINGUADE_OCR_AK", "")))
-    ap.add_argument("--sk", default=os.environ.get("LINGUADE_TTS_SIS_SK",
-                                                   os.environ.get("LINGUADE_OCR_SK", "")))
+                    default=os.environ.get("LINGUANG_TTS_SIS_PROJECT_ID",
+                                           os.environ.get("LINGUANG_OCR_PROJECT_ID", "")))
+    ap.add_argument("--ak", default=os.environ.get("LINGUANG_TTS_SIS_AK",
+                                                   os.environ.get("LINGUANG_OCR_AK", "")))
+    ap.add_argument("--sk", default=os.environ.get("LINGUANG_TTS_SIS_SK",
+                                                   os.environ.get("LINGUANG_OCR_SK", "")))
     ap.add_argument("--property", default="chinese_xiaoyu_common",
                     help="SIS 音色，格式 {语言}_{发音人}_{domain}；官方目前仅中英文音色")
     ap.add_argument("--sis-sample-rate", default="16000", help='SIS 采样率字符串："8000"/"16000"')
     ap.add_argument("--sis-speed", type=int, default=0, help="SIS 语速 -500~500")
     ap.add_argument("--sis-volume", type=int, default=50, help="SIS 音量 0~100")
     # voxcpm（自建 VoxCPM2）
-    ap.add_argument("--voxcpm-base-url", default=os.environ.get("LINGUADE_VOXCPM_BASE_URL", ""),
+    ap.add_argument("--voxcpm-base-url", default=os.environ.get("LINGUANG_VOXCPM_BASE_URL", ""),
                     help="自建 VoxCPM2 服务地址，如 http://127.0.0.1:8000（vllm serve --omni）")
-    ap.add_argument("--voxcpm-model", default=os.environ.get("LINGUADE_VOXCPM_MODEL", "openbmb/VoxCPM2"))
+    ap.add_argument("--voxcpm-model", default=os.environ.get("LINGUANG_VOXCPM_MODEL", "openbmb/VoxCPM2"))
     ap.add_argument("--voxcpm-voice", default="",
                     help="留空走服务端默认音色；--api-key 有鉴权网关时才填")
     args = ap.parse_args()
@@ -359,14 +359,14 @@ def main():
 
     # 凭证与参数前置校验（失败即用法错误，退出码 2）
     if args.channel == "voxcpm" and not args.voxcpm_base_url:
-        ap.error("voxcpm 通道需要 --voxcpm-base-url 或环境变量 LINGUADE_VOXCPM_BASE_URL")
+        ap.error("voxcpm 通道需要 --voxcpm-base-url 或环境变量 LINGUANG_VOXCPM_BASE_URL")
     if args.channel == "siliconflow" and not args.api_key:
-        ap.error("siliconflow 通道需要 --api-key 或环境变量 LINGUADE_SILICONFLOW_API_KEY")
+        ap.error("siliconflow 通道需要 --api-key 或环境变量 LINGUANG_SILICONFLOW_API_KEY")
     if args.channel == "hwcloud":
         missing = [n for n, v in (("endpoint", args.endpoint), ("project-id", args.project_id),
                                   ("ak", args.ak), ("sk", args.sk)) if not v]
         if missing:
-            ap.error("hwcloud 通道缺少参数：%s（AK/SK 可复用 LINGUADE_OCR_AK/OCR_SK）" % ", ".join(missing))
+            ap.error("hwcloud 通道缺少参数：%s（AK/SK 可复用 LINGUANG_OCR_AK/OCR_SK）" % ", ".join(missing))
 
     items = load_items(args)
     if not items:

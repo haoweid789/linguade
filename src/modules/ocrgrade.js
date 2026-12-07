@@ -16,14 +16,21 @@
     title: "拍照批改",
     desc: "手写/印刷德语照片 → 识别转录 → 语法纠错 / 练习批改 / 写作批改",
     render(host, ctx) {
-      window.LD.Store.visit("ocrgrade");
-      /* 三状态徽标：检测中 / 已就绪 / 未连接 —— 绝不写一个不存在的"就绪" */
+      /* 写作批改页「查看完整识别与批改」送来识别结果：直接按写作类型展示，不重复上传 */
+      const preset = ctx && ctx.payload && ctx.payload.ocrResult;
+      if (preset) mode = "essay";
+      /* 徽标口径：只有真的探到视觉通道才写「已就绪」。
+         旧实现只看「后端是否可达」，后端可达但没配 LLM/OCR 时也会显示就绪 —— 那是误报。 */
       const aiTagHtml = () => {
-        const hs = (window.LD.Backend && LD.Backend.healthState) ? LD.Backend.healthState() : "off";
-        if (hs === "configured" || hs === "ok") return `<span class="tag tag-ok" id="ocrAiTag" style="margin-left:auto">${window.LD.LLM.backendReady() ? "云端视觉大模型已就绪" : "直连视觉模型已就绪"}</span>`;
-        if (hs === "unknown") return `<span class="tag" id="ocrAiTag" style="margin-left:auto">正在检测后端…</span>`;
-        if (window.LD.LLM.ready()) return `<span class="tag tag-ok" id="ocrAiTag" style="margin-left:auto">直连视觉模型已就绪</span>`;
-        return `<span class="tag tag-warn" id="ocrAiTag" style="margin-left:auto">未连接后端 · 手写识别不可用</span>`;
+        const B = window.LD.Backend;
+        const st = (B && B.visionState) ? B.visionState()
+          : (window.LD.LLM && window.LD.LLM.ready() ? "direct" : "unknown");
+        const label = (B && B.visionLabel) ? B.visionLabel()
+          : ({ huawei: "华为云手写识别已就绪", llm: "后端视觉大模型已就绪", direct: "直连视觉模型已就绪", off: "未配置识别通道", unknown: "正在检测识别通道…" }[st]);
+        const cls = (st === "huawei" || st === "llm" || st === "direct") ? "tag-ok"
+          : (st === "unknown" ? "" : "tag-warn");
+        const clickable = (cls === "tag-warn") ? ' role="button" tabindex="0" title="点击打开设置，配置识别通道" style="margin-left:auto;cursor:pointer"' : ' style="margin-left:auto"';
+        return `<span class="tag ${cls}" id="ocrAiTag"${clickable}>${esc(label)}</span>`;
       };
       host.innerHTML = `
         <div class="page-head"><h1>拍照批改</h1>
@@ -50,16 +57,28 @@
           </div>
         </div>
 
+        ${(window.LD.Backend && LD.Backend.visionState && LD.Backend.visionState() === "off") ? NO_CHANNEL_TPL : ""}
         <div id="ocrOut"></div>
 
         <div class="card card-pad" style="background:var(--panel-2)">
           <div class="hint" style="margin:0">识别结果会给出「转录原文」供你校对；若转录有误，可直接编辑后点『按校正文本重新批改』（走纯文本纠错，更快更准）。图片仅在本次请求中传输，服务端不落盘。</div>
         </div>`;
 
+      /* 模块内互相返回（2026-11-20）：与写作批改互为页签 */
+      if (window.LD.UI && LD.UI.moduleTabs) {
+        LD.UI.moduleTabs(host, [{ route: "writing", label: "写作批改" },
+                                { route: "ocrgrade", label: "拍照批改", note: "手写识别" }], "ocrgrade");
+      }
       host.querySelectorAll("[data-mode]").forEach(c => c.onclick = () => { mode = c.dataset.mode; ctx.go("ocrgrade"); });
       const input = host.querySelector("#ocrFile");
       input.onchange = () => pickImage(host, input.files && input.files[0]);
-      host.querySelector("#ocrRun").onclick = () => run(host);
+      host.querySelector("#ocrRun").onclick = () => run(host, ctx);
+      const aiTag = host.querySelector("#ocrAiTag");
+      if (aiTag && aiTag.getAttribute("role") === "button") {
+        const openSettings = () => { const b = document.getElementById("settingsBtn"); if (b) b.click(); };
+        aiTag.onclick = openSettings;
+        aiTag.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSettings(); } };
+      }
       host.querySelector("#ocrClear").onclick = () => { imageDataUrl = ""; lastResult = null; ctx.go("ocrgrade"); };
       /* 探测完成后刷新徽标（用户在全站任一入口进入本页也可能赶上探测竞态） */
       if (window.LD.Backend && LD.Backend.probeHealth) {
@@ -67,6 +86,12 @@
           const tag = host.querySelector("#ocrAiTag");
           if (tag) tag.outerHTML = aiTagHtml();
         }).catch(() => {});
+      }
+      if (preset) {
+        lastResult = preset;
+        const pv = host.querySelector("#ocrPreview");
+        if (pv) pv.textContent = "已接收写作批改页的识别结果（不重新上传图片）。";
+        paintResult(host, ctx, preset, false);
       }
     }
   };
@@ -95,25 +120,42 @@
     return window.LD.OCRUI ? LD.OCRUI.compress(dataUrl) : Promise.resolve(dataUrl);
   }
 
-  function run(host) {
+  /* 没通道时不要发请求：直接把「怎么配」讲清楚，而不是把后端的 501 原文丢给用户。
+     unknown（后端已配置但还没探出能力）不拦——让请求自己去说结论。 */
+  const NO_CHANNEL_TPL = `
+      <div class="card card-pad" style="border-color:var(--accent)">
+        <div style="font-weight:600;margin-bottom:6px">当前没有可用的 AI 通道</div>
+        <div class="hint" style="margin:0 0 10px">手写/印刷体识别需要 AI 通道：下面任意一条配置都可以。识别本身是本地无依赖的，缺的只是「读图」这一步。</div>
+        <div class="hint" style="margin:0 0 6px"><b>① 后端视觉模型（全站统一，管理员配置）</b>：管理端 → <b>AI 配置 → 视觉模型</b>，填服务地址 + API Key + 支持图片的模型名，保存后全站生效。也可用环境变量 <code>LINGUANG_VISION_BASE_URL</code> / <code>LINGUANG_VISION_API_KEY</code> / <code>LINGUANG_VISION_MODEL</code>。<br><span style="color:var(--text-3)">注意：对话用的文本模型（deepseek-chat 等）不能看图，需要单独配一路视觉模型。</span></div>
+        <div class="hint" style="margin:0 0 6px"><b>② 华为云手写 OCR</b>：<code>LINGUANG_OCR_BASE_URL</code> / <code>OCR_PROJECT_ID</code> / <code>OCR_AK</code> / <code>OCR_SK</code> 四项填齐</div>
+        <div class="hint" style="margin:0"><b>③ 由管理员配置</b>：管理员可在 设置 → <b>视觉模型（拍照批改 / 图片识别，本机直连）</b> 填 API 地址 + Key；普通学习者请联系管理员开通识别通道</div>
+      </div>`;
+
+  function run(host, ctx) {
     if (!imageDataUrl) { toast("请先选择图片", "err"); return; }
     const out = host.querySelector("#ocrOut");
     const btn = host.querySelector("#ocrRun");
+    const B = window.LD.Backend;
+    const st = (B && B.visionState) ? B.visionState() : "unknown";
+    if (st === "off") {
+      out.innerHTML = NO_CHANNEL_TPL;
+      return;
+    }
     btn.disabled = true;
     out.innerHTML = `<div class="card card-pad"><div class="hint" style="margin:0">正在识别与批改……（视觉模型通常需要数秒）</div></div>`;
     window.LD.LLM.ocrGrade(imageDataUrl, mode, { level: S().profile.level })
-      .then(r => { lastResult = r; paintResult(host, r, false); })
-      .catch(e => { out.innerHTML = `<div class="card card-pad" style="background:var(--danger-soft)">批改失败：${esc(e.message)}</div>`; })
+      .then(r => { lastResult = r; paintResult(host, ctx, r, false); })
+      .catch(() => { out.innerHTML = `<div class="card card-pad" style="background:var(--danger-soft)">批改没有完成：请检查识别通道配置或稍后重试；也可以按下方校正后的文本重新批改。</div>`; })
       .finally(() => { btn.disabled = false; });
   }
 
-  function paintResult(host, r, corrected) {
+  function paintResult(host, ctx, r, corrected) {
     const out = host.querySelector("#ocrOut");
     if (!r || r.ok === false) {
       out.innerHTML = `
         <div class="card card-pad" style="border-color:var(--accent)">
           <div style="font-weight:600;margin-bottom:6px">暂时无法批改</div>
-          <div class="hint" style="margin:0">${esc((r && r.message) || "未获得结果")}</div>
+          <div class="hint" style="margin:0">识别没有返回结果：请确认视觉通道已配置并稍后重试；也可以按下方文本框校正后重新批改。</div>
         </div>`;
       return;
     }
@@ -123,8 +165,8 @@
     const score = (r.score && r.score.overall != null) ? `
       <div class="card card-pad stat" style="margin-bottom:10px">
         <div class="k">综合评分</div>
-        <div class="v">${r.score.overall}<small> / 100</small></div>
-        <div class="s">${dims(r.score)}</div>
+        <div class="v">${esc(String(Math.round(Number(r.score.overall) || 0)))}<small> / 100</small></div>
+        <div class="s">${esc(dims(r.score))}</div>
       </div>` : "";
 
     const corr = (r.corrections || []).map((c, i) => `
@@ -160,6 +202,8 @@
         <div class="btn-row" style="margin-top:8px">
           <button class="btn btn-sm" id="ocrRecorrect">按校正文本重新批改</button>
           <button class="btn btn-sm" id="ocrCopyWords">转录生词存入生词本</button>
+          <button class="btn btn-sm" id="ocrToGrammar" title="把转录文本送进句法纠错，结果会合并识别侧的逐条修改">送去句法纠错</button>
+          <button class="btn btn-sm" id="ocrToWriting" title="把转录文本送进写作批改，识别侧评分会并列显示">送去写作批改</button>
         </div>
         ${r.comments ? `<div class="divider"><span>总评</span></div><div style="font-size:13px;line-height:1.9;color:var(--text-2)">${esc(r.comments)}</div>` : ""}
         ${(r.suggestions || []).length ? `<div class="divider"><span>改进建议</span></div>
@@ -176,6 +220,20 @@
       toast("已加入错题本", "ok");
     });
 
+    /* 跳转：识别结果不回填到输入框就作废了，所以把 transcript 直接带过去 */
+    const toGrammar = host.querySelector("#ocrToGrammar");
+    if (toGrammar) toGrammar.onclick = () => {
+      const t = (host.querySelector("#ocrTranscript").value || "").trim();
+      if (!t) { toast("转录为空，无法送出", "err"); return; }
+      ctx.go("grammar", { preset: t });
+    };
+    const toWriting = host.querySelector("#ocrToWriting");
+    if (toWriting) toWriting.onclick = () => {
+      const t = (host.querySelector("#ocrTranscript").value || "").trim();
+      if (!t) { toast("转录为空，无法送出", "err"); return; }
+      ctx.go("writing", { preset: t });
+    };
+
     const rc = host.querySelector("#ocrRecorrect");
     if (rc) rc.onclick = () => {
       const t = (host.querySelector("#ocrTranscript").value || "").trim();
@@ -187,8 +245,8 @@
           corrections: res.issues || [],
           comments: (r.comments || "") + "（已按你校正后的文本重新批改）"
         });
-        paintResult(host, r2, true);
-      }).catch(e => toast("重批失败：" + e.message, "err")).finally(() => { rc.disabled = false; });
+        paintResult(host, ctx, r2, true);
+      }).catch(() => toast("重新批改没有完成：请稍后重试，或检查网络后再次提交。", "err")).finally(() => { rc.disabled = false; });
     };
 
     const cw = host.querySelector("#ocrCopyWords");
@@ -202,7 +260,8 @@
   }
 
   const DIM_NM = { task: "任务完成度", coherence: "连贯性", vocab: "词汇", grammar: "语法" };
-  const dims = s => Object.keys(DIM_NM).filter(k => s[k] != null).map(k => `${DIM_NM[k]} ${s[k]}`).join(" · ");
+  const dims = s => Object.keys(DIM_NM).filter(k => s[k] != null)
+      .map(k => `${DIM_NM[k]} ${Math.round(Number(s[k]) || 0)}`).join(" · ");
 
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   function toast(m, t) { window.LD.UI && window.LD.UI.toast(m, t); }

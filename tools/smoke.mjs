@@ -1,4 +1,4 @@
-/* LinguaDE · 装配冒烟测试（零依赖，Node 内置 vm + 最小 DOM 桩）
+/* Lingguang · 装配冒烟测试（零依赖，Node 内置 vm + 最小 DOM 桩）
  * 在 Node 里按顺序执行 dist/index.html 的全部内联脚本，校验「装配层」是否正常：
  *   - 模块注册数量与注册表自检（missingMeta / orphanMeta / noRender）
  *   - 核心 API 是否齐备（LD.define / bus / UI / router / Store / Engine / LLM / Charts / EVENTS …）
@@ -84,9 +84,18 @@ console.log(
 );
 
 const need = ["define", "bus", "UI", "router", "moduleList", "modulesByGroup", "primaryGroups", "validateModules", "Store", "Engine", "LLM", "Charts", "EVENTS", "Lex", "WordLink", "Timeline", "ContentPacks", "Path", "AIGen"];
+const expectedModules = fs.readdirSync(path.join(ROOT, "src", "modules"))
+  .filter(file => file.endsWith(".js"))
+  .map(file => path.basename(file, ".js"))
+  .sort();
+const expectedModuleCount = expectedModules.length;
 const missing = need.filter(k => !LD[k]);
 if (missing.length) problems.push("缺少核心 API：" + missing.join(", "));
-if (mods.length !== 19) problems.push(`模块数应为 19，实际 ${mods.length}`);
+if (mods.length !== expectedModuleCount) problems.push(`模块数应为 ${expectedModuleCount}，实际 ${mods.length}`);
+const sortedMods = [...mods].sort();
+if (JSON.stringify(sortedMods) !== JSON.stringify(expectedModules)) {
+  problems.push(`注册模块与 src/modules/*.js 不一致：实际 [${sortedMods.join(", ")}]，预期 [${expectedModules.join(", ")}]`);
+}
 if ((chk.noRender || []).length) problems.push("有模块缺 render：" + chk.noRender.join(", "));
 if ((chk.noGroup || []).length) problems.push("有模块缺元数据 group：" + chk.noGroup.join(", "));
 if ((chk.noOrder || []).length) problems.push("有模块缺元数据 order：" + chk.noOrder.join(", "));

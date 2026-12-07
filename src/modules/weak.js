@@ -42,7 +42,6 @@
     title: "弱点突破",
     desc: "按 BKT 掌握度、错题本与 HLR 濒危词自动组卷，专攻最薄弱的知识点",
     render(host, ctx) {
-      window.LD.Store.visit("weak");
       session = null;
       const sig = weakSignals();
       const wp = sig.wp;

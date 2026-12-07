@@ -6,6 +6,7 @@
 (function () {
   const S = () => window.LD.Store.s;
   let sceneId = "aps", sending = false, clearArmed = false, voiceBound = false;
+  let routeToken = 0;
 
   /* 人设：提示词只在大模型通道生效；离线时影响开场白、朗读语速与提示口径 */
   const PERSONAS = [
@@ -40,7 +41,8 @@
     title: "德语对话室",
     desc: "人设 × 场景 × 音色：四种对话人设、点词与整句入库、中文输入（AI 通道）",
     render(host, ctx) {
-      window.LD.Store.visit("chat");
+      routeToken++;
+      sending = false;
       const scenes = window.LD_SCENES || [];
       sceneId = (ctx.payload && ctx.payload.scene) || sceneId;
       clearArmed = false;
@@ -48,6 +50,7 @@
         <div class="page-head"><h1>德语对话室</h1>
           <p>选一个人设再开口。中文输入需要 AI 翻译通道，离线会明确提示。<b>点击消息中的任意德语单词</b>可连同原句收入生词本。</p>
         </div>
+        ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("chat")) : ""}
         <div class="chat-room">
           <aside class="card card-pad chat-set">
             <h2 class="chat-panel-title">对话设置</h2>
@@ -72,8 +75,8 @@
             <div class="chat-shell">
               <div class="chat-log" id="log"></div>
               <div class="chat-input">
-                <textarea id="cIn" placeholder="输入德语或中文…… Ctrl + Enter 发送"></textarea>
-                <button class="btn" id="micBtn" title="语音输入（Chrome）">${window.LD.icon("mic")}</button>
+                <textarea id="cIn" aria-label="输入德语或中文消息" placeholder="输入德语或中文…… Ctrl + Enter 发送"></textarea>
+                <button class="btn" id="micBtn" aria-label="语音输入" title="语音输入（Chrome）">${window.LD.icon("mic")}</button>
                 <button class="btn btn-primary" id="sendBtn">发送</button>
               </div>
             </div>
@@ -104,12 +107,17 @@
 
       const chips = [...host.querySelectorAll(".scene-chip")];
       const activate = id => {
+        if (id === sceneId) return;
+        routeToken++;
+        sending = false;
         sceneId = id;
         clearArmed = false;
         chips.forEach(c => c.classList.toggle("active", c.dataset.id === id));
         paintLog(host, ctx);
       };
-      chips.forEach(c => c.onclick = () => activate(c.dataset.id));
+      chips.forEach(c => c.onclick = () => {
+        if (host.isConnected && host.contains(c)) activate(c.dataset.id);
+      });
       chips.forEach(c => c.classList.toggle("active", c.dataset.id === sceneId));
 
       host.querySelectorAll(".persona-item").forEach(btn => {
@@ -354,13 +362,20 @@
       if (m.role === "system") return head + `<div class="msg system">${esc(m.content)}</div>`;
       const note = m.orig ? `<span class="tip">中文原句：${esc(m.orig)} · 大模型翻译</span>` : "";
       const tip = m.tip ? `<span class="tip">${esc(m.tip)}</span>` : "";
+      /* 对话室 → 口语测评（用户 2026-11-20 要求）：每条 AI 德语回复都能直接送去跟读评分 */
+      const drill = (m.role === "assistant")
+        ? `<button type="button" class="btn btn-sm msg-drill" data-drill="${esc(m.content.slice(0, 200))}" title="把这句话送去口语测评跟读">跟读评分</button>`
+        : "";
       return head + `
         <div class="msg-row ${m.role === "user" ? "me" : "ai"}">
           <div class="msg ${m.role === "user" ? "me" : "ai"}">${linkWords(m.content)}${note}${tip}</div>
           ${m.t ? `<div class="msg-time">${fmtTime(m.t)}</div>` : ""}
-        </div>`;
+        </div>${drill ? `<div style="margin:-4px 0 8px;text-align:${m.role === "assistant" ? "left" : "right"}">${drill}</div>` : ""}`;
     }).join("");
     log.scrollTop = log.scrollHeight;
+    log.querySelectorAll("[data-drill]").forEach(b => {
+      b.onclick = () => window.LD.router.go("speech", { preset: b.dataset.drill, from: "德语对话室" });
+    });
     bindWordLinks(log, host);
     paintBank(host);
     paintQuickWords(host);
@@ -415,6 +430,12 @@
       };
       s.chatActive[sceneId] = a;
       window.LD.Store.save();
+    }
+    const run = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("chat") : null;
+    if (run && (!run.data || !run.data.chat || run.data.chat.sessionId !== a.sid)) {
+      window.LD.FirstWeek.update(run, { data: Object.assign({}, run.data || {}, {
+        chat: Object.assign({}, (run.data && run.data.chat) || {}, { sessionId: a.sid })
+      }) });
     }
     return a;
   }
@@ -511,7 +532,7 @@
 
     const next = [];
     if (repeats.length) next.push({ text: `重练重复错误「${(repeats[0].wrong || repeats[0].why).slice(0, 20)}」`, route: "weak" });
-    if (topType) next.push({ text: `去专项训练：${topType}`, route: "drill" });
+    if (topType) next.push({ text: `去专项训练：${topType}`, route: "special" });
     if (bank.length) next.push({ text: `复习本轮 ${bank.length} 个生词`, route: "vocab" });
     if (dims.fluency < 60) next.push({ text: "再聊一轮，目标每轮至少 25 词", route: "chat", scene: sceneId });
     if (next.length < 3) next.push({ text: "去弱点突破，把本轮错点加入下一张练习卷", route: "weak" });
@@ -555,6 +576,16 @@
     window.LD.Store.addSession({ module: "chat", ms: Date.now() - sess.startedAt, count: turns });
     window.LD.Store.save();
 
+    const run = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("chat") : null;
+    if (run && window.LD.FirstWeek) {
+      window.LD.FirstWeek.update(run, {
+        progress: turns,
+        data: Object.assign({}, run.data || {}, {
+          chat: { sessionId: sess.sid, reportId: rep.id, turns }
+        })
+      });
+      window.LD.FirstWeek.evidence(run, "对话报告");
+    }
     paintSession(host);
     paintHistory(host, ctx);
     showReport(host, ctx, rep, { scroll: true });
@@ -595,8 +626,23 @@
       ["词汇", rep.dims.vocab], ["流利", rep.dims.fluency]
     ];
     const topType = rep.errorTypes[0] ? rep.errorTypes[0].type : "";
+    const run = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("chat") : null;
+    const chatData = run && run.data && run.data.chat;
+    const currentReport = !!(run && chatData && chatData.reportId === rep.id && chatData.sessionId === rep.sid);
+    const receipt = currentReport
+      ? window.LD.FirstWeek.receipt(run, {
+        embedded: true,
+        title: "本次对话回执",
+        summary: `${rep.turns} 轮对话 · ${rep.total} 分`,
+        detail: `问题 ${rep.issues} 处 · ${rep.source === "llm" ? "大模型增强" : "本地模板"}报告`,
+        evidence: "对话报告",
+        source: "chat-round",
+        label: "完成对话任务"
+      })
+      : "";
     box.innerHTML = `
       <div class="card card-pad" data-rep="${esc(rep.id)}" style="margin-top:14px;border-color:var(--brand)">
+        ${receipt}
         <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
           <div id="crRing"></div>
           <div style="flex:1;min-width:220px">
@@ -690,12 +736,15 @@
   /* 中文输入：先走翻译通道（后端 / 直连），失败时明确提示，不伪造德语 */
   function sendChinese(host, ctx, input, text) {
     if (!window.LD.LLM || !window.LD.LLM.translateZh) { toast("当前版本没有翻译通道", "err"); return; }
+    const token = routeToken;
     sending = true;
     const log = host.querySelector("#log");
     log.insertAdjacentHTML("beforeend", `<div class="msg ai" id="typing">正在翻译中文…</div>`);
     log.scrollTop = log.scrollHeight;
+    const current = () => token === routeToken && host.isConnected && host.querySelector("#log") === log;
     window.LD.LLM.translateZh(text)
       .then(de => {
+        if (!current()) return;
         const t = host.querySelector("#typing"); if (t) t.remove();
         const out = String(de || "").trim();
         if (!out) throw new Error("空译文");
@@ -704,6 +753,7 @@
         sendGerman(host, ctx, out, text);
       })
       .catch(e => {
+        if (!current()) return;
         const t = host.querySelector("#typing"); if (t) t.remove();
         sending = false;
         toast(`中文翻译不可用：${window.LD.UI && window.LD.UI.netErr ? window.LD.UI.netErr(e) : String(e && e.message || e)}。请用德语输入，或在设置中配置 AI 通道。`, "err");
@@ -712,6 +762,8 @@
 
   function sendGerman(host, ctx, text, zhOrig) {
     if (sending) return;
+    const token = routeToken;
+    const requestScene = sceneId;
     const sess = ensureSession();
     const userMsg = { role: "user", content: text, orig: zhOrig || "", t: Date.now(), sid: sess.sid };
     const list = msgs();
@@ -721,6 +773,7 @@
 
     sending = true;
     const log = host.querySelector("#log");
+    const current = () => token === routeToken && sceneId === requestScene && host.isConnected && host.querySelector("#log") === log;
     log.insertAdjacentHTML("beforeend", `<div class="msg ai" id="typing">…</div>`);
     log.scrollTop = log.scrollHeight;
 
@@ -732,21 +785,25 @@
     const sc = Object.assign({}, scene(), { sys: scene().sys + "\n" + persona().sys });
     let backendErr = null;
     const replyP = useBackend
-      ? window.LD.Backend.chatStream(sceneId, history, text, full => {
+      ? window.LD.Backend.chatStream(requestScene, history, text, full => {
+        if (!current()) return;
         // 流式增量：后端约定以 --- 分隔德语回复与中文点评，故只渲染德语部分
         const t = log.querySelector("#typing");
         if (t) t.innerHTML = linkWords(splitTipText(full).text);
         log.scrollTop = log.scrollHeight;
       }, persona().id).then(full => splitTipText(full))
         .catch(err => {
+          if (!current()) return null;
           backendErr = err;
           return window.LD.LLM.reply(sc, history, text);   // 流式失败 → 直连/本地降级（原因会写进点评）
         })
       : window.LD.LLM.reply(sc, history, text);
 
     replyP.then(async r => {
+      if (!current()) return;
       if (!r || !String(r.text || "").trim()) throw new Error("空回复");
       const issues = await checkP;
+      if (!current()) return;
       const real = normIssues(issues.issues);
       userMsg.issues = real;
       let tip = r.tip || "";
@@ -768,14 +825,17 @@
       window.LD.Store.save();
       // 朗读：使用对话室音色与人设语速
       sayDe(r.text.replace(/<[^>]+>/g, ""));
-      window.LD.Store.logAnswer({ type: "chat", ability: "speaking", ok: real.length === 0, ms: 20000, item: sceneId, skill: "chat:" + sceneId });
+      window.LD.Store.logAnswer({ type: "chat", ability: "speaking", ok: real.length === 0, ms: 20000, item: requestScene, skill: "chat:" + requestScene });
       sending = false;
     }).catch(async e => {
+      if (!current()) return;
       try {
         const issues = await checkP;
+        if (!current()) return;
         userMsg.issues = normIssues(issues.issues);
         window.LD.Store.save();
       } catch (_) { /* 连本地规则都失败时不阻塞对话 */ }
+      if (!current()) return;
       const t = host.querySelector("#typing"); if (t) t.remove();
       toast("回复失败：" + e.message, "err");
       sending = false;

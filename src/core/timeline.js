@@ -1,4 +1,4 @@
-/* LinguaDE · 留德时间轴状态
+/* Lingguang · 留德时间轴状态
    任务完成 = 本地学习痕迹自动点亮 或 用户手动勾选；不引入外部数据。 */
 (function () {
   const LD = (window.LD = window.LD || {});

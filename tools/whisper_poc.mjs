@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* LinguaDE · B8 whisper 端上 ASR POC（Node 侧可行性验证，不进前端主包）
+/* Lingguang · B8 whisper 端上 ASR POC（Node 侧可行性验证，不进前端主包）
  * 目的：验证 whisper-tiny 在浏览器/Node 端加载+推理链路的可行性（Duolingo 已验证此路线：
  *   domestic-static.duolingo.cn/asr/whisper/whisper-tiny-en.tflite）。
  * 本脚本无真实德语音频时用合成信号跑通管线（加载→推理→输出），真实 WER 对比留待样本。

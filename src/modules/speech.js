@@ -1,6 +1,9 @@
 /* 模块 4 · 口语测评：跟读录音 → Whisper/SpeechRecognition 转写 → 重音·语调·流利度三维评分 */
 (function () {
   const S = () => window.LD.Store.s, E = () => window.LD.Engine;
+  /* 识别文本与模型文本都是不可信输入，进 HTML 前统一转义（2026-11-18 修复 H9） */
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
 
   const LINES = [
     { de: "Guten Tag, ich möchte mich kurz vorstellen.", zh: "您好，我想简短地介绍一下自己。", lv: "A2", tag: "面试开场" },
@@ -69,21 +72,31 @@
     title: "口语测评",
     desc: "跟读录音 → 语音转写 → 重音/语调/流利度三维评分报告（辅助参考分）",
     render(host, ctx) {
-      window.LD.Store.visit("speech");
       const speechRun = window.LD.FirstWeek ? window.LD.FirstWeek.contextFor("speech") : null;
       const lastDe = speechRun && speechRun.data && speechRun.data.speech && speechRun.data.speech.last;
-      if (lastDe) {
+      /* 外部带入的句子（对话室「跟读这句」/ 阅读页「跟读这段」）优先于上次进度 */
+      if (ctx.payload && ctx.payload.preset) {
+        cur = { de: String(ctx.payload.preset), zh: String(ctx.payload.presetZh || ""),
+                lv: String(ctx.payload.level || "自定义"), tag: String(ctx.payload.from || "外部带入") };
+        custom = true;
+      } else if (lastDe) {
         const at = pool().findIndex(x => x.de === lastDe);
         if (at >= 0) cur = pool()[at];
       }
       const browserAsr = !!(window.SpeechRecognition || window.webkitSpeechRecognition) && /^https?:$/.test(location.protocol);
       const asrReady = !!(window.LD.ASR && LD.ASR.canRecord());
+      const directAsr = !!(window.LD.ASR && LD.ASR.directReady && LD.ASR.directReady());
       const localCapture = !!(window.LD.ASR && LD.ASR.canCapture && LD.ASR.canCapture());
       const hs = (window.LD.Backend && LD.Backend.healthState) ? LD.Backend.healthState() : "off";
-      const mode = hs === "unknown" ? "checking" : asrReady ? "auto" : browserAsr ? "browser" : localCapture ? "record" : "manual";
+      /* 本机直连配了就立即算就绪，不再等后端探测（没配后端时旧逻辑会停在「检测中」） */
+      const mode = directAsr || (hs !== "unknown" && asrReady) ? "auto"
+        : hs === "unknown" ? "checking"
+        : browserAsr ? "browser" : localCapture ? "record" : "manual";
       const modeText = {
         checking: "正在检测后端通道…（若后端已部署，几秒后这里会变成「就绪」）",
-        auto: "华为云/后端 Whisper 转写已就绪：录音 → 转写 → 内容分 + 音素近似发音分。",
+        auto: directAsr
+          ? "本机直连转写已就绪：录音 → 直发你配置的转写服务 → 内容分 + 音素近似发音分。"
+          : "华为云/后端 Whisper 转写已就绪：录音 → 转写 → 内容分 + 音素近似发音分。",
         browser: "浏览器语音识别：识别文本后评分；识别依赖云端时断网会失效。",
         record: "当前环境只能本地录音回放：请先录音回听，再手动转写文本评分；不声称自动评估发音。",
         manual: "当前环境无法录音：只能手动输入文本，评分为内容分，不评你的实际发音。"
@@ -93,7 +106,10 @@
       }
       host.innerHTML = `
         <div class="page-head"><h1>口语测评</h1>
-          <p>跟读录音 → 转写 → 内容分与发音分分开报告；所有分数均为辅助参考，不代表官方水平认定。</p></div>
+          <p>跟读录音 → 转写 → 内容分与发音分分开报告；所有分数均为辅助参考，不代表官方水平认定。</p>
+          <div class="btn-row" style="margin-top:8px">
+            <button type="button" class="btn btn-sm" data-chat-preset="${esc(cur && cur.de ? cur.de : "")}">去对话室练这句</button>
+          </div></div>
         ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("speech")) : ""}
         <div class="card card-pad" style="margin-bottom:14px;border-color:${mode === "auto" || mode === "browser" ? "var(--brand)" : mode === "checking" ? "var(--line)" : "var(--accent)"};background:${mode === "auto" || mode === "browser" ? "var(--brand-soft)" : mode === "checking" ? "var(--panel-2)" : "var(--warn-soft)"}">
           <div style="font-size:13px;line-height:1.75">${mode === "auto" || mode === "browser" ? window.LD.icon("mic") : mode === "checking" ? "…" : "⚠"} ${modeText}</div>
@@ -111,13 +127,13 @@
               </div>
             </div>
             <div style="text-align:center;margin:22px 0 6px">
-              <button class="mic-btn" id="micBtn">${window.LD.icon("mic")}</button>
+              <button class="mic-btn" id="micBtn" aria-label="开始或停止跟读录音">${window.LD.icon("mic")}</button>
               <div style="margin-top:10px;color:var(--text-3);font-size:12.5px" id="micHint">${mode === "record" ? "点击录音，回听后再手动转写" : mode === "manual" ? "此环境无法录音，请使用下方手动通道" : "点击开始跟读（最多 20 秒）"}</div>
             </div>
             <div class="transcript" id="trans"><div class="ph">识别结果会显示在这里……</div></div>
             <div id="manualWrap" style="margin-top:10px">
               <div class="hint" style="margin-bottom:6px">手动通道：把你说的话转写成文本再评分。手动输入只评内容，不评发音。</div>
-              <textarea id="manual" placeholder="粘贴或手动输入你的朗读文本，然后点击下方按钮评分"></textarea>
+              <textarea id="manual" aria-label="手动输入朗读文本" placeholder="粘贴或手动输入你的朗读文本，然后点击下方按钮评分"></textarea>
               <button class="btn btn-primary btn-sm" id="useManual" style="margin-top:8px">用此文本评分（仅内容分）</button>
             </div>
             <div id="detail"></div>
@@ -140,7 +156,11 @@
           </div>
         </div>`;
 
-      LD.UI.moduleTabs(host, [{ route: "speech", label: "口语测评" }, { route: "phonetics", label: "发音专项", note: "最小对立对" }], "speech");
+      /* 被「专项训练」嵌入时不再渲染模块页签：那里已经有一层技能页签，
+         再套一层会指向模块自己的路由、把用户带出专项页。 */
+      if (!(ctx && ctx.embedded)) {
+        LD.UI.moduleTabs(host, [{ route: "speech", label: "口语测评" }, { route: "phonetics", label: "发音专项", note: "最小对立对" }], "speech");
+      }
       const linesEl = host.querySelector("#lineList");
       const shown = pool().slice(0, 160);
       linesEl.innerHTML = shown.map((l, i) => `
@@ -206,8 +226,8 @@
         const player = `<audio controls style="width:100%;margin-top:8px" src="${url}"></audio>`;
         host.querySelector("#trans").innerHTML = `<div class="hint">本地录音已完成。播放后可在下方手动填写识别文本进行评分。</div>${player}`;
         host.querySelector("#manualWrap").style.display = "block";
-      }).catch(e => {
-        toast("录音处理失败：" + e.message, "err");
+      }).catch(() => {
+        toast("录音没有保存成功：请检查麦克风权限后重新录音；也可以在下方手动输入文本完成评分。", "err");
         host.querySelector("#manualWrap").style.display = "block";
       }).finally(() => {
         stopUI(host);
@@ -221,8 +241,8 @@
       const b = host.querySelector("#micBtn"); b.classList.add("recording"); b.textContent = "■";
       host.querySelector("#micHint").textContent = "正在本地录音（不会上传）；再次点击结束并回放。";
       setTimeout(() => { if (recording && localRec === h) toggleLocalCapture(host); }, 20000);
-    }).catch(e => {
-      toast("无法访问麦克风：" + e.message, "err");
+    }).catch(() => {
+      toast("麦克风没有打开：请在浏览器地址栏允许麦克风权限（https 或 localhost），或改用下方手动输入文本评分。", "err");
       host.querySelector("#manualWrap").style.display = "block";
     });
   }
@@ -240,8 +260,8 @@
       b.textContent = "■";
       host.querySelector("#micHint").textContent = "正在录音（后端 Whisper 转写）……再次点击结束";
       setTimeout(() => { if (recording && mrec) stopWhisper(host); }, 20000);
-    }).catch(e => {
-      toast("无法访问麦克风：" + e.message, "err");
+    }).catch(() => {
+      toast("麦克风没有打开：请在浏览器地址栏允许麦克风权限（https 或 localhost），或改用下方手动输入文本评分。", "err");
       host.querySelector("#manualWrap").style.display = "block";
     });
   }
@@ -252,10 +272,10 @@
     mrec = null;
     host.querySelector("#micHint").textContent = "正在转写……";
     window.LD.ASR.stopAndTranscribe(h)
-      .then(r => { stopUI(host); useText(host, r.text, Date.now() - startTime, 2, "whisper"); })
-      .catch(e => {
+      .then(r => { stopUI(host); useText(host, r.text, Date.now() - startTime, 2, r.source === "asr-direct" ? "asr-direct" : "whisper"); })
+      .catch(() => {
         stopUI(host);
-        toast("转写失败：" + e.message, "err");
+        toast("转写没有完成：请检查后端转写通道或稍后重试；也可以在下方手动输入文本完成评分。", "err");
         host.querySelector("#manualWrap").style.display = "block";
       });
   }
@@ -264,7 +284,7 @@
   function useText(host, text, ms, pauseN, channel) {
     const t = (text || "").trim();
     if (!t) { toast("未识别到有效文本，本次不计分", "err"); return; }
-    host.querySelector("#trans").innerHTML = `<div>${t}</div>`;
+    host.querySelector("#trans").innerHTML = `<div>${esc(t)}</div>`;
     scoreIt(host, t, ms, pauseN, channel || "unknown");
   }
 
@@ -282,17 +302,17 @@
         const t = ev.results[i][0].transcript;
         if (ev.results[i].isFinal) { finalTxt += t + " "; pauses++; } else interim += t;
       }
-      host.querySelector("#trans").innerHTML = `<div>${finalTxt}<span style="color:var(--text-3)">${interim}</span></div>`;
+      host.querySelector("#trans").innerHTML = `<div>${esc(finalTxt)}<span style="color:var(--text-3)">${esc(interim)}</span></div>`;
     };
-    rec.onerror = ev => { stopUI(host); toast("识别失败：" + ev.error, "err"); host.querySelector("#manualWrap").style.display = "block"; };
+    rec.onerror = () => { stopUI(host); toast("语音识别没有完成：请检查麦克风与网络后重试，或改用下方手动输入文本评分。", "err"); host.querySelector("#manualWrap").style.display = "block"; };
     rec.onend = () => { stopUI(host); const txt = finalTxt.trim(); if (txt) scoreIt(host, txt, Date.now() - startTime, pauses, "browser"); else toast("未识别到有效文本，本次不计分", "err"); };
     try {
       rec.start();
       recording = true;
       const b = host.querySelector("#micBtn"); b.classList.add("recording"); b.textContent = "■";
       host.querySelector("#micHint").textContent = "正在聆听……再次点击结束";
-      setTimeout(() => { if (recording && rec) { try { rec.stop(); } catch (e) { } } }, 20000);
-    } catch (e) { toast("无法启动麦克风：" + e.message, "err"); }
+      setTimeout(() => { if (recording && rec) { try { rec.stop(); } catch { } } }, 20000);
+    } catch { toast("麦克风没能启动：请检查浏览器麦克风权限后重试，或在下方手动输入文本评分。", "err"); }
   }
 
   function stopUI(host) {
@@ -310,7 +330,7 @@
       host.querySelector("#detail").innerHTML = `
         <div class="card card-pad" style="margin-top:14px;border-color:var(--warn);background:var(--warn-soft)">
           <b>未识别到与原文匹配的内容，本次不计分</b>
-          <div class="hint" style="margin:6px 0 0">识别文本：${hyp}</div>
+          <div class="hint" style="margin:6px 0 0">识别文本：${esc(hyp)}</div>
           <div class="hint" style="margin:4px 0 0">可以换个安静环境重录，或把你说的话手动转写后再评（手动只评内容）。</div>
         </div>`;
       toast("识别内容与原文不匹配，本次不计分", "err");
@@ -445,7 +465,7 @@
   function toast(m, t) { window.LD.UI && window.LD.UI.toast(m, t); }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "口语测评", icon: "◔", group: "学习闭环", priority: "P0", order: 5, ds: "跟读录音，重音/语调/流利度三维评分报告" });
+  Object.assign(Mod, { label: "口语测评", icon: "◔", group: "学习闭环", priority: "P0", order: 5, nav: "more", ds: "跟读录音，重音/语调/流利度三维评分报告" });
   window.LD.define("speech", Mod);
   /* 跟读句库导出：供「全真模考」口语节复用 */
   window.LD_SPEECH_BANK = LINES;

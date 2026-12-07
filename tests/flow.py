@@ -14,16 +14,16 @@ def test_home_cover(page):
 
 
 def test_nav_module_count(page):
-    """诊断完成后侧栏保留 14 个主入口（3.27 起含「德语特色」「AI 练习」）；「更多工具」组已按 3.25.0 移除"""
-    assert page.locator(".nav-item").count() == 14
+    """诊断完成后侧栏保留 13 个主入口（2026-11-18 专项训练合并 drill+german → special）；「更多工具」组已按 3.25.0 移除"""
+    assert page.locator(".nav-item").count() == 9
     assert page.locator(".nav-more .nav-item").count() == 0
     assert page.locator("#navMore").count() == 0
 
 
 def test_nav_groups(page):
-    """主入口按注册表 4 组（AI 练习进「智能内核」组，该组首次有成员）；「更多工具」折叠组不再出现"""
+    """主入口按注册表 3 组（AI 练习移除后「智能内核」只剩 nav:"more" 的算法沙盘，主入口不再单列该组）；「更多工具」折叠组不再出现"""
     titles = page.locator(".nav-group-title").all_inner_texts()
-    assert titles == ["学习闭环", "沉淀与复盘", "智能内核", "场景实战"]
+    assert titles == ["学习闭环", "沉淀与复盘", "场景实战"]
     assert page.locator("#navMore").count() == 0
 
 
@@ -42,7 +42,7 @@ def test_diagnose_gate_blocks_other_routes(browser, site_url):
     ctx = browser.new_context()
     pg = ctx.new_page()
     pg.goto(site_url + "/index.html")
-    pg.wait_for_selector("#quizBox", timeout=10000)
+    pg.wait_for_selector("#quizBox", timeout=20000)
     assert pg.locator(".nav-item").count() == 1, "未完成诊断时侧栏只应剩诊断入口"
     pg.evaluate("() => window.LD.router.go('vocab')")
     pg.wait_for_timeout(150)

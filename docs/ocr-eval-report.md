@@ -1,4 +1,4 @@
-# LinguaDE · OCR / HTR 评测报告
+# Lingguang · OCR / HTR 评测报告
 
 > 由 `tools/ocr_eval.py` 生成 · 指标：CER（字符错误率）、WER（词错误率）
 

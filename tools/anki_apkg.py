@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""LinguaDE · B9 Anki apkg 工具（Python 标准库，零依赖）
+"""Lingguang · B9 Anki apkg 工具（Python 标准库，零依赖）
 
 用法：
   python tools/anki_apkg.py --build <deck.json> <out.apkg>
@@ -39,7 +39,7 @@ COL = {
     "decks": {
         "1": {
             "id": 1,
-            "name": "LinguaDE",
+            "name": "Lingguang",
             "desc": "",
             "mod": 0,
             "usn": -1,
@@ -226,7 +226,7 @@ def inspect_apkg(in_path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="LinguaDE Anki apkg 工具")
+    ap = argparse.ArgumentParser(description="Lingguang Anki apkg 工具")
     ap.add_argument("--build", nargs=2, metavar=("DECK_JSON", "OUT_APKG"))
     ap.add_argument("--inspect", metavar="IN_APKG")
     args = ap.parse_args()

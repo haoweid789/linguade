@@ -1,4 +1,4 @@
-/* LinguaDE · 图片导入小工具（LD.OCRUI）
+/* Lingguang · 图片导入小工具（LD.OCRUI）
    供各模块内嵌「从图片导入」入口复用：选图 → 压缩 → 调 LD.LLM.ocrGrade（三层降级）→ 返回结构化结果。
    用法：LD.OCRUI.pick({ mode: "grammar" }).then(r => { if (r) input.value = r.transcript; });
    隐私：图片只在用户点击后读取并上传，前端仅在内存持有。 */
@@ -39,6 +39,18 @@
       document.body.appendChild(input);
 
       const done = v => { try { input.remove(); } catch (e) { } resolve(v); };
+
+      /* 先确认有没有识别通道再让用户选图：明确「没有」时选完图必然失败，
+         不如在入口就说清楚要配什么。state 为 unknown（后端已配置但没探出能力）时放行，
+         让真实请求去给出结论。 */
+      const state = (LD.Backend && LD.Backend.visionState) ? LD.Backend.visionState()
+        : (LD.LLM && LD.LLM.ready && LD.LLM.ready() ? "direct" : "unknown");
+      if (state === "off") {
+        if (LD.UI) {
+          LD.UI.toast("未配置识别通道：请在 设置 → 视觉模型（本机直连）填写 API 地址与 Key，或由管理员在管理端配置视觉模型", "err");
+        }
+        return done(null);
+      }
 
       input.onchange = () => {
         const file = input.files && input.files[0];

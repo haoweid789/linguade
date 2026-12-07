@@ -20,12 +20,14 @@ import json
 from urllib.parse import quote
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel
 
 from . import cache, hwcloud
 from .config import settings
+from .errors import http_detail, public_detail
+from .quotas import ai_quota_guard
 
 router = APIRouter(prefix="/api", tags=["tts"])
 
@@ -150,7 +152,7 @@ async def synthesize(text: str, fmt: str = "mp3") -> dict:
     """文本 → {audio: bytes, format, model, cached}。同句同配置结果走缓存（音频 base64 存储）。"""
     ch = settings.tts_channel
     if ch not in MAX_CHARS:
-        raise RuntimeError("TTS 未启用：请设置 LINGUADE_TTS_CHANNEL=siliconflow / hwcloud / voxcpm")
+        raise RuntimeError("TTS 未启用：请设置 LINGUANG_TTS_CHANNEL=siliconflow / hwcloud / voxcpm")
     fmt = fmt if fmt in FORMATS[ch] else ("mp3" if ch == "siliconflow" else "wav")
     if len(text) > MAX_CHARS[ch]:
         raise RuntimeError("文本超过 %s 通道 %d 字符上限（当前 %d）" % (ch, MAX_CHARS[ch], len(text)))
@@ -171,8 +173,10 @@ async def synthesize(text: str, fmt: str = "mp3") -> dict:
         audio, model = await _synthesize_voxcpm(text, fmt)
     else:
         audio, model = await _synthesize_sis(text, fmt)
+    # 2026-11-18 修复 H4：音频 base64 体积大（单句可达数百 KB），不进进程内缓存，
+    # 只在配了 Redis 时缓存。max_entry_bytes 设成 1 KB 即表示"内存里别留"。
     await cache.set(key, {"b64": base64.b64encode(audio).decode(),
-                          "format": fmt, "model": model}, ttl=86400)
+                          "format": fmt, "model": model}, ttl=86400, max_entry_bytes=1024)
     return {"audio": audio, "format": fmt, "model": model, "cached": False}
 
 
@@ -181,7 +185,7 @@ class TtsReq(BaseModel):
     fmt: str = "mp3"
 
 
-@router.post("/tts")
+@router.post("/tts", dependencies=[Depends(ai_quota_guard)])
 async def tts(req: TtsReq):
     """文本 → 发音音频。未启用/超限返回 501（前端回落浏览器 TTS），空文本 422，上游故障 502。"""
     text = (req.text or "").strip()
@@ -192,7 +196,7 @@ async def tts(req: TtsReq):
     except RuntimeError as e:
         raise HTTPException(501, str(e))
     except Exception as e:  # noqa: BLE001
-        raise HTTPException(502, "合成失败：%s" % e)
+        raise HTTPException(*http_detail(e, "语音合成失败"))
     return Response(content=out["audio"], media_type=MIME.get(out["format"], "application/octet-stream"),
                     headers={"Cache-Control": "public, max-age=86400",
                              "X-TTS-Model": out["model"],

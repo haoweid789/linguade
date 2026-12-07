@@ -3,6 +3,7 @@
   const S = () => window.LD.Store.s;
   let filter = "all", typeFilter = "all", view = [], baseView = [];
   let pageNo = 0, query = "";
+  let searchTimer = null;
   const PAGE = 20;
 
   /* 类型筛选后的全集；搜索实时在其上过滤（不重渲染整页，输入框保持焦点） */
@@ -13,11 +14,11 @@
   }
 
   /* 错题重练计入能力画像时按来源模块归档，不再一律记成语法 */
-  const ABILITY_OF = { "单词": "vocab", "语法": "grammar", "句法": "grammar", "口语": "speaking", "听力": "listening", "阅读": "reading", "写作": "writing", "对话": "speaking" };
+  const ABILITY_OF = { "单词": "vocab", "语法": "grammar", "句法": "grammar", "口语": "speaking", "听力": "listening", "阅读": "reading", "写作": "writing", "对话": "speaking", "翻译": "vocab", "语法专项": "grammar" };
   const abilityOf = w => ABILITY_OF[w.module] || (w.type && /词|词汇/.test(w.type) ? "vocab" : "grammar");
   const typeOf = w => w.type || "综合";
   /* 内部 type 字段（vocab / grammar …）只在数据层用，界面一律显示中文 */
-  const TYPE_LABEL = { vocab: "词汇", grammar: "语法", listening: "听力", reading: "阅读", speech: "口语", speaking: "口语", writing: "写作", diagnose: "诊断", chat: "对话", dictation: "听写", drill: "专项", mockexam: "模考" };
+  const TYPE_LABEL = { vocab: "词汇", grammar: "语法", listening: "听力", reading: "阅读", speech: "口语", speaking: "口语", writing: "写作", diagnose: "诊断", chat: "对话", dictation: "听写", drill: "专项", "special.grammar": "语法专项", mockexam: "模考", examtext: "真题" };
   const typeLabel = t => TYPE_LABEL[String(t || "").toLowerCase()] || t || "综合";
   /* 模块名与类型说的是同一件事时（单词 / 词汇）只留一个标签 */
   const sameKind = (mod, t) => { const l = typeLabel(t); return l === mod || (mod === "单词" && l === "词汇") || ((mod === "句法纠错" || mod === "句法") && l === "语法"); };
@@ -26,7 +27,7 @@
     title: "错题本",
     desc: "单词、语法、口语、对话中的错题自动沉淀，可按错误类型组卷重练",
     render(host, ctx) {
-      window.LD.Store.visit("notebook");
+      clearTimeout(searchTimer);
       /* 3.25.0：跨模块直达预设（学情分析薄弱表 → 看错题）：module=场景筛选 / type=错误类型组卷 / q=搜索词 */
       const p = ctx && ctx.payload;
       if (p) {
@@ -59,19 +60,19 @@
         </div>
         <div class="scenes" style="padding:0;margin-bottom:12px;border:none">
           ${[["all", "全部"], ["pending", "待掌握"]].concat(mods.map(m => [m, m])).map(([k, n]) =>
-            `<div class="scene-chip ${filter === k ? "active" : ""}" data-k="${k}">${n}</div>`).join("")}
+            `<div class="scene-chip ${filter === k ? "active" : ""}" data-k="${esc(k)}">${esc(n)}</div>`).join("")}
         </div>
         ${typeList.length ? `<div class="nb-types">
           <span class="nb-types-label">按错误类型组卷</span>
           <button type="button" class="btn btn-sm nb-type ${typeFilter === "all" ? "active" : ""}" data-t="all">全部 · ${scopedPending.length}</button>
-          ${typeList.map(t => `<button type="button" class="btn btn-sm nb-type ${typeFilter === t ? "active" : ""}" data-t="${esc(t)}">${esc(t)} · ${typeCounts[t]}</button>`).join("")}
+          ${typeList.map(t => `<button type="button" class="btn btn-sm nb-type ${typeFilter === t ? "active" : ""}" data-t="${esc(t)}">${esc(typeLabel(t))} · ${typeCounts[t]}</button>`).join("")}
         </div>` : ""}
         <div class="card">
           <div class="card-pad" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-bottom:12px">
             <button class="btn btn-primary" id="trainBtn">${typeFilter === "all" ? "开始错题重练" : `只练「${esc(typeFilter)}」`}（${trainSet.length}）</button>
             <button class="btn" id="clearMastered">清理已掌握</button>
-            <input type="text" id="nbSearch" placeholder="搜索错题 / 正确答案 / 原因" value="${esc(query)}" style="flex:1;min-width:180px">
-            <span class="hint" style="margin:0">${q ? `搜索到 ${view.length} 条 · ` : ""}${typeFilter === "all" ? "重练时答对即计入一次，答错则重新计数。" : `已按类型组卷：本轮只出「${esc(typeFilter)}」的错题。`}</span>
+            <input type="text" id="nbSearch" aria-label="搜索错题、答案或原因" placeholder="搜索错题 / 正确答案 / 原因" value="${esc(query)}" style="flex:1;min-width:180px">
+            <span class="hint" style="margin:0"><span id="nbHit">${q ? `搜索到 ${view.length} 条 · ` : ""}</span>${typeFilter === "all" ? "重练时答对即计入一次，答错则重新计数。" : `已按类型组卷：本轮只出「${esc(typeFilter)}」的错题。`}</span>
           </div>
           <div id="list"></div>
         </div>
@@ -85,7 +86,7 @@
           </div>
           <div class="card-pad" style="padding-top:0;padding-bottom:10px">
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <input type="text" id="wbIn" placeholder="输入德语单词：查询释义 / 添加到生词本" style="flex:1;min-width:200px">
+              <input type="text" id="wbIn" aria-label="查询或添加德语生词" placeholder="输入德语单词：查询释义 / 添加到生词本" style="flex:1;min-width:200px">
               <button class="btn btn-sm" id="wbLookup">${window.LD.icon("search")} 查词典</button>
               <button class="btn btn-sm btn-primary" id="wbAdd">＋ 加生词</button>
             </div>
@@ -95,10 +96,10 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
               <b style="font-size:13px">AI 扩展词汇</b>
               <span class="hint" style="margin:0">B2 / C1 / C2 / 专业词</span>
-              <select id="aiVocabLevel" style="width:auto">
+              <select id="aiVocabLevel" aria-label="生词等级" style="width:auto">
                 ${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B2" ? "selected" : ""}>${l}</option>`).join("")}
               </select>
-              <select id="aiVocabDomain" style="width:auto">
+              <select id="aiVocabDomain" aria-label="生词领域" style="width:auto">
                 ${(window.LD.AIGen ? LD.AIGen.DOMAINS : ["留学事务"]).map(d => `<option value="${d}">${d}</option>`).join("")}
               </select>
               <button class="btn btn-sm btn-primary" id="aiVocabGen">生成 5 个</button>
@@ -125,8 +126,13 @@
       if (search) search.oninput = () => {
         query = search.value;
         pageNo = 0;
-        applyQuery();
-        paintList(host, ctx);   // 只重绘列表，输入框保持焦点
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          /* 已离开本模块：宿主已换成别的页面，丢弃这次过期重绘 */
+          if (!host.querySelector("#nbSearch")) return;
+          applyQuery();
+          paintList(host, ctx);   // 只重绘列表，输入框保持焦点
+        }, 120);
       };
     }
   };
@@ -143,7 +149,7 @@
       const lex = (window.LD_LEX || []).filter(x => x[0].toLowerCase() === q || x[0].toLowerCase().startsWith(q + " "));
       const hit = lex.length ? lex[0] : null;
       if (hit) {
-        out.innerHTML = `<b>${hit[1] !== "-" ? hit[1] + " " : ""}${hit[0]}</b>（${hit[4]}·${hit[2]}）${hit[5] ? "例：" + esc(hit[5]) : ""}`;
+        out.innerHTML = `<b>${esc(hit[1] !== "-" ? hit[1] + " " : "")}${esc(hit[0])}</b>（${esc(hit[4])}·${esc(hit[2])}）${hit[5] ? "例：" + esc(hit[5]) : ""}`;
       } else {
         out.textContent = `词库暂无「${input.value.trim()}」——可先加入生词本，释义会在练习中补全。`;
       }
@@ -182,7 +188,7 @@
       btn.textContent = old;
       if (!r.ok) { out.textContent = r.message || "生成失败"; return; }
       out.innerHTML = `
-        <div style="margin-top:4px">已加入词库，可在「单词练习」队列中复习；标 <span class="tag tag-warn">AI</span> 的词条待校对。</div>
+        <div style="margin-top:4px">已加入词库，可在「单词练习」队列中复习；标 <span class="tag tag-warn">AI · 未人工审校</span> 的词条尚未经过人工语义复核。</div>
         ${r.items.map(x => `<div class="list-item" style="padding:6px 0">
           <div class="main"><div class="t1"><b class="de">${esc(x.art && x.art !== "-" ? x.art + " " : "")}${esc(x.de)}</b> <span class="tag tag-warn">${esc(x.lvl)} · ${esc(x.domain)}</span></div>
           <div class="t2">${esc(x.zh)}${x.ex ? ` · ${esc(x.ex)}` : ""}</div></div>
@@ -199,8 +205,14 @@
 
   function paintList(host, ctx) {
     const box = host.querySelector("#list");
+    /* 命中数实时刷新：搜索是只重绘列表的，页头提示不会自己变 */
+    const hit = host.querySelector("#nbHit");
+    if (hit) hit.textContent = query.trim() ? `搜索到 ${view.length} 条 · ` : "";
     if (!view.length) {
-      box.innerHTML = filter === "all" && typeFilter === "all"
+      const searching = !!query.trim();
+      box.innerHTML = searching
+        ? `<div class="empty"><div class="big">⌕</div><strong>没有匹配的错题</strong><p>关键词「${esc(query.trim())}」没命中错题内容、正确答案、原因或模块名；清空搜索框可看全部。</p></div>`
+        : filter === "all" && typeFilter === "all"
         ? `<div class="empty"><div class="big">✓</div><strong>还没有错题记录</strong><p>去「单词练习」或「句法纠错」里跑一轮，错题会自动进入这里。</p></div>`
         : `<div class="empty"><div class="big">✓</div><strong>当前筛选没有错题</strong><p>当前筛选（${esc(filter === "all" ? "全部" : filter)} · ${esc(typeFilter === "all" ? "全部类型" : typeFilter)}）下没有记录，换个筛选或回到「全部」。</p></div>`;
       return;
@@ -213,10 +225,9 @@
           <div class="t1">${esc(w.wrong || "—")} ${w.right ? `<span style="color:var(--text-3)">→</span> <span style="color:var(--ok)">${esc(w.right)}</span>` : ""}</div>
           <div class="t2">${esc(w.why || "")}</div>
           <div style="margin-top:6px">
-            <span class="tag">${esc(w.module)}</span> <span class="tag">${esc(w.type || "综合")}</span>
-            <span class="tag">重练 ${w.times || 0} 次</span>
-            <span class="tag ${w.mastered ? "tag-ok" : "tag-warn"}">${w.mastered ? "已掌握" : "待掌握"}</span>
-            <span style="font-size:12px;color:var(--text-3);margin-left:4px">${new Date(w.t).toLocaleString("zh-CN")}</span>
+            <span class="tag">${esc(w.module)}</span>${sameKind(w.module, w.type) ? "" : ` <span class="tag">${esc(typeLabel(w.type))}</span>`}
+            ${w.mastered ? '<span class="tag tag-ok">已掌握</span>' : ""}
+            <span style="font-size:12px;color:var(--text-3);margin-left:4px">${w.times ? `重练 ${w.times} 次 · ` : ""}${new Date(w.t).toLocaleDateString("zh-CN")}</span>
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0">
@@ -293,7 +304,7 @@
   function paint(w, i, host, ctx, stack) {
     const st = host.querySelector("#tStage");
     st.innerHTML = `
-      <div style="color:var(--text-3);font-size:12.5px;margin-bottom:8px"><span class="tag">${esc(w.module)}</span> <span class="tag">${esc(w.type || "")}</span></div>
+      <div style="color:var(--text-3);font-size:12.5px;margin-bottom:8px"><span class="tag">${esc(w.module)}</span>${sameKind(w.module, w.type) ? "" : ` <span class="tag">${esc(typeLabel(w.type))}</span>`}</div>
       <div class="vocab-word" style="font-size:26px;text-align:center;line-height:1.5;max-width:600px">${esc(w.source || w.wrong)}</div>
       ${w.source ? `<div class="vocab-phon">原句语境</div>` : ""}
       <div id="tRev" style="display:none;width:100%;max-width:620px;text-align:center">

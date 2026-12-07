@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""LinguaDE · 内容管线产物校验（3.5.0-d）
+"""Lingguang · 内容管线产物校验（3.5.0-d）
 
 依据 docs/content-scaling-plan.md §四.5：内容管线单独加校验（schema + 授权字段非空 + 抽样回归），
 避免「内容扩散了，但字段与授权悄悄坏掉」。
@@ -244,6 +244,12 @@ def main():
     a = check_audio_pack(errs)
     check_lexicon_selftest(errs)
     print("内容产物：跟读包 %d 条 · 阅读包 %d 篇 · 词库 %d 词 · 词库册包 %d 词 · 真人录音包 %d 条" % (s, r, l, lp, a))
+    landing_path = os.path.join(ROOT, "dist", "landing.html")
+    if os.path.exists(landing_path):
+        with open(landing_path, encoding="utf-8") as f:
+            landing = f.read()
+        if 'data-n="%d"' % l not in landing:
+            errs.append("落地页词条数与实际词库不一致：应为 %d" % l)
     if errs:
         print("校验未通过：")
         for e in errs[:30]:
