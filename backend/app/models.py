@@ -157,6 +157,19 @@ class AuthSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
+class WaitlistEntry(Base):
+    """等待名单（2026-12-07）：结果页留下的邮箱，应用开放时发一次通知。
+
+    只有邮箱、退订凭证、登记时间三项。**不要**往这张表加 open_id / 账号外键 / IP / 学习数据：
+    站点承诺等待名单不与学习数据关联（方法页第五节）。退订即删除整行。
+    """
+    __tablename__ = "waitlist"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)   # 退订凭证
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class AppSetting(Base):
     """站点级配置（管理员面板写入），启动时覆盖 config.settings 单例"""
     __tablename__ = "app_settings"

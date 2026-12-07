@@ -95,6 +95,8 @@ def clear_rate_limit(ip: str, account: str = "") -> None:
 def reset_rate_limits() -> None:
     """清空限速表（测试夹具 / 管理操作用）。"""
     _fails.clear()
+    from .waitlist import reset_waitlist_limits   # 延迟导入：waitlist 依赖本模块的 require_admin
+    reset_waitlist_limits()
 
 
 _AI_DAY = 86400

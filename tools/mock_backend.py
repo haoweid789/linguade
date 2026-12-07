@@ -7,13 +7,22 @@
 """
 import argparse
 import json
+import re
+import secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CORS = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "*",
-    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
 }
+
+# 等待名单：与 backend/app/waitlist.py 同一条邮箱规则、同样的字段与状态码。
+# 差异只有一处：mock 不做 IP 限速（e2e 全部来自 127.0.0.1，限速由 tests/test_waitlist_api.py 对真实后端验证）。
+WAITLIST_EMAIL_RE = re.compile(
+    r"^[A-Za-z0-9][A-Za-z0-9._%+\-]{0,63}@(?:[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$")
+WAITLIST = {}          # email -> {"id", "token", "created_at"}
+WAITLIST_SEQ = [0]
 
 
 def _tiny_wav():
@@ -126,8 +135,37 @@ class Handler(BaseHTTPRequestHandler):
         "diagnosed": True, "visited": {}, "freezes": 1, "badges": ["first"],
     }
 
+    def _waitlist_rows(self):
+        return [{"id": v["id"], "email": k, "created_at": v["created_at"],
+                 "unsubscribe_path": "/api/waitlist/unsubscribe?token=" + v["token"]}
+                for k, v in sorted(WAITLIST.items(), key=lambda kv: kv[1]["id"])]
+
+    def do_DELETE(self):
+        m = re.match(r"^/api/admin/waitlist/(\d+)$", self.path)
+        if not m:
+            self._json({"ok": False, "error": "not found"}, 404)
+            return
+        hit = [k for k, v in WAITLIST.items() if v["id"] == int(m.group(1))]
+        if not hit:
+            self._json({"detail": "名单里没有这一行"}, 404)
+            return
+        WAITLIST.pop(hit[0])
+        self._json({"ok": True, "removed": True})
+
     def do_GET(self):
-        if self.path.startswith("/api/health"):
+        if self.path.startswith("/api/waitlist/unsubscribe"):
+            # 真实后端返回一张确认页（点按钮才退订）；mock 只保证同样是 200 + text/html
+            self._bytes("<!DOCTYPE html><title>灵光 Lingguang · 退出等待名单</title><button id=\"go\">确认退出</button>"
+                        .encode("utf-8"), "text/html; charset=utf-8")
+        elif self.path.startswith("/api/admin/waitlist"):
+            rows = self._waitlist_rows()
+            if "format=csv" in self.path:
+                lines = ["id,email,created_at,unsubscribe_path"] + [
+                    "%d,%s,%s,%s" % (r["id"], r["email"], r["created_at"], r["unsubscribe_path"]) for r in rows]
+                self._bytes(("\ufeff" + "\r\n".join(lines) + "\r\n").encode("utf-8"), "text/csv; charset=utf-8")
+            else:
+                self._json({"ok": True, "count": len(rows), "items": rows})
+        elif self.path.startswith("/api/health"):
             self._json({"ok": True, "database": "sqlite", "redis": False, "llm": True, "asr": True, "ocr": True,
                         "vision": True, "vision_model": "qwen-vl-max", "ocr_huawei": False, "ocr_fallback": False,
                         "phoneme": {"channel": "rule", "external_ready": False, "effective": "rule"},
@@ -175,7 +213,28 @@ class Handler(BaseHTTPRequestHandler):
         if not self._check_contract(p, body):
             return
 
-        if p.startswith("/api/admin/settings"):
+        if p == "/api/waitlist":
+            raw = body.get("email")
+            email = raw.strip().lower() if isinstance(raw, str) else ""
+            if len(email) > 254 or not WAITLIST_EMAIL_RE.match(email):
+                self._json({"detail": "邮箱格式不正确"}, 400)
+            elif email in WAITLIST:
+                self._json({"ok": True, "status": "exists"})
+            else:
+                WAITLIST_SEQ[0] += 1
+                token = secrets.token_urlsafe(32)
+                WAITLIST[email] = {"id": WAITLIST_SEQ[0], "token": token, "created_at": "2026-12-07T12:00:00"}
+                self._json({"ok": True, "status": "joined", "token": token})
+        elif p == "/api/waitlist/unsubscribe":
+            token = body.get("token")
+            if not isinstance(token, str) or not (16 <= len(token) <= 128):
+                self._json({"detail": "退订凭证无效"}, 400)
+            else:
+                hit = [k for k, v in WAITLIST.items() if v["token"] == token]
+                for k in hit:
+                    WAITLIST.pop(k)
+                self._json({"ok": True, "removed": bool(hit)})
+        elif p.startswith("/api/admin/settings"):
             # 记录最近一次保存的载荷，供 e2e 断言「视觉 Key 确实提交了」
             self.server.last_admin_payload = body
             self._json({"ok": True, "saved": sorted(body.keys()),

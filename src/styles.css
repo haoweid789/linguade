@@ -654,6 +654,11 @@ table.tbl tr:hover td{background:var(--panel-2)}
 .auth-card .btn-row{display:flex;gap:8px;margin-top:14px}
 .auth-card .btn{flex:1}
 .auth-brand{display:flex;align-items:center;gap:10px;margin-bottom:4px;font-size:17px}
+.auth-tagline{margin:0 0 10px;font-size:13px;color:var(--text-2)}
+.auth-invite{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.7}
+.auth-invite strong{display:block;font-size:14px}
+.auth-invite p{margin:2px 0 10px;color:var(--text-2)}
+.auth-invite .btn{display:inline-flex;text-decoration:none}
 .acct-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
 /* ---------- 划词卡片 ---------- */

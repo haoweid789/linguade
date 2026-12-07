@@ -17,6 +17,7 @@
 <div id="authGate" class="auth-gate" hidden>
   <div class="auth-card">
     <div class="auth-brand"><span class="brand-logo" role="img" aria-label="灵光 Lingguang 标志"><img class="logo-light" src="site/assets/logo.svg" alt="" width="32" height="32"><img class="logo-dark" src="site/assets/logo-on-dark.svg" alt="" width="32" height="32"></span><strong>灵光 Lingguang</strong></div>
+    <p class="auth-tagline">多模态双语德语备考学习系统</p>
     <p class="hint" id="authSub">请登录后继续</p>
     <div class="form-row"><label for="authUser">用户名</label>
       <input id="authUser" type="text" autocomplete="username" placeholder="3–32 位，中英文/数字/下划线"></div>
@@ -29,6 +30,13 @@
       <button class="btn btn-ghost" id="authSwitch">没有账号？注册</button>
     </div>
     <p class="hint" id="authMsg"></p>
+    <!-- 误入的访客不再是死路：没有邀请也能回到摸底，并在结果页加入等待名单（整改方案 3.4）。
+         链接在源码里指向 site/，build 产出 dist 时改写为同目录的 diagnostic.html。 -->
+    <div class="auth-invite" id="authInvite">
+      <strong>还没有邀请？</strong>
+      <p>应用当前为邀请制。可以先做一遍 4 分钟起点摸底，在结果页加入等待名单。</p>
+      <a class="btn btn-ghost" id="authBackToQuiz" href="site/diagnostic.html">做一遍起点摸底 →</a>
+    </div>
   </div>
 </div>
 
@@ -307,6 +315,14 @@
 
       <p class="hint">未配置大模型时，系统自动降级为本地规则引擎（离线可用）；配置后对话、纠错、模拟面试由大模型驱动。</p>
       <div class="btn-row"><button class="btn" id="admSave" type="button">保存到服务器</button></div>
+      <div class="form-row" id="admWaitlistRow">
+        <label>等待名单</label>
+        <div class="acct-row">
+          <span class="hint" id="admWaitlistCount">尚未读取</span>
+          <a class="btn btn-ghost" id="admWaitlistCsv" href="/api/admin/waitlist?format=csv" download="lingguang-waitlist.csv">导出 CSV</a>
+        </div>
+        <p class="hint">访客在摸底结果页留下的邮箱，只用于应用开放时发一次通知，不与学习数据关联。导出的每一行带该邮箱的退订链接，发通知时请一并附上。</p>
+      </div>
       </div>
 
       <div data-page-node-id="x2QueMhTe5nfSh9Bc6U7QJ" class="divider"><span data-page-node-id="0jAkKtpdUQ9F6KVNC1CvxG"><!--pnid:Kf0XfWPiA6WAyYCvuBdiiK-->数据管理</span></div>

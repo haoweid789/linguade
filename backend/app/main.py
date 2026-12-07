@@ -28,6 +28,8 @@ from .ocr import router as ocr_router
 from .phoneme import router as phoneme_router
 from .security import account_from_request, accounts_exist
 from .tts import router as tts_router
+from .waitlist import PUBLIC_PATHS as WAITLIST_PUBLIC_PATHS
+from .waitlist import router as waitlist_router
 from . import tts as tts_mod
 
 
@@ -74,6 +76,7 @@ class AuthGate(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         path = request.url.path
         if (not path.startswith("/api") or request.method == "OPTIONS" or path in PUBLIC_PATHS
+                or path in WAITLIST_PUBLIC_PATHS       # 等待名单登记 / 退订：访客没有账号，必须公开
                 or (request.method == "GET" and path.startswith("/api/content/"))):
             return await call_next(request)
         async with SessionLocal() as db:
@@ -140,6 +143,7 @@ app.include_router(ocr_router)
 app.include_router(phoneme_router)
 app.include_router(kt_router)
 app.include_router(tts_router)
+app.include_router(waitlist_router)
 
 
 @app.get("/api/health")

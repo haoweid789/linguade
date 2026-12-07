@@ -217,6 +217,19 @@
       $("cfgAsrKey").value = "";
       $("cfgAsrKey").placeholder = s.asr_key_set ? "已保存 " + s.asr_api_key + "（留空不修改）" : "服务无鉴权可留空";
     } catch (e) { /* 读取失败不阻断界面 */ }
+    loadWaitlistCount();
+  }
+
+  /* 管理员区的等待名单人数：只读一个数字，名单本身通过「导出 CSV」下载，不在页面上展示邮箱。 */
+  async function loadWaitlistCount() {
+    const el = $("admWaitlistCount");
+    if (!el || !me || !me.is_admin) return;
+    try {
+      const r = await api("/api/admin/waitlist");
+      if (!r.ok) { el.textContent = "读取失败（HTTP " + r.status + "）"; return; }
+      const j = await r.json();
+      el.textContent = "当前 " + (j.count || 0) + " 人";
+    } catch (e) { el.textContent = "读取失败"; }
   }
 
   async function saveAdminSettings() {
