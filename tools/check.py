@@ -4,6 +4,7 @@
   1) 每个模块文件都含 window.LD.define("<文件名>", ...) 且带元数据 group / order
   2) index.html 的模块脚本段与 src/modules 目录一一对应，且顺序与 order 排序一致
   3) index.html 与 dist/index.html 无「外部资源引用」，且 <script> 开闭配对
+  4) Logo 单一真源：派生图标与 site/assets/logo.svg 推导结果一致，金点在右上，页面不再内联手写 Logo
 
 用法：python tools/check.py   （返回码 0 通过 / 1 失败）
 """
@@ -52,6 +53,42 @@ def external_refs(html):
     return sorted({r for r in refs if EXTERNAL_RE.match(r) and not r.startswith("data:")})
 
 
+SITE_PAGES = ("landing.html", "diagnostic.html", "result.html", "methodology.html")
+
+
+def check_logo(errs):
+    """Logo 规范（README「Logo 规范」）：#2C3A55 圆角方块 + 白色 LG + #C9A05A 金点，圆心 (52,12)/64。"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import build
+
+    if not os.path.exists(build.LOGO_SRC):
+        errs.append("缺少 Logo 真源 site/assets/logo.svg")
+        return
+    src = read(build.LOGO_SRC)
+    for need in ('viewBox="0 0 64 64"', build.LOGO_RECT, '<circle cx="52" cy="12" r="5" fill="#C9A05A"/>', ">LG</text>"):
+        if need not in src:
+            errs.append("site/assets/logo.svg 不符合 Logo 规范，缺少：%s" % need)
+    for rel, want in build.logo_derivatives().items():
+        path = os.path.join(ROOT, *rel.split("/"))
+        if not os.path.exists(path):
+            errs.append("缺少 Logo 派生文件 %s（先跑 tools/build.py）" % rel)
+        elif read(path) != want:
+            errs.append("%s 与 Logo 真源不一致（不要手改，跑 tools/build.py 重新生成）" % rel)
+    for rel in ("assets/logo.svg", "assets/logo-on-dark.svg", "icon.svg", "icon-maskable.svg"):
+        a, b = os.path.join(ROOT, "site", *rel.split("/")), os.path.join(ROOT, "dist", *rel.split("/"))
+        if not os.path.exists(b) or read(a) != read(b):
+            errs.append("dist/%s 与 site/%s 不一致（先跑 tools/build.py）" % (rel, rel))
+    for name in SITE_PAGES:
+        html = read(os.path.join(ROOT, "site", name))
+        if 'src="assets/logo.svg"' not in html or 'rel="icon" type="image/svg+xml" href="assets/logo.svg"' not in html:
+            errs.append("site/%s 应通过 assets/logo.svg 引用 Logo 与 favicon" % name)
+        if "<i>LG</i>" in html or "data:image/svg+xml" in html:
+            errs.append("site/%s 仍有内联手写的 Logo / favicon" % name)
+    html = read(INDEX)
+    if html.count('"site/assets/logo.svg"') < 3 or "data:image/svg+xml" in html:
+        errs.append("index.html 的 favicon / 登录门禁 / 顶栏 Logo 应引用 site/assets/logo.svg，不内联手写")
+
+
 def check():
     errs = []
     files = module_files()
@@ -97,6 +134,9 @@ def check():
         if o != c:
             errs.append("%s 的 <script> 开闭不配对：%d/%d" % (name, o, c))
 
+    # 4) Logo 单一真源
+    check_logo(errs)
+
     print("模块文件 %d 个 · index 模块脚本 %d 个 · 顺序%s" % (
         len(files), len(idx), "一致" if idx == want else "不一致"))
     if errs:
@@ -104,7 +144,7 @@ def check():
         for e in errs:
             print("  - " + e)
         return 1
-    print("校验通过：模块注册 / 元数据 / index 脚本 / 外链 / 闭合 全部一致")
+    print("校验通过：模块注册 / 元数据 / index 脚本 / 外链 / 闭合 / Logo 全部一致")
     return 0
 
 

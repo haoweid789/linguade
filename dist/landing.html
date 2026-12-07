@@ -3,9 +3,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#2c3a55">
-<title>Lingguang</title>
+<title>灵光 Lingguang · 德语备考自适应学习系统</title>
 <meta name="description" content="15 题约 4 分钟，诊断词汇、语法、听力、阅读弱项。无需注册，结果保存在本机，立即得到六维能力画像与 7 天弱项计划入口。">
-<meta property="og:title" content="Lingguang · 15 题，看清你的德语弱项">
+<meta property="og:title" content="灵光 Lingguang · 15 题，看清你的德语弱项">
+<meta property="og:site_name" content="灵光 Lingguang">
 <meta property="og:description" content="免费 · 无需注册 · 约 4 分钟，得到六维能力画像与 7 天弱项计划入口。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://deutschweg.asia/">
@@ -13,7 +14,8 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <link rel="canonical" href="https://deutschweg.asia/">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%232c3a55'/%3E%3Ctext%20x='32'%20y='43'%20font-family='Arial,sans-serif'%20font-size='28'%20font-weight='700'%20text-anchor='middle'%20fill='%23fff'%3ELG%3C/text%3E%3Ccircle%20cx='52'%20cy='12'%20r='5'%20fill='%23b08430'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<script>try{if(localStorage.getItem("lingguang.acct"))document.documentElement.classList.add("is-authed")}catch(e){}</script>
 <link rel="stylesheet" href="funnel.css">
 <style>
 *{box-sizing:border-box}
@@ -30,8 +32,7 @@ a{color:inherit}
 .nav{position:sticky;top:0;z-index:50;background:color-mix(in srgb,#fbfbf8 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px;height:60px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;letter-spacing:.2px;white-space:nowrap}
-.logo i{font-style:normal;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#2c3a55;color:#fff;font-size:13px;position:relative}
-.logo i::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:#b08430;border:2px solid #fbfbf8}
+.logo img{display:block;width:30px;height:30px}
 .nav nav{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--text-2)}
 .nav nav a{text-decoration:none;padding:7px 9px;border-radius:8px}
 .nav nav a:hover{color:var(--text);background:var(--panel-2)}
@@ -213,7 +214,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 
 <header class="nav">
   <div class="wrap">
-    <a class="logo" href="#top" aria-label="Lingguang 首页"><i>LG</i>Lingguang</a>
+    <a class="logo" href="#top" aria-label="灵光 Lingguang 首页"><img src="assets/logo.svg" alt="" width="30" height="30"><span>灵光<span class="logo-latin"> Lingguang</span></span></a>
     <nav aria-label="主导航">
       <a class="hide-m" href="#why">为什么记不住</a>
       <a class="hide-m" href="#journey">一条错题的旅程</a>
@@ -232,7 +233,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
     <div class="hero-copy">
       <h1>15 题，<br>看清你的德语弱项</h1>
       <p class="hero-hook">德语考试，别再靠硬背。</p>
-      <p class="hero-sub">备考 TestDaF / DSH / Telc / 歌德 · 免费 · 无需注册 · 约 4 分钟</p>
+      <p class="hero-sub">备考 TestDaF / DSH / Telc / 歌德 · 免费<span data-guest> · 无需注册</span> · 约 4 分钟</p>
       <div class="hero-ctas">
         <a class="btn btn-gold" href="diagnostic.html">立即开始诊断 →</a>
         <a class="btn btn-outline" href="index.html">探索完整应用 →</a>
@@ -261,7 +262,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
     <span class="trust-item"><span class="trust-ic" aria-hidden="true">🔒</span>数据归你 · 零追踪</span>
     <span class="trust-item"><span class="trust-ic" aria-hidden="true">⚡</span>测试托底 · 608 项自动化测试</span>
     <span class="trust-item"><span class="trust-ic" aria-hidden="true">📄</span>语料授权清楚 · 6,423 词条 · 80 段录音</span>
-    <span class="trust-item"><span class="trust-ic" aria-hidden="true">🆓</span>Beta 全程免费 · 无需信用卡 · 诊断随时可做；应用为邀请制</span>
+    <span class="trust-item"><span class="trust-ic" aria-hidden="true">🆓</span>免费开放 · 摸底随时可做，不需要账号</span>
   </div>
 </section>
 
@@ -280,7 +281,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 <section class="social" id="value">
   <div class="wrap">
     <p class="kicker rv">社会与教育价值</p>
-    <p class="social-text rv">备考 TestDaF / DSH / Telc 或歌德考试，德语水平必须达标才能申请签证或入学。大多数学习者用的方法不是不努力，而是方向不对：在已经会的地方重复，<em>真正的弱点没人告诉你</em>。Lingguang 从诊断开始。</p>
+    <p class="social-text rv">备考 TestDaF / DSH / Telc 或歌德考试，德语水平必须达标才能申请签证或入学。大多数学习者用的方法不是不努力，而是方向不对：在已经会的地方重复，<em>真正的弱点没人告诉你</em>。灵光从诊断开始。</p>
   </div>
 </section>
 
@@ -369,8 +370,8 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
     <p class="kicker">常见问题</p>
     <h2>开始之前，你可能想知道。</h2>
     <div class="faq" style="margin-top:24px">
-      <details><summary>做诊断需要注册吗？</summary><p>不需要。诊断和六维报告都不需要账号，结果只保存在你本机的浏览器里。诊断不需要账号；进入应用需要账号（当前邀请制），账号用于跨设备同步与云备份；首次注册时，本机诊断会被第一个账号继承。</p></details>
-      <details><summary>我的学习数据存在哪里？</summary><p>诊断结果只保存在你的浏览器本地，不上传、不追踪。登录进入应用后，学习快照（进度、错题、调度）会自动同步到云端以便跨设备续学；对话全文与作文正文默认不上云，除非你在设置里开启「同步学习内容」。建议定期导出 JSON 备份，清理浏览器站点数据时本地快照也可能被清掉。</p></details>
+      <details data-guest><summary>做诊断需要注册吗？</summary><p>不需要。诊断和六维报告都不需要账号，结果只保存在你本机的浏览器里。诊断不需要账号；进入应用需要账号（当前邀请制），账号用于跨设备同步与云备份；首次注册时，本机诊断会被第一个账号继承。</p></details>
+      <details><summary>我的学习数据存在哪里？</summary><p>诊断结果只保存在你的浏览器本地，不上传、不追踪。进入应用后，学习快照（进度、错题、调度）会自动同步到云端以便跨设备续学；对话全文与作文正文默认不上云，除非你在设置里开启「同步学习内容」。建议定期导出 JSON 备份，清理浏览器站点数据时本地快照也可能被清掉。</p></details>
       <details><summary>口语和写作怎么测？</summary><p>15 道客观题测不了口语和写作，所以雷达上明确标“待测”，不估假分。进入应用后可以加测：口语用录音 + 音素对齐指出具体音素差异，写作用四维批改并对照 MERLIN 人工评级范文。</p></details>
       <details><summary>15 题能测准吗？</summary><p>它只给起点估计，最高估到 B1，不是官方考试分数。已有 B2/C1 基础可以在应用里直接调整起点；想更准可以用应用内的分级测评（20 道词汇 + 30 道语法，约 8–10 分钟）。</p></details>
       <details><summary>AI 功能要自己配置吗？没配置会怎样？</summary><p>不配置也完整可用。AI 采用三层降级：后端 → 直连大模型 → 本地规则。离线时会明确告诉你当前走的是本地规则，不会假装是 AI 结果；AI 生成的内容会标注“待校对”。</p></details>
@@ -381,22 +382,23 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 <!-- 最终 CTA（唯一深藏青大区块） -->
 <section class="final-navy" id="start">
   <div class="wrap final-inner">
-    <span class="beta-pill">Beta 阶段全程免费 · 无需信用卡 · 诊断随时可做；应用为邀请制</span>
-    <h2>不用先注册，不用先选课。<br>先用 15 题知道自己真正弱在哪。</h2>
+    <span class="beta-pill">Beta 阶段 · 开放体验</span>
+    <h2><span data-guest>不用先注册，</span>不用先选课。<br>先用 15 题知道自己真正弱在哪。</h2>
     <p class="sub">做完诊断，系统会告诉你今天该练什么。</p>
     <div class="hero-ctas">
       <a class="btn btn-gold" href="diagnostic.html">立即开始诊断 →</a>
       <a class="btn btn-outline-light" href="index.html">探索完整应用 →</a>
     </div>
     <p class="final-micro">约 4 分钟 · 结果保存在本机 · 诊断随时可做</p>
-    <p class="final-honest">Beta 阶段全程免费，正式版定价将在 Beta 结束后公布。本站不写虚构好评与使用人数：所有规模数字来自项目内置内容与自动化测试，算法与语料出处见「方法与来源」。</p>
+    <p class="final-honest">本站不写虚构好评与使用人数：所有规模数字来自项目内置内容与自动化测试，算法与语料出处见「方法与来源」。</p>
   </div>
 </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <p>Lingguang · 德语备考学习系统。</p>
+    <p>灵光 Lingguang 目前处于 Beta 阶段，面向备考 TestDaF / DSH / Telc / 歌德的学习者开放使用。</p>
+    <p>deutschweg · 德语之路。灵光 Lingguang 是这条路上的备考系统。</p>
     <p>语料来源：Tatoeba（CC BY 2.0 FR / 录音逐条 CC BY）、MERLIN 学习者语料（CC BY-SA 4.0）、维基百科（CC BY-SA 4.0）。<a href="methodology.html">详见方法与来源</a>。</p>
     <p><a data-auth-login href="index.html">已有账号？登录进入应用</a></p>
     <p class="icp"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">豫ICP备2026058691号</a></p>
@@ -405,7 +407,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 
 <div class="sticky" id="sticky">
   <a class="btn btn-gold" href="diagnostic.html">立即开始诊断 →</a>
-  <span class="t">约 4 分钟 · 无需注册 · 结果保存在本机</span>
+  <span class="t">约 4 分钟<span data-guest> · 无需注册</span> · 结果保存在本机</span>
 </div>
 
 <script src="funnel.js"></script>

@@ -140,7 +140,7 @@
   }
 
   window.addEventListener("DOMContentLoaded", async () => {
-    setBootStatus("检查本机学习记录…");
+    setBootStatus("正在检查本机学习记录…");
     if (LD.Store.hydrate) await LD.Store.hydrate();
     // 部署形态需登录；file:// 单文件版与纯静态托管由 guard 直接放行
     const ok = LD.Auth ? await LD.Auth.guard() : true;
@@ -183,7 +183,7 @@
       const due = LD.Engine.dueCount();
       if (due <= 0 || Date.now() - lastNotifyAt < 2 * 3600000) return;
       lastNotifyAt = Date.now();
-      new Notification("Lingguang 复习提醒", {
+      new Notification("灵光 · 复习提醒", {
         body: `你有 ${due} 个词条到期待复习，花 5 分钟清掉最危险的一批。`,
         icon: "icon.svg"
       });

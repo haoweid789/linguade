@@ -110,15 +110,12 @@ button,input,select,textarea{font-family:inherit;font-size:14px;color:inherit}
 }
 .brand{display:flex;align-items:center;gap:10px;cursor:pointer;border-radius:8px;padding:4px 8px 4px 4px;margin-left:-4px;transition:background var(--dur-1)}
 .brand:hover{background:var(--panel-2)}
-.brand-logo{
-  position:relative;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;
-  background:var(--brand-fill);color:#fff;font-weight:700;font-size:12px;letter-spacing:.6px;
-  box-shadow:none;flex-shrink:0;
-}
-.brand-logo::after{
-  content:"";position:absolute;right:-2px;top:-2px;width:8px;height:8px;border-radius:50%;
-  background:var(--accent);border:2px solid var(--panel);
-}
+/* Logo 只引用唯一真源文件（深色主题换浅色描边版），不在页面里手写图形；规范见 README「品牌与 Logo 规范」 */
+.brand-logo{display:block;width:32px;height:32px;flex-shrink:0;line-height:0}
+.brand-logo img{display:block;width:100%;height:100%}
+.brand-logo .logo-dark{display:none}
+:root.dark .brand-logo .logo-light{display:none}
+:root.dark .brand-logo .logo-dark{display:block}
 .brand-text{display:flex;flex-direction:column;line-height:1.25}
 .brand-text strong{font-size:15px;font-weight:650;letter-spacing:-.2px}
 .brand-text span{font-size:12px;color:var(--text-3);letter-spacing:.01em}

@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#2c3a55"/>
-  <text x="256" y="340" font-family="'Segoe UI',system-ui,sans-serif" font-size="220" font-weight="700"
-        text-anchor="middle" fill="#ffffff">LG</text>
-  <circle cx="416" cy="112" r="34" fill="#b08430"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#2C3A55"/>
+  <g transform="translate(9.6 9.6) scale(0.7)">
+  <text x="32" y="43" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="700" text-anchor="middle" fill="#FFFFFF">LG</text>
+  <circle cx="52" cy="12" r="5" fill="#C9A05A"/>
+  </g>
 </svg>

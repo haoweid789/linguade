@@ -257,7 +257,7 @@
         const out = host.querySelector("#wOut");
         const button = host.querySelector("#wHumanSample");
         if (!window.LD.Backend.ready()) {
-          out.innerHTML = `<div class="hint" role="status">真人评分语料需要连接 Lingguang 后端；本地范文仍可直接查看。</div>`;
+          out.innerHTML = `<div class="hint" role="status">真人评分语料需要连接灵光后端；本地范文仍可直接查看。</div>`;
           return;
         }
         button.disabled = true;

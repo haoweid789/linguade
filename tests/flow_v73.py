@@ -85,22 +85,24 @@ def test_diagnostic_auth_state_switches_entry(browser, site_url):
 
 
 def test_app_logo_is_lg_gold_dot_top(page):
-    """应用顶栏与登录门禁 Logo 为 LG，金点在右上（top:-2px），无旧 DE 标志。"""
+    """应用顶栏与登录门禁 Logo 为 LG，金点在右上，无旧 DE 标志。
+
+    2026-12-07 整改方案 1.5 后 Logo 不再用「文字 + CSS 伪元素」手写，而是引用唯一真源
+    site/assets/logo.svg：这里断言两处都引用它、真源里是 LG 且金点圆心在 (52,12)（64 网格的右上）。
+    渲染后的像素位置由 flow_v75.test_logo_gold_dot_top_right_on_all_five_pages 逐页验证。"""
     goto(page, "vocab")
     r = page.evaluate("""() => {
-      const top = document.querySelector(".brand .brand-logo");
-      const gate = document.querySelector(".auth-brand .brand-logo");
-      const css = getComputedStyle(top, "::after");
-      return {
-        top: top ? top.textContent.trim() : null,
-        gate: gate ? gate.textContent.trim() : null,
-        afterTop: css.top, afterBottom: css.bottom,
-      };
+      const src = sel => [...document.querySelectorAll(sel + " img")].map(i => i.getAttribute("src"));
+      return { top: src(".brand .brand-logo"), gate: src(".auth-brand .brand-logo"),
+               text: document.querySelector(".brand .brand-logo").textContent.trim() };
     }""")
-    assert r["top"] == "LG", r
-    assert r["gate"] == "LG", r
-    # 金点在右上：计算样式 top 应为 -2px（right/top 锚定）；bottom 由高度反算为具体值，仅作记录不断言
-    assert r["afterTop"] == "-2px", r
+    want = ["site/assets/logo.svg", "site/assets/logo-on-dark.svg"]
+    assert r["top"] == want, r
+    assert r["gate"] == want, r
+    assert "DE" not in r["text"], r
+    svg = (ROOT / "site" / "assets" / "logo.svg").read_text(encoding="utf-8")
+    assert ">LG</text>" in svg, "Logo 字母应为 LG"
+    assert '<circle cx="52" cy="12" r="5"' in svg, "金点圆心应在右上 (52,12)"
 
 
 def test_store_save_queues_cloud_sync_when_authed(page):

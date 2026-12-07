@@ -2,9 +2,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#2c3a55">
-<title>Lingguang</title>
-<meta name="description" content="Lingguang 的算法（HLR / FSRS / BKT）、语料许可（Tatoeba / MERLIN / Wikipedia）、诊断口径、数据归属与已知边界。">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%232c3a55'/%3E%3Ctext%20x='32'%20y='43'%20font-family='Arial,sans-serif'%20font-size='28'%20font-weight='700'%20text-anchor='middle'%20fill='%23fff'%3ELG%3C/text%3E%3Ccircle%20cx='52'%20cy='12'%20r='5'%20fill='%23b08430'/%3E%3C/svg%3E">
+<title>灵光 Lingguang · 方法与来源</title>
+<meta name="description" content="灵光 Lingguang 的算法（HLR / FSRS / BKT）、语料许可（Tatoeba / MERLIN / Wikipedia）、诊断口径、数据归属与已知边界。">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<script>try{if(localStorage.getItem("lingguang.acct"))document.documentElement.classList.add("is-authed")}catch(e){}</script>
 <link rel="stylesheet" href="funnel.css">
 </head>
 <body class="fpage">
@@ -12,7 +13,7 @@
 
 <header class="fnav">
   <div class="fwrap">
-    <a class="flogo" href="landing.html" aria-label="Lingguang 首页"><i>LG</i>Lingguang</a>
+    <a class="flogo" href="landing.html" aria-label="灵光 Lingguang 首页"><img src="assets/logo.svg" alt="" width="30" height="30"><span>灵光<span class="logo-latin"> Lingguang</span></span></a>
     <nav class="fnav-links" aria-label="主导航">
       <a class="hide-s" href="diagnostic.html">15 题诊断</a>
       <a class="hide-s" href="landing.html">返回首页</a>
@@ -44,7 +45,7 @@
         </div>
         <div class="mth-card">
           <h3>怎么落地</h3>
-          <p>结果写入本机 <code>lingguang.v1</code> 与 <code>lingguang.diag</code>，与应用同源兼容。首次注册登录时，本机诊断会被第一个账号继承；换账号则重置，不继承他人数据。</p>
+          <p>结果写入本机 <code>lingguang.v1</code> 与 <code>lingguang.diag</code>，与应用同源兼容。在这台设备上第一个进入应用的账号会继承本机诊断；换账号则重置，不继承他人数据。</p>
         </div>
       </div>
     </section>
@@ -110,7 +111,7 @@
         <li><b>进入应用需要账号：</b>账号用于跨设备同步、云备份和管理员配置；诊断本身不需要账号。</li>
         <li><b>AI 采用三层降级：</b>后端 → 直连大模型 → 本地规则。离线时明确提示当前走本地规则，不假装是 AI 结果；AI 生成内容标注“待校对”。</li>
         <li><b>不宣称官方分数：</b>诊断与写作批改是学习参考，不等于 TestDaF / DSH / Telc / 歌德官方成绩。</li>
-        <li><b>Beta 阶段：</b>15 题诊断免费；正式版定价将在 Beta 结束后公布。我们不写虚构好评与使用人数。</li>
+        <li><b>Beta 阶段：</b>起点摸底与核心学习模块开放使用。我们不写虚构好评与使用人数，所有规模数字可在本页复核。</li>
       </ul>
     </section>
 
@@ -119,7 +120,7 @@
         <div class="fspread">
           <div>
             <h2 class="fh2" style="margin-bottom:4px">看完方法，做一遍更快。</h2>
-            <p class="fmuted" style="margin:0">约 4 分钟 · 无需注册 · 结果保存在本机</p>
+            <p class="fmuted" style="margin:0">约 4 分钟<span data-guest> · 无需注册</span> · 结果保存在本机</p>
           </div>
           <div class="frow">
             <a class="fbtn primary" href="diagnostic.html">开始免费 15 题诊断</a>
@@ -133,7 +134,7 @@
 
 <footer class="rp-foot">
   <div class="fwrap">
-    <p style="margin:0">Lingguang · 方法与来源页。语料署名与许可逐条保留在应用内「关于」与内容包中。</p>
+    <p style="margin:0">灵光 Lingguang · 方法与来源页。语料署名与许可逐条保留在应用内「关于」与内容包中。</p>
     <p style="margin:0"><a href="diagnostic.html">15 题诊断</a> · <a href="landing.html">首页</a></p>
     <p class="icp" style="margin:0"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">豫ICP备2026058691号</a></p>
   </div>

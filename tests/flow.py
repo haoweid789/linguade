@@ -10,7 +10,8 @@ def test_home_cover(page):
     assert page.locator(".home-hero h1").count() == 1
     assert page.locator(".home-hero h1").inner_text().strip() == "今天学什么"
     about = page.locator(".home-about").text_content()
-    assert "自适应学习陪伴系统" in about
+    assert "自适应学习系统" in about and "灵光 Lingguang" in about
+    assert "陪伴" not in about, "方案 1.3：产品定位语去掉「陪伴」"
 
 
 def test_nav_module_count(page):

@@ -182,7 +182,7 @@
     const shortLicense = l => /Tatoeba/i.test(l) ? "Tatoeba CC BY 2.0 FR（音频逐条许可）" : l;
     const licenses = [...new Set(packs.map(p => shortLicense(p.license || "")).filter(Boolean))].join(" / ");
     /* 法务条款折叠到「来源与许可」里，不占学习者每天第一眼 */
-    const licDetails = licenses ? `<details class="banner-license"><summary>来源与许可</summary><div class="banner-license-body">${licenses} · 详见「关于 Lingguang」。</div></details>` : "";
+    const licDetails = licenses ? `<details class="banner-license"><summary>来源与许可</summary><div class="banner-license-body">${licenses} · 详见「关于灵光」。</div></details>` : "";
     return homeBanner("packBanner", "pack", "info", LD.icon("pack"),
       `${single ? "单文件版已内置" : "发现"} ${packs.length} 个内容包${total ? ` · 共 ${total} 条` : ""}`,
       `<div>${summary}。${single ? "正文已随单文件打包，无需联网或配置后端。" : "导入后显示来源与许可。"}${optSummary ? `<div style="margin-top:6px;font-size:12.5px;color:var(--text-3)">可选包（按需下载，不进单文件体积）：${optSummary}</div>` : ""}</div>${licDetails}`,
@@ -515,10 +515,10 @@
         </details>
 
         <details class="home-about card">
-          <summary>关于 Lingguang · 赛事信息 · 内容来源</summary>
+          <summary>关于灵光 Lingguang · 赛事信息 · 内容来源</summary>
           <div class="home-about-body">
-            <h2>AI 多模态双语留学自适应学习陪伴系统</h2>
-            <p class="hint" style="margin-top:6px">Lingguang · 面向留德备考群体的多模态自适应学习陪伴系统 · 第十一届华为 ICT 大赛创新赛 · 赛题一</p>
+            <h2>多模态双语德语备考学习系统</h2>
+            <p class="hint" style="margin-top:6px">灵光 Lingguang · 面向留德备考群体的多模态自适应学习系统 · 第十一届华为 ICT 大赛创新赛 · 赛题一</p>
             <div class="cover-tags" style="margin-top:12px">
               <span class="tag tag-blue">${(window.LD_LEX || []).length} 词条词库</span>
               <span class="tag">${(window.LD_GRAMMAR_LIBRARY || []).length} 句纠错句库</span>

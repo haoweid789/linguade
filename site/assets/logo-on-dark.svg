@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="灵光 Lingguang">
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="#2C3A55" stroke="#E8ECF4" stroke-width="2"/>
+  <text x="32" y="43" font-family="Arial,Helvetica,sans-serif" font-size="28" font-weight="700" text-anchor="middle" fill="#FFFFFF">LG</text>
+  <circle cx="52" cy="12" r="5" fill="#C9A05A"/>
+</svg>

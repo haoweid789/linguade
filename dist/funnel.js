@@ -407,7 +407,7 @@
 
     host.innerHTML =
       '<div class="fq">' +
-      '  <div class="fq-head"><span class="fq-step"></span><span class="fq-meta">约 4 分钟 · 无需注册（15 题）</span></div>' +
+      '  <div class="fq-head"><span class="fq-step"></span><span class="fq-meta">约 4 分钟<span data-guest> · 无需注册</span>（15 题）</span></div>' +
       '  <div class="fq-bar"><i></i></div>' +
       '  <div class="fq-body"></div>' +
       '  <div class="fq-fb" role="status" aria-live="polite"></div>' +
@@ -703,7 +703,7 @@
     QUESTIONS.forEach(q => { byId[q.id] = q; });
     const wrong = (result.answers || []).filter(a => !a.ok).slice(0, 3);
     if (!wrong.length) {
-      return '<div class="fcard"><p style="margin:0;font-size:14px;line-height:1.8">这次没有错题。任何一条错题在 Lingguang 里都会走同一条闭环：' +
+      return '<div class="fcard"><p style="margin:0;font-size:14px;line-height:1.8">这次没有错题。任何一条错题在灵光里都会走同一条闭环：' +
         "识别错误类型 → 给出规则解释 → 写入能力画像 → 自动生成强化练习 → 在快遗忘前排入复习日历。</p></div>";
     }
     return '<div class="rp-wrong">' + wrong.map(a => {
@@ -770,7 +770,7 @@
       '<section class="rp-sec">' +
       '  <div class="fcard">' +
       '    <p class="fkicker" style="margin-bottom:6px">Beta 说明</p>' +
-      '    <p style="margin:0;font-size:14px;line-height:1.85">目前处于 Beta 阶段，15 题诊断可免费体验；正式版定价将在 Beta 结束后公布。' +
+      '    <p style="margin:0;font-size:14px;line-height:1.85">灵光 Lingguang 目前处于 Beta 阶段，起点摸底与核心学习模块开放使用。' +
       "本站不写虚构好评与使用人数：所有规模数字来自项目内置内容与自动化测试，算法与语料出处见「方法与来源」。</p>" +
       '    <div class="frow" style="margin-top:14px">' +
       '      <a class="fbtn ghost sm" href="methodology.html">方法与来源</a>' +
@@ -805,29 +805,47 @@
     } catch (e) { /* 下载失败不影响页面 */ }
   }
 
-  /* 登录态头部：已登录时把「已有账号？登录」类入口换成用户名/进入应用，不再重复劝登录。
-     登录信号与应用内一致（lingguang.acct）；用户名不在本地存，走同源 /api/auth/me 探测，
-     file:// 或静态托管下探测失败时显示「进入应用」兜底，不报错、不闪烁成假名。 */
+  /* 登录态条件渲染：已登录的人不再看到任何「登录 / 注册 / 已有账号」字样。
+     - 信号与应用内一致（lingguang.acct）；各页 <head> 的内联脚本已据此给 <html> 加 is-authed，
+       CSS 隐藏 [data-guest]、显示 [data-authed]，这里只负责入口链接与服务端复核。
+     - [data-auth-login] 入口换成「进入应用」，并走同源 /api/auth/me 取用户名；
+       file:// 或静态托管下探测失败时保留「进入应用」，不报错、不显示假名。
+     - 服务端明确回答 authenticated:false（本机键残留但会话已退出 / 过期）时退回访客态，
+       否则访客会看到一个点进去却要重新登录的「进入应用」。 */
+  function setAuthed(on) {
+    try { document.documentElement.classList.toggle("is-authed", !!on); } catch (e) { /* 忽略 */ }
+  }
   function applyAuthState(root) {
     const scope = root || document;
     let authed = false;
     try { authed = !!localStorage.getItem("lingguang.acct"); } catch (e) { authed = false; }
+    setAuthed(authed);
     const targets = scope.querySelectorAll("[data-auth-login]");
     if (!authed) return Promise.resolve(false);
     targets.forEach(el => {
+      if (el.dataset.guestText == null) {
+        el.dataset.guestText = el.textContent;
+        el.dataset.guestHref = el.getAttribute("href") || "index.html";
+      }
       el.setAttribute("href", "index.html");
       el.textContent = "进入应用";
       el.classList.add("auth-user");
-      el.removeAttribute("data-auth-login-keep");
     });
-    /* 诊断页侧栏的整句提示登录态替换为已登录口径 */
-    scope.querySelectorAll("[data-auth-note]").forEach(el => {
-      el.innerHTML = '已登录到 Lingguang。<a class="flink" href="index.html">进入应用继续学习</a>，本机诊断会同步到你的账号。';
-    });
+    function revert() {
+      setAuthed(false);
+      targets.forEach(el => {
+        el.textContent = el.dataset.guestText || el.textContent;
+        el.setAttribute("href", el.dataset.guestHref || "index.html");
+        el.classList.remove("auth-user");
+        el.removeAttribute("title");
+      });
+    }
+    if (!/^https?:$/.test(location.protocol)) return Promise.resolve(false);
     try {
       return fetch("/api/auth/me", { credentials: "same-origin" })
-        .then(r => r.ok ? r.json() : null)
+        .then(r => (r.ok && /json/i.test(r.headers.get("content-type") || "")) ? r.json() : null)
         .then(j => {
+          if (j && j.authenticated === false) { revert(); return false; }
           const name = j && j.authenticated && j.username ? String(j.username) : "";
           if (name) targets.forEach(el => { el.textContent = name; el.title = "进入应用"; });
           return !!name;

@@ -1,8 +1,8 @@
-# Lingguang · AI 多模态双语留学自适应学习陪伴系统
+# 灵光 Lingguang · 多模态双语德语备考学习系统
 
 > 第十一届华为 ICT 大赛创新赛 · 赛题一 ｜ 开源 ｜ 离线优先 ｜ **零运行时依赖**
 
-面向留德备考群体（TestDaF / DSH / Telc / 歌德）的自适应学习陪伴系统：从入学能力诊断出发，覆盖听说读写与专项语法，用自研调度算法安排每一次复习，错题与生词自动沉淀并反向驱动学习计划。
+面向留德备考群体（TestDaF / DSH / Telc / 歌德）的自适应学习系统：从入学能力诊断出发，覆盖听说读写与专项语法，用自研调度算法安排每一次复习，错题与生词自动沉淀并反向驱动学习计划。
 
 ---
 
@@ -67,6 +67,28 @@ lingguang/
 ```
 
 ---
+
+## 二A、品牌与 Logo 规范
+
+**命名**：正式全称（标题、首次出现、Logo 旁）写「灵光 Lingguang」，中文在前；正文重复提及写「灵光」；
+代码标识、存储键（`lingguang.v1` / `lingguang.diag`）、Cookie、环境变量保持 `Lingguang` / `lingguang`，不要改键名。
+
+**Logo 唯一真源是 `site/assets/logo.svg`**（部署后即 `/assets/logo.svg`）。任何页面都不再内联手写 Logo：
+
+| 要素 | 规范 |
+|---|---|
+| 底块 | 深蓝圆角方块 `#2C3A55`，64×64 网格，圆角 14 |
+| 字母 | 白色「LG」居中 |
+| 金点 | `#C9A05A`，固定在右上角，圆心 (52,12)，半径 5 |
+| 最小尺寸 | 显示不小于 24px |
+| 深色背景 | 用浅色描边版 `site/assets/logo-on-dark.svg` |
+
+派生文件全部由 `tools/build.py` 从真源生成，`tools/check.py` 校验一致，**不要手改**：
+`site/assets/logo-on-dark.svg`、`site/icon.svg`、`site/icon-maskable.svg`（maskable 安全区内缩到 70%）、`deploy/icon.svg`、`deploy/icon-maskable.svg`。
+
+引用方式：漏斗页（`site/*.html`）直接 `<img src="assets/logo.svg">` 与 `<link rel="icon" href="assets/logo.svg">`；
+应用页 `index.html` 源码引用 `site/assets/logo.svg`，build 产出单文件 `dist/index.html` 时内联成 data: URI，保住 file:// 零外部请求。
+社交分享图 `site/og-image.png` 由 `python tools/og_image.py` 生成（Playwright 截图，改品牌文案后重跑）。
 
 ## 三、模块化内核
 

@@ -112,7 +112,7 @@
     const d = new Date(snap.at);
     const date = d.toISOString().slice(0, 10);
     const L = [];
-    L.push("# Lingguang 学习报告 · " + date);
+    L.push("# 灵光 Lingguang 学习报告 · " + date);
     L.push("");
     L.push("> 过程数据，非考试分数；调度参数为默认档案，待真实数据校准。");
     L.push("> 口径（report-v1）：「掌握词」= FSRS 稳定性 ≥ " + WORD_MASTER_DAYS + " 天；「初步掌握」= ≥ " + WORD_SEEN_DAYS +

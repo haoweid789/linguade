@@ -1,7 +1,7 @@
 {
-  "name": "Lingguang · AI 德语留学自适应学习",
-  "short_name": "Lingguang",
-  "description": "面向留德备考（TestDaF/DSH/Telc/歌德）的自适应学习陪伴系统，可安装、可离线。",
+  "name": "灵光 Lingguang · 德语备考自适应学习系统",
+  "short_name": "灵光",
+  "description": "面向留德备考（TestDaF/DSH/Telc/歌德）的自适应学习系统，可安装、可离线。",
   "lang": "zh-CN",
   "start_url": "./index.html",
   "scope": "./",

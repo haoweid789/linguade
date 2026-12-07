@@ -125,8 +125,12 @@
 .fnav{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .fnav .fwrap{display:flex;align-items:center;justify-content:space-between;gap:14px;height:58px}
 .flogo{display:flex;align-items:center;gap:9px;font-weight:700;text-decoration:none;letter-spacing:.2px;white-space:nowrap}
-.flogo i{font-style:normal;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#2c3a55;color:#fff;font-size:12.5px;position:relative}
-.flogo i::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:#b08430;border:2px solid var(--bg)}
+.flogo img{display:block;width:30px;height:30px}
+/* 极窄屏只留中文品牌名，避免导航横向溢出 */
+@media (max-width:359px){.logo-latin{display:none}}
+/* 登录态条件渲染：<head> 内联脚本按 lingguang.acct 给 <html> 加 is-authed；访客文案挂 data-guest，登录态文案挂 data-authed */
+html.is-authed [data-guest]{display:none!important}
+html:not(.is-authed) [data-authed]{display:none!important}
 .fnav-links{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--text-2)}
 .fnav-links a{text-decoration:none;padding:8px 10px;border-radius:8px}
 .fnav-links a:hover{background:var(--panel-2);color:var(--text)}
