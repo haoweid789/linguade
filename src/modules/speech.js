@@ -209,12 +209,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   /* 录音通道分派：① 后端 Whisper ② http(s) 浏览器识别 ③ 本地录音回放 ④ 手动录入
      file:// 下不假装浏览器识别可用（它通常依赖云端）。 */
   function toggle(host) {
-    if (window.LD.ASR && LD.ASR.canRecord()) return toggleWhisper(host);
+    const offline = navigator.onLine === false;
+    if (!offline && window.LD.ASR && LD.ASR.canRecord()) return toggleWhisper(host);
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SR && /^https?:$/.test(location.protocol)) return toggleBrowser(host);
+    if (!offline && SR && /^https?:$/.test(location.protocol)) return toggleBrowser(host);
     if (window.LD.ASR && LD.ASR.canCapture && LD.ASR.canCapture()) return toggleLocalCapture(host);
     host.querySelector("#manualWrap").style.display = "block";
-    toast("当前环境无法录音，请使用手动文本通道", "err");
+    toast(offline ? "当前离线：录音转写需要联网，已切到手动文本通道。" : "当前环境无法录音，请使用手动文本通道", "err");
   }
 
   function toggleLocalCapture(host) {
@@ -271,6 +272,12 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     const h = mrec;
     mrec = null;
     host.querySelector("#micHint").textContent = "正在转写……";
+    if (navigator.onLine === false) {
+      stopUI(host);
+      toast("当前离线：转写需要联网。请在下方手动输入文本完成评分。", "err");
+      host.querySelector("#manualWrap").style.display = "block";
+      return;
+    }
     window.LD.ASR.stopAndTranscribe(h)
       .then(r => { stopUI(host); useText(host, r.text, Date.now() - startTime, 2, r.source === "asr-direct" ? "asr-direct" : "whisper"); })
       .catch(() => {
@@ -290,6 +297,11 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 
   /* ② 浏览器 SpeechRecognition */
   function toggleBrowser(host) {
+    if (navigator.onLine === false) {
+      toast("当前离线：浏览器语音识别需要联网。请在下方手动输入文本完成评分。", "err");
+      host.querySelector("#manualWrap").style.display = "block";
+      return;
+    }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { toast("浏览器不支持语音识别，请手动录入文本", "err"); host.querySelector("#manualWrap").style.display = "block"; return; }
     if (recording && rec) { rec.stop(); return; }

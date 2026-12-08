@@ -135,6 +135,10 @@
     if (!imageDataUrl) { toast("请先选择图片", "err"); return; }
     const out = host.querySelector("#ocrOut");
     const btn = host.querySelector("#ocrRun");
+    if (navigator.onLine === false) {
+      out.innerHTML = '<div class="card card-pad" style="background:var(--danger-soft)">当前离线：识别与批改需要联网（后端或直连视觉模型）。可以先把文字打出来，用句法纠错或写作批改，结果会合并。</div>';
+      return;
+    }
     const B = window.LD.Backend;
     const st = (B && B.visionState) ? B.visionState() : "unknown";
     if (st === "off") {

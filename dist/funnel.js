@@ -431,6 +431,15 @@
   /* ---------- 交互式摸底 ---------- */
   function mountQuiz(host, opts) {
     opts = opts || {};
+    if (!POOL.length) {
+      host.dataset.fqState = "fail";
+      host.innerHTML =
+        '<div class="fcard" role="alert">' +
+        '  <b>题库没有加载成功</b>' +
+        '  <p class="fmuted" style="margin:6px 0 0">请刷新重试；离线打开时请确认 funnel-pool.js 与页面在同一目录、文件完整。</p>' +
+        "</div>";
+      return null;
+    }
     const compact = !!opts.compact;
     const session = opts.session || ensureSession();
     const questions = questionsByIds(session.ids);
@@ -445,6 +454,7 @@
     };
     const resultHref = opts.resultHref || "result.html";
 
+    host.dataset.fqState = "ready";
     host.innerHTML =
       '<div class="fq">' +
       '  <div class="fq-head"><span class="fq-step"></span><span class="fq-meta">约 4 分钟 · 15 题</span></div>' +
@@ -453,6 +463,13 @@
       '  <div class="fq-fb" role="status" aria-live="polite"></div>' +
       '  <div class="fq-foot"><span class="fq-hint"></span><button type="button" class="fq-next" hidden></button></div>' +
       "</div>";
+    if (navigator.onLine === false) {
+      const off = document.createElement("p");
+      off.className = "fnote";
+      off.id = "fqOffline";
+      off.textContent = "当前离线：题目本身可用，听力题录音需要联网播放。";
+      host.insertBefore(off, host.firstChild);
+    }
     let radarCtl = null;
     if (opts.radarHost) {
       radarCtl = createRadar(opts.radarHost, { example: true });
@@ -983,6 +1000,8 @@
       host.dataset.wlState = "off";
       host.innerHTML = '<p class="wl-off">' + esc(WL_TEXT.off) + "</p>";
     }
+
+    if (online && navigator.onLine === false) { showOff(); return null; }
 
     function showJoined(saved) {
       host.dataset.wlState = "joined";
