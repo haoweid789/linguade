@@ -15,6 +15,7 @@
 <meta property="og:image:height" content="630">
 <link rel="canonical" href="https://deutschweg.asia/">
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="manifest" href="manifest.webmanifest">
 <script>try{if(localStorage.getItem("lingguang.acct"))document.documentElement.classList.add("is-authed")}catch(e){}</script>
 <link rel="stylesheet" href="funnel.css">
 <style>
@@ -206,6 +207,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 /* 滚动显现 */
 .js .rv{opacity:0;transform:translateY(20px);transition:opacity .6s,transform .6s}
 .js .rv.in{opacity:1;transform:none}
+@media print{.js .rv{opacity:1;transform:none}}
 
 </style>
 </head>

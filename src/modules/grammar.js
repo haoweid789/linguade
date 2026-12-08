@@ -14,7 +14,7 @@
         ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("grammar")) : ""}
         <div class="grid" style="grid-template-columns:1fr 300px">
           <div class="card card-pad">
-            <textarea id="gIn" aria-label="输入要纠错的德语句子" placeholder="请输入一句德语，例如：Ich habe gestern ins Kino gegangen."></textarea>
+            <textarea id="gIn" aria-label="输入要纠错的德语句子" placeholder="请输入一句德语，例如：Ich bin gestern ins Kino gegangen."></textarea>
             <div class="btn-row" style="margin-top:10px">
               <button class="btn btn-primary" id="gCheck">检查语法</button>
               <button class="btn" id="gSample">随机来一句</button>
