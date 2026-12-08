@@ -2,7 +2,7 @@
 
 ## [未发布] — 灵光整改方案落地（2026-12-07）
 
-来源：《灵光 Lingguang 整改方案》；SPEC、自检记录、题池审阅清单与 80 段录音署名清单在工作区 `docs/Spec/2026-12-07-灵光整改方案落地/`。未合并、未部署。
+来源：《灵光 Lingguang 整改方案》；SPEC、自检记录、题池审阅清单与 80 段录音署名清单在工作区 `docs/Spec/2026-12-07-灵光整改方案落地/`。2026-12-08 已按凯的指令合并进 master；本次收尾改动在分支 `chore/2026-12-08-finish`，等凯点头再合并。未部署。
 
 ### 品牌与文案（第一段）
 
@@ -33,6 +33,13 @@
 - `dist/content-pack-audio.json` 重写：80 段全留，逐条标注 `audioBy / audioByUser / audioLicense / audioLicenseEvidence / nonCommercial / audioSourceUrl`；其中 49 段 CC BY-NC 4.0（仅限非商业使用）、31 段 CC BY 4.0。
 - 应用内内容包导入红线同步：ND 一律拒绝；NC 仅在清单显式 `nonCommercial=true` 时允许，且只本地播放、不生成在线音源地址。
 - `tools/fetch_audio.py --relabel` 可按现有 mp3 重写清单；`tools/test_content.py` 的授权红线同步；落地页 / 方法页「80 段录音」表述改为「CC BY / CC BY-NC，逐条署名」。
+
+### 收尾（2026-12-08）：落地页增补 · 题池机器复核 · 文档口径
+
+- 落地页新增「写 / 说 / 拍」区块：写（错误归因到具体规则）、说（音素对齐指出具体音）、拍（手写拍照转录进错题本），并写明说与拍依赖后端、离线时明确提示不可用。
+- 落地页新增「算法沙盘」区块：四套调度器同数据对比 + 60 天四曲线图。曲线与数字由 `tools/sandbox_curves.mjs` 直接调用 `src/engine.js` 的 `sandboxSim`（种子 42 · 60 天 · 每天 5 词）生成，`tools/check.py` 校验数字与「曲线过期」，`tests/flow_v77.py` 复核；方法页同步改为「实测输出，由构建校验守住」。
+- 题池 56 题机器复核：`vb-b1-2` 原题面下 Können 与 Könnten 都成立 → 题面加「第二虚拟式」限定；5 道听力题署名从 Tatoeba 用户名改为录音里的朗读者真名（与 `content-pack-audio.json` 的 `audioBy` 一致）；`vb-a1-2` 讲解措辞修正。新增 `tests/test_funnel_pool.py`（结构 / 分层配额 / 听力署名 / 改编保真），结论见 `题池复核结论-2026-12-08.md`。
+- 站点与 README 的测试计数按 `pytest --collect-only` 实测更新为 **660** 项。
 
 ## [3.35.0] — 比赛升级收口
 
