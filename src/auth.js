@@ -32,7 +32,7 @@
   function paintMode() {
     const isReg = mode === "register";
     $("authSubmit").textContent = isReg ? "注册并进入" : "登录";
-    $("authSwitch").textContent = isReg ? "已有账号？登录" : "没有账号？注册";
+    $("authSwitch").textContent = isReg ? "已有账号？登录" : "有邀请码？注册 / 激活";
     $("authInviteRow").hidden = !isReg;
     $("authSub").textContent = isReg ? "创建账号后即可使用全部功能" : "请登录后继续";
     $("authSwitch").hidden = isReg ? false : !registerOpen;
@@ -343,19 +343,19 @@
     }
   }
 
+  /* 账号相关绑定：登录壳在静态 HTML 里，账号/管理员区在应用模板里。
+     应用模板只在门禁放行后挂载，所以这里按 id 逐个判空，并在挂载后再绑一次。 */
   function bind() {
-    const gate = $("authGate");
-    if (!gate) return;
-    $("authSubmit").onclick = submit;
-    $("authSwitch").onclick = () => { mode = mode === "register" ? "login" : "register"; paintMode(); };
-    $("authPass").addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
-    $("authUser").addEventListener("keydown", e => { if (e.key === "Enter") $("authPass").focus(); });
-    $("logoutBtn").onclick = logout;
-    $("admSave").onclick = saveAdminSettings;
-    const testBtn = $("llmTest");
-    if (testBtn) testBtn.onclick = () => testLlm("llm");
-    const visionTestBtn = $("visionTest");
-    if (visionTestBtn) visionTestBtn.onclick = () => testLlm("vision");
+    const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+    on("authSubmit", submit);
+    on("authSwitch", () => { mode = mode === "register" ? "login" : "register"; paintMode(); });
+    const pass = $("authPass"), user = $("authUser");
+    if (pass) pass.addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
+    if (user) user.addEventListener("keydown", e => { if (e.key === "Enter" && pass) pass.focus(); });
+    on("logoutBtn", logout);
+    on("admSave", saveAdminSettings);
+    on("llmTest", () => testLlm("llm"));
+    on("visionTest", () => testLlm("vision"));
     const styleSel = $("cfgApiStyle");
     if (styleSel) { styleSel.onchange = () => syncApiStyleUI("llm"); syncApiStyleUI("llm"); }
     const visionStyleSel = $("cfgVisionStyle");
@@ -366,6 +366,7 @@
 
   LD.Auth = {
     guard,
+    bindShell: bind,
     me: () => me,
     isAdmin: () => !!(me && me.is_admin),
     syncAccountUI,

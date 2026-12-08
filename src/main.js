@@ -96,6 +96,22 @@
     if (el) el.textContent = text;
   }
 
+  /* 应用主体在 <template id="appShell"> 里：只有确认可以进应用（门禁放行）时才挂载，
+     未登录的 DOM 里没有应用内容，登录壳之外什么都查不到。挂载幂等。 */
+  function mountAppShell() {
+    const root = document.getElementById("app-root");
+    const shell = document.getElementById("appShell");
+    if (!root || !shell) return false;
+    if (!root.childElementCount) root.appendChild(shell.content.cloneNode(true));
+    try {
+      if (LD.Auth && LD.Auth.bindShell) LD.Auth.bindShell();
+      if (LD.Auth && LD.Auth.syncAccountUI) LD.Auth.syncAccountUI();   /* 挂载后再刷一次账号区（门禁阶段元素还不存在） */
+    } catch (e) { /* 绑定失败不阻断启动 */ }
+    const splash = document.querySelector(".boot-splash");
+    if (splash) splash.remove();
+    return true;
+  }
+
   function bootApp() {
     /* 启动合并后的反馈：reload 前写入的标记在这里消费，只提示一次 */
     try {
@@ -148,6 +164,7 @@
     setBootStatus("恢复云端进度…");
     await restoreFromCloud();
     setBootStatus("加载离线词库与模块…");
+    mountAppShell();
     bootApp();
   });
 

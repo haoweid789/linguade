@@ -5,6 +5,7 @@
 <meta data-page-node-id="6a7D0aXWv8E5sUBAskbxTV" charset="UTF-8">
 <meta data-page-node-id="dnG4nbc3UaWYmow64qtxfb" content="width=device-width, initial-scale=1.0" name="viewport">
 <meta name="theme-color" content="#2c3a55">
+<meta name="robots" content="noindex,nofollow">
 <meta name="description" content="灵光 Lingguang：面向 TestDaF / DSH / Telc / 歌德考试的 AI 多模态德语学习系统，21 个自适应学习模块，离线优先。">
 <link rel="icon" type="image/svg+xml" href="site/assets/logo.svg">
 <title data-page-node-id="xsy1qfNfXvCmrs165fsKFK" data-pnid-children="PIyqbY5cyTu7M6yvnpNies">灵光 Lingguang · 多模态双语德语备考学习系统</title>
@@ -24,10 +25,10 @@
     <div class="form-row"><label for="authPass">密码</label>
       <input id="authPass" type="password" autocomplete="current-password" placeholder="至少 8 位"></div>
     <div class="form-row" id="authInviteRow" hidden><label for="authInvite">邀请码</label>
-      <input id="authInvite" type="text" placeholder="向站点管理员索取"></div>
+      <input id="authInvite" type="text" placeholder="向邀请人索取"></div>
     <div class="btn-row">
       <button class="btn btn-primary" id="authSubmit">登录</button>
-      <button class="btn btn-ghost" id="authSwitch">没有账号？注册</button>
+      <button class="btn btn-ghost" id="authSwitch">有邀请码？注册 / 激活</button>
     </div>
     <p class="hint" id="authMsg"></p>
     <!-- 误入的访客不再是死路：没有邀请也能回到摸底，并在结果页加入等待名单（整改方案 3.4）。
@@ -40,7 +41,9 @@
   </div>
 </div>
 
-<div data-page-node-id="WEzCZ4ThnonFwoedChHMAe" id="app-root">
+<div class="boot-splash" id="bootStatus" role="status" aria-live="polite">正在检查本机学习记录…</div>
+<div data-page-node-id="WEzCZ4ThnonFwoedChHMAe" id="app-root"></div>
+<template id="appShell">
 
   <!--pnid:WILYsMev8TK6gWv71w7FoW--><!-- 顶部导航 -->
   <header data-page-node-id="kA0q1ysOKCLfVUo2ldULib" class="topbar">
@@ -366,6 +369,7 @@
     </div>
   </aside>
 </div>
+</template>
 
 <!--pnid:c01OYmnpSZdss9270K8oIz--><!-- 数据层 -->
 <script data-page-node-id="gJ5edGfph3wWBHqqdKbHY8" src="src/data/lexicon-1.js"></script>

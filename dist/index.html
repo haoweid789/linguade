@@ -5,6 +5,7 @@
 <meta data-page-node-id="6a7D0aXWv8E5sUBAskbxTV" charset="UTF-8">
 <meta data-page-node-id="dnG4nbc3UaWYmow64qtxfb" content="width=device-width, initial-scale=1.0" name="viewport">
 <meta name="theme-color" content="#2c3a55">
+<meta name="robots" content="noindex,nofollow">
 <meta name="description" content="灵光 Lingguang：面向 TestDaF / DSH / Telc / 歌德考试的 AI 多模态德语学习系统，21 个自适应学习模块，离线优先。">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSLngbXlhYkgTGluZ2d1YW5nIj4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0iIzJDM0E1NSIvPgogIDx0ZXh0IHg9IjMyIiB5PSI0MyIgZm9udC1mYW1pbHk9IkFyaWFsLEhlbHZldGljYSxzYW5zLXNlcmlmIiBmb250LXNpemU9IjI4IiBmb250LXdlaWdodD0iNzAwIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmaWxsPSIjRkZGRkZGIj5MRzwvdGV4dD4KICA8Y2lyY2xlIGN4PSI1MiIgY3k9IjEyIiByPSI1IiBmaWxsPSIjQzlBMDVBIi8+Cjwvc3ZnPgo=">
 <title data-page-node-id="xsy1qfNfXvCmrs165fsKFK" data-pnid-children="PIyqbY5cyTu7M6yvnpNies">灵光 Lingguang · 多模态双语德语备考学习系统</title>
@@ -741,6 +742,7 @@ table.tbl tr:hover td{background:var(--panel-2)}
 /* ---------- 启动反馈：真实阶段文案由 main.js 写入，路由渲染后移除 ----------
    脉冲动画沿用全局 prefers-reduced-motion 规则（时长归零、仅一次）。 */
 @keyframes bootPulse{0%,100%{opacity:.45}50%{opacity:1}}
+.boot-splash{display:flex;align-items:center;justify-content:center;min-height:60vh;padding:32px 16px;text-align:center;font:13px/1.7 var(--sans);color:var(--text-3)}
 .boot-loader{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:50vh;padding:32px 16px;text-align:center;color:var(--text-2)}
 .boot-loader .boot-mark{font-size:32px;line-height:1;color:var(--brand);animation:bootPulse 1.4s var(--ease-ui) infinite}
 .boot-loader .boot-title{font-size:18px;font-weight:700;color:var(--text)}
@@ -1185,10 +1187,10 @@ body.learn-sheet-open{overflow:hidden}
     <div class="form-row"><label for="authPass">密码</label>
       <input id="authPass" type="password" autocomplete="current-password" placeholder="至少 8 位"></div>
     <div class="form-row" id="authInviteRow" hidden><label for="authInvite">邀请码</label>
-      <input id="authInvite" type="text" placeholder="向站点管理员索取"></div>
+      <input id="authInvite" type="text" placeholder="向邀请人索取"></div>
     <div class="btn-row">
       <button class="btn btn-primary" id="authSubmit">登录</button>
-      <button class="btn btn-ghost" id="authSwitch">没有账号？注册</button>
+      <button class="btn btn-ghost" id="authSwitch">有邀请码？注册 / 激活</button>
     </div>
     <p class="hint" id="authMsg"></p>
     <!-- 误入的访客不再是死路：没有邀请也能回到摸底，并在结果页加入等待名单（整改方案 3.4）。
@@ -1201,7 +1203,9 @@ body.learn-sheet-open{overflow:hidden}
   </div>
 </div>
 
-<div data-page-node-id="WEzCZ4ThnonFwoedChHMAe" id="app-root">
+<div class="boot-splash" id="bootStatus" role="status" aria-live="polite">正在检查本机学习记录…</div>
+<div data-page-node-id="WEzCZ4ThnonFwoedChHMAe" id="app-root"></div>
+<template id="appShell">
 
   <!--pnid:WILYsMev8TK6gWv71w7FoW--><!-- 顶部导航 -->
   <header data-page-node-id="kA0q1ysOKCLfVUo2ldULib" class="topbar">
@@ -1527,6 +1531,7 @@ body.learn-sheet-open{overflow:hidden}
     </div>
   </aside>
 </div>
+</template>
 
 <!--pnid:c01OYmnpSZdss9270K8oIz--><!-- 数据层 -->
 <script>
@@ -27361,7 +27366,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   function paintMode() {
     const isReg = mode === "register";
     $("authSubmit").textContent = isReg ? "注册并进入" : "登录";
-    $("authSwitch").textContent = isReg ? "已有账号？登录" : "没有账号？注册";
+    $("authSwitch").textContent = isReg ? "已有账号？登录" : "有邀请码？注册 / 激活";
     $("authInviteRow").hidden = !isReg;
     $("authSub").textContent = isReg ? "创建账号后即可使用全部功能" : "请登录后继续";
     $("authSwitch").hidden = isReg ? false : !registerOpen;
@@ -27672,19 +27677,19 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     }
   }
 
+  /* 账号相关绑定：登录壳在静态 HTML 里，账号/管理员区在应用模板里。
+     应用模板只在门禁放行后挂载，所以这里按 id 逐个判空，并在挂载后再绑一次。 */
   function bind() {
-    const gate = $("authGate");
-    if (!gate) return;
-    $("authSubmit").onclick = submit;
-    $("authSwitch").onclick = () => { mode = mode === "register" ? "login" : "register"; paintMode(); };
-    $("authPass").addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
-    $("authUser").addEventListener("keydown", e => { if (e.key === "Enter") $("authPass").focus(); });
-    $("logoutBtn").onclick = logout;
-    $("admSave").onclick = saveAdminSettings;
-    const testBtn = $("llmTest");
-    if (testBtn) testBtn.onclick = () => testLlm("llm");
-    const visionTestBtn = $("visionTest");
-    if (visionTestBtn) visionTestBtn.onclick = () => testLlm("vision");
+    const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+    on("authSubmit", submit);
+    on("authSwitch", () => { mode = mode === "register" ? "login" : "register"; paintMode(); });
+    const pass = $("authPass"), user = $("authUser");
+    if (pass) pass.addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
+    if (user) user.addEventListener("keydown", e => { if (e.key === "Enter" && pass) pass.focus(); });
+    on("logoutBtn", logout);
+    on("admSave", saveAdminSettings);
+    on("llmTest", () => testLlm("llm"));
+    on("visionTest", () => testLlm("vision"));
     const styleSel = $("cfgApiStyle");
     if (styleSel) { styleSel.onchange = () => syncApiStyleUI("llm"); syncApiStyleUI("llm"); }
     const visionStyleSel = $("cfgVisionStyle");
@@ -27695,6 +27700,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 
   LD.Auth = {
     guard,
+    bindShell: bind,
     me: () => me,
     isAdmin: () => !!(me && me.is_admin),
     syncAccountUI,
@@ -27807,6 +27813,22 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     if (el) el.textContent = text;
   }
 
+  /* 应用主体在 <template id="appShell"> 里：只有确认可以进应用（门禁放行）时才挂载，
+     未登录的 DOM 里没有应用内容，登录壳之外什么都查不到。挂载幂等。 */
+  function mountAppShell() {
+    const root = document.getElementById("app-root");
+    const shell = document.getElementById("appShell");
+    if (!root || !shell) return false;
+    if (!root.childElementCount) root.appendChild(shell.content.cloneNode(true));
+    try {
+      if (LD.Auth && LD.Auth.bindShell) LD.Auth.bindShell();
+      if (LD.Auth && LD.Auth.syncAccountUI) LD.Auth.syncAccountUI();   /* 挂载后再刷一次账号区（门禁阶段元素还不存在） */
+    } catch (e) { /* 绑定失败不阻断启动 */ }
+    const splash = document.querySelector(".boot-splash");
+    if (splash) splash.remove();
+    return true;
+  }
+
   function bootApp() {
     /* 启动合并后的反馈：reload 前写入的标记在这里消费，只提示一次 */
     try {
@@ -27859,6 +27881,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     setBootStatus("恢复云端进度…");
     await restoreFromCloud();
     setBootStatus("加载离线词库与模块…");
+    mountAppShell();
     bootApp();
   });
 
