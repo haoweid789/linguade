@@ -15,6 +15,7 @@ import glob
 import json
 import base64
 import shutil
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDEX = os.path.join(ROOT, "index.html")
@@ -245,8 +246,17 @@ def copy_site():
         print("已复制站点文件：%d 个（落地页 / 诊断 / 结果 / 方法 / PWA）" % len(SITE_FILES))
 
 
+def sync_stats():
+    """站点数字的单一真源：tools/stats.json → 页面。改数字只改真源，别手改页面。"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import stats
+    changed = stats.sync()
+    print("规模数字已按 tools/stats.json 同步：%s" % (", ".join(changed) if changed else "无变化"))
+
+
 def main():
     sync_logo()
+    sync_stats()
     copy_site()
     html = read(INDEX)
     html = sync_module_scripts(html)

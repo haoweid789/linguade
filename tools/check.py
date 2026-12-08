@@ -200,6 +200,12 @@ def check():
     # 5) 落地页增补区块（写/说/拍、算法沙盘）
     check_landing(errs)
 
+    # 6) 规模数字：页面与 tools/stats.json 一致、tests 与实际收集数一致
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import stats
+    errs.extend(stats.verify_pages())
+    errs.extend(stats.verify_tests())
+
     print("模块文件 %d 个 · index 模块脚本 %d 个 · 顺序%s" % (
         len(files), len(idx), "一致" if idx == want else "不一致"))
     if errs:
