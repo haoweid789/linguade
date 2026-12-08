@@ -249,7 +249,7 @@ button:active,.btn:active,.icon-btn:active{transform:scale(.985)}
 .tag{display:inline-block;padding:2px 8px;border-radius:5px;font-size:12px;background:var(--panel-2);border:1px solid var(--line);color:var(--text-2);line-height:1.6}
 .tag-blue{background:var(--brand-soft);color:var(--brand);border-color:transparent}
 .tag-ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
-.tag-warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.tag-warn{background:var(--warn-soft);color:var(--accent-text);border-color:transparent}
 .tag-danger{background:var(--danger-soft);color:var(--danger);border-color:transparent}
 :root.dark .tag-warn{background:var(--warn-soft);color:var(--accent-text)}
 
@@ -1157,3 +1157,7 @@ body.learn-sheet-open{overflow:hidden}
   color:var(--danger);border-bottom:1px solid var(--danger);font-size:13.5px}
 .save-fail-banner[hidden]{display:none}
 #exList .er-tbl .btn{white-space:nowrap}
+
+/* 窄屏顶栏：品牌名不换行，隐藏连续天数胶囊给品牌与图标让位（2026-12-08 审计） */
+.brand-text strong{white-space:nowrap}
+@media(max-width:430px){.streak-chip{display:none}}

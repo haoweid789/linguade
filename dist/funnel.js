@@ -255,6 +255,7 @@
     if (!s.profile.levelTouched) s.profile.level = result.level;
     if (!hadDaily) s.profile.dailyMin = result.min;
     s.updatedAt = result.at;
+    try { sessionStorage.setItem("lingguang.diag.done", "1"); } catch (e) { /* 隐私模式忽略 */ }
     return writeJSON(LS_STATE, s) && diagOk;
   }
   function EXAMPLE_APP() {
@@ -432,6 +433,18 @@
   function mountQuiz(host, opts) {
     opts = opts || {};
     const compact = !!opts.compact;
+    if (!opts.session && !opts.fresh && !readSession()) {
+      let justDone = false;
+      try { justDone = sessionStorage.getItem("lingguang.diag.done") === "1"; } catch (e) {}
+      const saved = justDone ? load() : null;
+      if (saved && !saved.legacy) {
+        renderSummary(host, saved, {
+          saved: true, resultHref: opts.resultHref || "result.html",
+          summaryRadar: opts.summaryRadar, quizOpts: opts
+        });
+        return;
+      }
+    }
     const session = opts.session || ensureSession();
     const questions = questionsByIds(session.ids);
     const state = {
@@ -469,6 +482,13 @@
 
     const elStep = host.querySelector(".fq-step");
     const elBar = host.querySelector(".fq-bar i");
+    const elBarWrap = host.querySelector(".fq-bar");
+    if (elBarWrap) {
+      elBarWrap.setAttribute("role", "progressbar");
+      elBarWrap.setAttribute("aria-label", "摸底进度");
+      elBarWrap.setAttribute("aria-valuemin", "0");
+      elBarWrap.setAttribute("aria-valuemax", String(questions.length));
+    }
     const elBody = host.querySelector(".fq-body");
     const elFb = host.querySelector(".fq-fb");
     const elHint = host.querySelector(".fq-hint");
@@ -497,6 +517,7 @@
       state.locked = false;
       elStep.textContent = "摸底 " + (state.idx + 1) + "/" + questions.length;
       elBar.style.width = Math.round((state.idx + 1) / questions.length * 100) + "%";
+      if (elBarWrap) elBarWrap.setAttribute("aria-valuenow", String(state.idx + 1));
       elFb.className = "fq-fb";
       elFb.textContent = q.kind === "token" ? "点一下你认为有错的那个词。" : q.kind === "audio" ? "先听录音，再选出你听到的句子。" : "选一个你认为正确的答案。";
       elHint.textContent = q.kind === "token" ? "第一次点对才算答对；点错会提示。" : "选完立即给出解释。";
@@ -653,7 +674,8 @@
   /* ---------- 摘要（首页 / 诊断完成态） ---------- */
   function chipHTML(result) {
     const parts = [];
-    if (result.strongest) parts.push('<span class="fs-chip">最强 · ' + DIM_LABEL[result.strongest] + " 约 " + result.ability[result.strongest] + "</span>");
+    if (result.acc === 0) parts.push('<span class="fs-chip warn">本次全错 · 建议重新摸底</span>');
+    else if (result.strongest) parts.push('<span class="fs-chip">最强 · ' + DIM_LABEL[result.strongest] + " 约 " + result.ability[result.strongest] + "</span>");
     result.focus.forEach(k => {
       if (k === result.strongest) return;
       const keep = result.focusKind && result.focusKind[k] === "keep";
@@ -700,6 +722,8 @@
       host.innerHTML = "";
       const next = Object.assign({}, opts.quizOpts || {});
       next.session = null;
+      next.fresh = true;
+      try { sessionStorage.removeItem("lingguang.diag.done"); } catch (e) {}
       if (next.radarHost) next.radarHost.innerHTML = "";
       mountQuiz(host, next);
     };
@@ -737,7 +761,7 @@
     const days = planFor(result);
     return days.map(d =>
       '<div class="rp-day' + (d.today ? " today" : "") + '">' +
-      "<h4>" + d.label + (d.today ? " · 今天" : "") + "</h4>" +
+      "<h3>" + d.label + (d.today ? " · 今天" : "") + "</h3>" +
       "<ul>" + d.tasks.map(t => "<li>" + esc(t) + "</li>").join("") + "</ul>" +
       (d.note ? '<span class="min">' + esc(d.note) + "</span>" : "") +
       '<span class="min">约 ' + d.min + " 分钟</span>" +
@@ -804,7 +828,7 @@
       '  <div class="fcard"><div class="rp-radar"></div><p class="fmuted" style="text-align:center">六个维度都由本次 15 道客观题实测得出。口语和写作需要开口和动笔，摸底里不测——进入应用后可以单独加测。</p></div>' +
       "  <div>" +
       '    <div class="rp-sum">' +
-      '      <div class="box"><b>最强项</b><span>' + (result.strongest ? DIM_LABEL[result.strongest] + " · 约 " + Math.round(result.ability[result.strongest]) : "—") + "</span></div>" +
+      '      <div class="box"><b>最强项</b><span>' + (result.acc === 0 ? "暂无明显强项" : result.strongest ? DIM_LABEL[result.strongest] + " · 约 " + Math.round(result.ability[result.strongest]) : "—") + "</span></div>" +
       result.focus.map((k, i) => {
         const keep = result.focusKind && result.focusKind[k] === "keep";
         return '<div class="box"><b>' + (keep ? "建议巩固" : "建议优先") + " " + (i + 1) + '</b><span>' + DIM_LABEL[k] + " · 约 " + Math.round(result.ability[k]) + "</span></div>";
