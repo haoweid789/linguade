@@ -175,7 +175,7 @@ def test_small_text_floor_on_rendered_pages(page):
 def test_phone_touch_targets(page, browser, site_url):
     """手机形态下主要操作的可点面积不低于 40px"""
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True)
-    ctx.add_init_script("localStorage.setItem('linguade.v1', %s)" % json.dumps(json.dumps(
+    ctx.add_init_script("localStorage.setItem('lingguang.v1', %s)" % json.dumps(json.dumps(
         {"diagnosed": True, "profile": {"name": "t", "exam": "TestDaF", "level": "B1", "dailyMin": 30, "lang": "bilingual", "examDate": ""},
          "cfg": {"theme": "light", "retention": 0.9, "gamify": True}, "ability": {"vocab": 60}}, ensure_ascii=False)))
     pg = ctx.new_page()

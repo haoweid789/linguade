@@ -219,7 +219,7 @@
         const blob = new Blob(["\uFEFF" + r.md], { type: "text/markdown;charset=utf-8" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "linguade-report-" + new Date().toISOString().slice(0, 10) + ".md";
+        a.download = "lingguang-report-" + new Date().toISOString().slice(0, 10) + ".md";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         window.LD.UI.toast("报告已导出到下载目录（并作为下次对比基线）", "ok");

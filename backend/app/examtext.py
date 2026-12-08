@@ -22,7 +22,7 @@ _DEFAULT_DIR = pathlib.Path(__file__).resolve().parents[1] / "data" / "exam-text
 
 
 def _root() -> pathlib.Path:
-    """题目文本根目录；可用 LINGUADE_EXAM_TEXT_DIR 覆盖（挂卷时用）。"""
+    """题目文本根目录；可用 LINGUANG_EXAM_TEXT_DIR 覆盖（挂卷时用）。"""
     override = getattr(settings, "exam_text_dir", "") or ""
     return pathlib.Path(override) if override else _DEFAULT_DIR
 

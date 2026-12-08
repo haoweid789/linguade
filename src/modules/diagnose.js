@@ -105,7 +105,7 @@
     const focus = Object.keys(byAb).map(k => ({ k, acc: byAb[k].ok / byAb[k].n })).sort((a, b) => a.acc - b.acc).slice(0, 2)
       .map(x => ({ vocab: "词汇", grammar: "语法", reading: "阅读" })[x.k]);
     const min = acc >= 70 ? 45 : acc >= 50 ? 35 : 25;
-    localStorage.setItem("linguade.diag", JSON.stringify({ level, acc, min, focus, t: Date.now() }));
+    localStorage.setItem("lingguang.diag", JSON.stringify({ level, acc, min, focus, t: Date.now() }));
     /* 用户手动设过起点（设置页/结果页）时，复测只更新能力画像，不把 C1 改回 B1 */
     const prevLevel = S().profile.level;
     const keepLevel = !!S().profile.levelTouched && prevLevel && prevLevel !== level;
@@ -211,7 +211,7 @@
       ctx.go("vocab");
     };
     host.querySelector("#toPlan").onclick = () => {
-      try { sessionStorage.setItem("linguade.planFocus", window.LD.Store.dayKey()); } catch (e) { }
+      try { sessionStorage.setItem("lingguang.planFocus", window.LD.Store.dayKey()); } catch (e) { }
       ctx.go("plan");
     };
     host.querySelectorAll("[data-diag-go]").forEach(b => b.onclick = () => ctx.go(b.dataset.diagGo));

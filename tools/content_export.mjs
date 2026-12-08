@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* LinguaDE · B1 内容导出：src/data/lexicon-*.js → content/lexicon/words.yaml + _manifest.json
+/* Lingguang · B1 内容导出：src/data/lexicon-*.js → content/lexicon/words.yaml + _manifest.json
  * 用 vm 执行取真数组（例句含逗号/引号，禁止正则切分）。
  * 用法：node tools/content_export.mjs [--check]
  *   --check 只比对 manifest 与现有 words.yaml 是否一致（不写文件），CI 用。 */
@@ -66,7 +66,7 @@ function yq(s) {
 }
 
 function toYaml(words) {
-  const lines = ["# LinguaDE 词库 · B1 导出（勿手改；改源 lexicon-*.js 后重跑 tools/content_export.mjs）", "words:"];
+  const lines = ["# Lingguang 词库 · B1 导出（勿手改；改源 lexicon-*.js 后重跑 tools/content_export.mjs）", "words:"];
   let lastSrc = null;
   for (const w of words) {
     if (w.src !== lastSrc) {

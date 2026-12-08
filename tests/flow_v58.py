@@ -11,7 +11,7 @@
   3. 保存时把 5 个字段与 Key 一并提交到 PUT /api/admin/settings
   4. Key 只以掩码回显；留空不覆盖已存 Key
   5. 「检测连接（含图片）」打 /api/admin/vision-test，成功/失败都能正确显示
-  6. 拍照批改的无通道提示指向管理端视觉模型（含 LINGUADE_VISION_*）
+  6. 拍照批改的无通道提示指向管理端视觉模型（含 LINGUANG_VISION_*）
   7. 健康检查带 vision 时，拍照批改页徽标显示「后端视觉大模型已就绪」
 """
 import json
@@ -190,7 +190,7 @@ def test_detect_button_does_not_touch_text_channel(page):
 
 
 def test_no_channel_hint_points_to_admin_vision(page):
-    """6. 无通道提示指向管理端视觉模型 + LINGUADE_VISION_*"""
+    """6. 无通道提示指向管理端视觉模型 + LINGUANG_VISION_*"""
     page.evaluate("""() => {
       const B = window.LD.Backend;
       B.visionState = () => 'off';
@@ -198,7 +198,7 @@ def test_no_channel_hint_points_to_admin_vision(page):
     }""")
     goto(page, "ocrgrade", wait=400)
     txt = page.evaluate("() => document.getElementById('view').innerText")
-    assert "视觉模型" in txt and "LINGUADE_VISION_BASE_URL" in txt, txt[:400]
+    assert "视觉模型" in txt and "LINGUANG_VISION_BASE_URL" in txt, txt[:400]
     assert "文本模型（deepseek-chat 等）不能看图" in txt, "应明确说明纯文本模型无法承担图片识别"
 
 

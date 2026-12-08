@@ -1,4 +1,4 @@
-/* LinguaDE 词库 Part 6 · B2 进阶：学术语言 / 社会与经济 / 校园进阶 / 留学事务深化
+/* Lingguang 词库 Part 6 · B2 进阶：学术语言 / 社会与经济 / 校园进阶 / 留学事务深化
    字段顺序: [德语, 冠词, 中文, 词性, 等级, 德文例句, 中文例句]
    TestDaF 阅读与听力大量使用 Wissenschaftssprache（学术用语），本册按主题分组补齐。 */
 window.LD_LEX = (window.LD_LEX || []).concat([

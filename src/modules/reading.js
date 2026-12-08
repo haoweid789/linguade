@@ -7,7 +7,7 @@
    全部短文围绕留德真实场景（注册 / 租房 / 费用 / 医保 / 打工），配中文译文与逐题解析。 */
 (function () {
   const S = () => window.LD.Store.s, E = () => window.LD.Engine;
-  const PARSE_KEY = "linguade.paraParse.v1";
+  const PARSE_KEY = "lingguang.paraParse.v1";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const toast = (m, t) => { if (window.LD.UI && window.LD.UI.toast) window.LD.UI.toast(m, t); };
 

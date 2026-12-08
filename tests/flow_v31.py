@@ -22,7 +22,7 @@ def _boot(pg):
 
 def test_mobile_first_task_above_bottom_nav_and_learn_sheet(browser, site_url):
     ctx = browser.new_context(viewport={"width": 390, "height": 844})
-    ctx.add_init_script("localStorage.setItem('linguade.v1', %s)" % json.dumps(json.dumps(SEED)))
+    ctx.add_init_script("localStorage.setItem('lingguang.v1', %s)" % json.dumps(json.dumps(SEED)))
     pg = ctx.new_page()
     pg.goto(site_url + "/index.html")
     _boot(pg)
@@ -63,7 +63,7 @@ def test_vocab_task_resumes_after_leaving(page):
     page.locator("#homeFirstWeek [data-fw-go]").first.click()
     page.wait_for_timeout(450)
     assert "已学 2" in page.locator("#leftHint").inner_text(), "离开后重进应恢复上次进度"
-    run = page.evaluate("() => JSON.parse(localStorage.getItem('linguade.taskRun.v1') || '{}')")
+    run = page.evaluate("() => JSON.parse(localStorage.getItem('lingguang.taskRun.v1') || '{}')")
     assert run and run["progress"] >= 2 and run["data"]["vocab"]["idx"] == 2
     page.locator("#exitTask").click()
     page.wait_for_timeout(200)
@@ -118,7 +118,7 @@ def test_merge_newer_cloud_plan_done_and_first_week(page):
 def test_speech_duplicate_sentence_does_not_add_progress(page):
     page.evaluate("""() => {
       const day = window.LD.Engine.todayPlan().entry;
-      sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+      sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
         taskId: 'test-speech-unique', date: day.date, route: 'speech',
         text: '跟读评分 2 句', min: 10, returnTo: 'home'
       }));
@@ -173,7 +173,7 @@ def test_chat_history_report_cannot_complete_current_task(page):
       }];
       window.LD.Store.save();
       const day = window.LD.Engine.todayPlan().entry;
-      sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+      sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
         taskId: 'test-chat-history', date: day.date, route: 'chat',
         text: '德语对话室 1 次（至少 3 轮对话）', min: 8, returnTo: 'home'
       }));
@@ -218,7 +218,7 @@ def test_plan_task_return_restores_today_focus(page):
 def test_listening_task_locks_mode_and_caps_items(page):
     page.evaluate("""() => {
       const day = window.LD.Engine.todayPlan().entry;
-      sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+      sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
         taskId: 'test-listening-lock', date: day.date, route: 'listening',
         text: '影子跟读 1 组（10 句）', min: 10, returnTo: 'home'
       }));
@@ -236,7 +236,7 @@ def test_listening_task_locks_mode_and_caps_items(page):
 def test_writing_task_shows_receipt_after_submit(page):
     page.evaluate("""() => {
       const day = window.LD.Engine.todayPlan().entry;
-      sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+      sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
         taskId: 'test-writing', date: day.date, route: 'writing',
         text: '主题写作 150 词', min: 12, returnTo: 'home'
       }));
@@ -258,7 +258,7 @@ def test_writing_task_shows_receipt_after_submit(page):
 def test_grammar_task_reaches_receipt_after_eight_sentences(page):
     page.evaluate("""() => {
       const day = window.LD.Engine.todayPlan().entry;
-      sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+      sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
         taskId: 'test-grammar', date: day.date, route: 'grammar',
         text: '句法纠错 8 句', min: 8, returnTo: 'home'
       }));
@@ -277,7 +277,7 @@ def test_grammar_task_reaches_receipt_after_eight_sentences(page):
 def test_reading_and_listening_task_resume(page):
     page.evaluate("""() => {
       const day = window.LD.Engine.todayPlan().entry;
-      sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+      sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
         taskId: 'test-reading-resume', date: day.date, route: 'reading',
         text: '阅读理解 1 篇（限时）', min: 10, returnTo: 'home'
       }));
@@ -296,7 +296,7 @@ def test_reading_and_listening_task_resume(page):
 
     page.evaluate("""() => {
       const day = window.LD.Engine.todayPlan().entry;
-      sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+      sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
         taskId: 'test-listening-resume', date: day.date, route: 'listening',
         text: '听音选义 2 题', min: 8, returnTo: 'home'
       }));
@@ -328,13 +328,13 @@ def test_chat_current_report_can_confirm_but_old_one_cannot(page):
       s.chatReports = [rep];
       window.LD.Store.save();
       const day = window.LD.Engine.todayPlan().entry;
-      localStorage.setItem('linguade.taskRun.v1', JSON.stringify({
+      localStorage.setItem('lingguang.taskRun.v1', JSON.stringify({
         taskId: 'test-chat-current', date: day.date, route: 'chat',
         text: '德语对话室 1 次（至少 3 轮对话）', min: 8, returnTo: 'home',
         attemptId: 'a-chat', target: 3, progress: 3, evidence: ['对话报告'],
         status: 'active', data: { chat: { sessionId: 'sess-current', reportId: 'rep-current' } }
       }));
-      sessionStorage.removeItem('linguade.taskContext');
+      sessionStorage.removeItem('lingguang.taskContext');
       window.LD.router.go('chat');
     }""")
     page.wait_for_timeout(400)
@@ -342,9 +342,9 @@ def test_chat_current_report_can_confirm_but_old_one_cannot(page):
     page.wait_for_timeout(250)
     assert page.locator("[data-fw-confirm]").count() == 1, "当前会话报告应能确认任务"
     page.evaluate("""() => {
-      const run = JSON.parse(localStorage.getItem('linguade.taskRun.v1'));
+      const run = JSON.parse(localStorage.getItem('lingguang.taskRun.v1'));
       run.data.chat.reportId = 'another-report';
-      localStorage.setItem('linguade.taskRun.v1', JSON.stringify(run));
+      localStorage.setItem('lingguang.taskRun.v1', JSON.stringify(run));
     }""")
     page.locator('[data-view-rep="rep-current"]').click()
     page.wait_for_timeout(250)

@@ -1,4 +1,4 @@
-/* LinguaDE 词库 Part 8 · 自建 B2 / C1 / C2 + 专业词汇（100 条）
+/* Lingguang 词库 Part 8 · 自建 B2 / C1 / C2 + 专业词汇（100 条）
    说明：选词参考公开德语词表与学科词汇页；中文释义、例句均为本项目自写，不复制受版权保护的词表内容。
    领域：Informatik / Maschinenbau / BWL / Medizin / Jura / Umwelt / Elektrotechnik / Architektur。 */
 window.LD_LEX = (window.LD_LEX || []).concat([

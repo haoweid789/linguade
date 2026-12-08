@@ -1,9 +1,10 @@
-"""LinguaDE 构建脚本
+"""Lingguang 构建脚本
 
 1) 同步 index.html 的模块脚本段：扫描 src/modules/*.js，按模块自带的 order 排序自动生成
    （因此新增模块只需写一个模块文件，脚本引用与排序全自动）
-2) 把多文件前端内联为单文件 dist/index.html（零外部请求，可 file:// 离线打开）
-3) 校验产物不含任何外部资源引用
+2) 从 Logo 唯一真源 site/assets/logo.svg 生成全部派生图标（深色描边版 / PWA 图标 / deploy 副本）
+3) 把多文件前端内联为单文件 dist/index.html（零外部请求，可 file:// 离线打开；Logo 内联为 data: URI）
+4) 校验产物不含任何外部资源引用
 
 用法：python tools/build.py
 """
@@ -13,11 +14,24 @@ import io
 import glob
 import json
 import base64
+import shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDEX = os.path.join(ROOT, "index.html")
 DIST = os.path.join(ROOT, "dist", "index.html")
 MOD_DIR = os.path.join(ROOT, "src", "modules")
+SITE = os.path.join(ROOT, "site")
+SITE_FILES = ["landing.html", "diagnostic.html", "result.html", "methodology.html",
+              "funnel.js", "funnel.css", "manifest.webmanifest", "robots.txt",
+              "sitemap.xml", "icon.svg", "icon-maskable.svg", "funnel-pool.js",
+              "assets/logo.svg", "assets/logo-on-dark.svg", "assets/sandbox-curves.svg",
+              "assets/apple-touch-icon.png", "404.html", "og-image.png"]
+
+# Logo 唯一真源（规范见 README「Logo 规范」）：其余图标文件都由 logo_derivatives() 生成，不手写
+LOGO_SRC = os.path.join(SITE, "assets", "logo.svg")
+LOGO_RECT = '<rect width="64" height="64" rx="14" fill="#2C3A55"/>'
+LOGO_RECT_ON_DARK = ('<rect x="1" y="1" width="62" height="62" rx="13" fill="#2C3A55" '
+                     'stroke="#E8ECF4" stroke-width="2"/>')
 
 # 单文件体积红线（v5 排印三栈 +121KB 后仍须留有余量）
 # 3.23 已将 2.6MB 废止：SW 外壳缓存上线后，回访用户不再重复下载，
@@ -156,9 +170,87 @@ def inject_content_packs(html):
     return PACK_BLOCK.sub(lambda m: m.group(1) + block + m.group(3), html)
 
 
+def logo_derivatives():
+    """由 Logo 真源推导全部派生文件：{相对工程根的路径: 内容}。check.py 用同一函数做一致性校验。
+
+    - logo-on-dark.svg：深色背景用的浅色描边版（方块内缩 1 个单位，描边不被画布裁掉）
+    - icon.svg：PWA 图标，与真源同内容
+    - icon-maskable.svg：满幅底色 + 图形缩到 70%，金点仍在右上且落在 maskable 安全区内
+    - deploy/ 下两份副本：Dockerfile.frontend 会用它们覆盖 dist 同名文件，必须同源
+    """
+    src = read(LOGO_SRC)
+    if LOGO_RECT not in src:
+        raise SystemExit("site/assets/logo.svg 缺少规范底块：" + LOGO_RECT)
+    inner = "\n".join(l for l in src.splitlines()
+                      if l.strip().startswith(("<text", "<circle")))
+    maskable = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">\n'
+                '  <rect width="64" height="64" fill="#2C3A55"/>\n'
+                '  <g transform="translate(9.6 9.6) scale(0.7)">\n' + inner + '\n  </g>\n</svg>\n')
+    return {
+        "site/assets/logo-on-dark.svg": src.replace(LOGO_RECT, LOGO_RECT_ON_DARK),
+        "site/icon.svg": src,
+        "site/icon-maskable.svg": maskable,
+        "deploy/icon.svg": src,
+        "deploy/icon-maskable.svg": maskable,
+    }
+
+
+def sync_logo():
+    """把 Logo 派生文件写回 site/ 与 deploy/（幂等：内容一致则不动文件）。"""
+    changed = []
+    for rel, content in logo_derivatives().items():
+        path = os.path.join(ROOT, *rel.split("/"))
+        if os.path.exists(path) and read(path) == content:
+            continue
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        write(path, content)
+        changed.append(rel)
+    if changed:
+        print("已由 Logo 真源重新生成：" + ", ".join(changed))
+
+
+def data_uri_svg(rel):
+    with open(os.path.join(ROOT, *rel.split("/")), "rb") as f:
+        raw = f.read().replace(b"\r\n", b"\n")
+    return "data:image/svg+xml;base64," + base64.b64encode(raw).decode("ascii")
+
+
+SITE_SVG_REF = re.compile(r'\b(src|href)="(site/[\w./-]+\.svg)"')
+SITE_PAGE_REF = re.compile(r'\bhref="site/([\w.-]+\.html(?:#[\w-]*)?)"')
+
+
+def inline_site_refs(html):
+    """index.html 源码里对 site/ 的引用，在单文件产物中的两种处理：
+    - Logo 等 svg（favicon / <img>）内联成 data: URI，保住 file:// 零外部请求；
+    - 指向漏斗页的链接改写成同目录文件名（dist 里 index.html 与漏斗页平级）。"""
+    html = SITE_SVG_REF.sub(lambda m: '%s="%s"' % (m.group(1), data_uri_svg(m.group(2))), html)
+    return SITE_PAGE_REF.sub(lambda m: 'href="%s"' % m.group(1), html)
+
+
+def copy_site():
+    """把落地页 / 诊断漏斗 / PWA 外壳文件复制到 dist 根（与 index.html 同目录）。"""
+    os.makedirs(os.path.join(ROOT, "dist"), exist_ok=True)
+    missing = []
+    for name in SITE_FILES:
+        src = os.path.join(SITE, *name.split("/"))
+        if not os.path.exists(src):
+            missing.append(name)
+            continue
+        dst = os.path.join(ROOT, "dist", *name.split("/"))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy2(src, dst)
+    if missing:
+        print("警告：site 文件缺失 ->", ", ".join(missing))
+    else:
+        print("已复制站点文件：%d 个（落地页 / 诊断 / 结果 / 方法 / PWA）" % len(SITE_FILES))
+
+
 def main():
+    sync_logo()
+    copy_site()
     html = read(INDEX)
     html = sync_module_scripts(html)
+    html = inline_site_refs(html)
 
     # 兼容带任意属性（如 data-page-node-id）的 link / script 标签
     html = re.sub(r'<link\b[^>]*\bhref="([^"]+\.css)"[^>]*>', inline_css, html)

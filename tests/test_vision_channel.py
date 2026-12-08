@@ -15,21 +15,21 @@ import pathlib
 import sys
 import tempfile
 
-_DB = pathlib.Path(tempfile.gettempdir()) / "linguade_vision_test.db"
+_DB = pathlib.Path(tempfile.gettempdir()) / "lingguang_vision_test.db"
 if _DB.exists():
     _DB.unlink()
-os.environ["LINGUADE_DATABASE_URL"] = "sqlite+aiosqlite:///" + _DB.as_posix()
-os.environ["LINGUADE_INVITE_CODE"] = "test-invite"
-os.environ["LINGUADE_ADMIN_USER"] = "owner"
-for _k in ("LINGUADE_LLM_BASE_URL", "LINGUADE_LLM_API_KEY",
-           "LINGUADE_VISION_BASE_URL", "LINGUADE_VISION_API_KEY", "LINGUADE_VISION_MODEL"):
+os.environ["LINGUANG_DATABASE_URL"] = "sqlite+aiosqlite:///" + _DB.as_posix()
+os.environ["LINGUANG_INVITE_CODE"] = "test-invite"
+os.environ["LINGUANG_ADMIN_USER"] = "owner"
+for _k in ("LINGUANG_LLM_BASE_URL", "LINGUANG_LLM_API_KEY",
+           "LINGUANG_VISION_BASE_URL", "LINGUANG_VISION_API_KEY", "LINGUANG_VISION_MODEL"):
     os.environ.pop(_k, None)
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "backend"))
 
 from app.config import settings  # noqa: E402
 
-settings.database_url = os.environ["LINGUADE_DATABASE_URL"]
+settings.database_url = os.environ["LINGUANG_DATABASE_URL"]
 settings.invite_code = "test-invite"
 settings.admin_user = "owner"
 settings.llm_base_url = "https://text.example.com/v1"
@@ -211,7 +211,7 @@ def test_ocr_without_any_channel_gives_actionable_error(monkeypatch):
         raise AssertionError("应当抛错")
     except RuntimeError as e:
         msg = str(e)
-        assert "LINGUADE_VISION_BASE_URL" in msg, msg
+        assert "LINGUANG_VISION_BASE_URL" in msg, msg
         assert "视觉模型" in msg, msg
 
 

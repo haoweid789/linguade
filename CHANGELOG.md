@@ -1,5 +1,73 @@
 # CHANGELOG
 
+## [未发布] — 线上审计修复（2026-12-08）
+
+来源：2026-12-08 对线上 `https://deutschweg.asia`（提交 `d54e7a0`）的功能/交互/响应式/视觉/性能/可访问性/兼容/SEO 全面审计；SPEC 与自检记录在工作区 `docs/Spec/2026-12-08-审计修复/`。
+
+- 落地页暗色模式：硬编码浅色底改设计令牌，暗色下导航与正文恢复可读；粘性导航补 `color-mix` 纯色回退。
+- 漏斗四页补 `<!DOCTYPE html>`，消除 Firefox/Chromium 怪异模式；新增自定义 404 页。
+- 雷达容器预留比例、结果容器预留高度、统计数字等宽，降低 CLS；nginx 对静态资源设 1 小时缓存（HTML / sw.js / manifest 仍不缓存）。
+- 可访问性：设置抽屉 6 个控件补 `for` 关联；登录错误提示 `role=alert`；修复重复 `id="authInvite"`；诊断进度条补 `progressbar` 语义；小字号与状态标签对比度修正。
+- 交互：诊断完成后刷新显示「上次摸底」摘要（重新摸底强制新题）；正确率 0% 不再显示「最强项」；计划标题层级修正。
+- 应用主题默认跟随系统；窄屏顶栏品牌不再换行；语音包提示改为跨平台。
+- SEO/分享：补 apple-touch-icon 与 EducationalOrganization 结构化数据；诊断/方法页补 canonical/OG，结果页 `noindex`。
+- `deploy/sw.js` 缓存名 `v58` → `v59`，预缓存 iOS 图标。
+
+## [未发布] — 线上巡检修复（2026-12-08）
+
+来源：2026-12-08 对线上 `https://deutschweg.asia`（提交 `3d801fa`）的巡检；SPEC 与自检记录在工作区 `docs/Spec/2026-12-08-线上巡检修复/`。
+
+- 结果页雷达图「建议优先 / 建议巩固」由轴内文字改为图下方图例，并给焦点轴标签上色，消除与坐标轴名称、「对/总」计数的重叠（桌面与手机）。
+- 语法纠错页输入示例改为正确句 `Ich bin gestern ins Kino gegangen.`（原示例 habe…gegangen 语法错误）。
+- 结果页维度列表名称列加宽，「动词与时态」不再折行。
+- 登录门禁主按钮改为实心主色，主操作突出。
+- 摸底内嵌结果补「加入等待名单」直达入口（访客可见）。
+- 落地 / 诊断 / 结果 / 方法四页补 `rel="manifest"` 链接。
+- 落地页补 `@media print` 兜底，打印 / 整页导出不再出现空白区块。
+- 两处文案微调（「还没决定注册？」「可在应用内直接调整起点」）。
+- `deploy/sw.js` 缓存名 `v56` → `v57`。
+
+### 收尾（2026-12-08）：落地页增补 · 题池机器复核 · 文档口径
+
+- 落地页新增「写 / 说 / 拍」区块：写（错误归因到具体规则）、说（音素对齐指出具体音）、拍（手写拍照转录进错题本），并写明说与拍依赖后端、离线时明确提示不可用。
+- 落地页新增「算法沙盘」区块：四套调度器同数据对比 + 60 天四曲线图。曲线与数字由 `tools/sandbox_curves.mjs` 直接调用 `src/engine.js` 的 `sandboxSim`（种子 42 · 60 天 · 每天 5 词）生成，`tools/check.py` 校验数字与「曲线过期」，`tests/flow_v77.py` 复核；方法页同步改为「实测输出，由构建校验守住」。
+- 题池 56 题机器复核：`vb-b1-2` 原题面下 Können 与 Könnten 都成立 → 题面加「第二虚拟式」限定；5 道听力题署名从 Tatoeba 用户名改为录音里的朗读者真名（与 `content-pack-audio.json` 的 `audioBy` 一致）；`vb-a1-2` 讲解措辞修正。新增 `tests/test_funnel_pool.py`（结构 / 分层配额 / 听力署名 / 改编保真），结论见 `题池复核结论-2026-12-08.md`。
+- 站点与 README 的测试计数按 `pytest --collect-only` 实测更新为 **660** 项。
+
+## [未发布] — 灵光整改方案落地（2026-12-07）
+
+来源：《灵光 Lingguang 整改方案》；SPEC、自检记录、题池审阅清单与 80 段录音署名清单在工作区 `docs/Spec/2026-12-07-灵光整改方案落地/`。已合并 master（`3d801fa`）并于 2026-12-08 部署上线；同日收尾改动（落地页两处增补、题池机器复核、测试计数同步）已合并 master（`d54e7a0`）并于 2026-12-08 部署（SW v58）。
+
+### 品牌与文案（第一段）
+
+- 品牌名统一为「灵光 Lingguang」（中文在前）：五个页面标题、og 元信息、导航与登录门禁、启动提示、PWA manifest、应用内「关于」；产品定位语去掉「陪伴」。存储键、Cookie、环境变量不变。
+- Logo 收敛为唯一真源 `site/assets/logo.svg`（金点右上，`#C9A05A`）：页面不再内联手写；PWA 图标与深色描边版由 `tools/build.py` 派生，`tools/check.py` 校验；单文件版内联为 data: URI。
+- 新增社交分享图 `site/og-image.png`（`tools/og_image.py` 生成；此前 `og:image` 指向的文件在仓库里不存在）。
+- 删除全部定价 / 商业化表述（落地页 3 处、方法页 1 处、结果页 1 处），落地页 footer 补域名说明与 Beta 状态说明。
+- 登录态条件渲染：漏斗四页在已登录时不再出现「登录 / 注册 / 已有账号」；会话失效时回退访客态。应用内「退出登录」改为「退出账号」。
+
+### 等待名单（第二段）
+
+- 结果页新增等待名单区块：已登录只显示「进入 7 天计划」，访客可留邮箱，成功 / 重复 / 失败三态齐全；本机只存退订凭证 `lingguang.waitlist`，不存邮箱。
+- 后端新增 `waitlist` 表与 5 个接口（登记、退订、退订确认页、管理员导出 JSON/CSV、管理员按行删除）；公开路径、不读会话 Cookie、表里没有 open_id / IP / 学习数据；限速 10 分钟 5 次，名单上限 20,000。
+- 无后端形态（file://、纯静态托管、旧后端）降级为说明，不出现点了就报错的表单。
+- 登录门禁补产品说明与「做一遍起点摸底 →」返回通道；应用管理员区可导出等待名单 CSV；方法页第五节新增等待名单条目。
+
+### 六维重构（第三段）
+
+- 六维改为词汇 / 格与冠词 / 动词与时态 / 语序 / 阅读 / 听力，15 题 3/3/3/2/2/2，全部客观题实测，雷达图不再出现「待测」。
+- 新增 56 题题池 `site/funnel-pool.js`（每维每难度 ≥3 题），分层随机 + 种子；`lingguang.diag.session` 支持刷新续答；二次摸底换种子并排除上次题目。
+- 计分改为按题数：维度仍用 `(对+1)/(题数+2)` 先验收缩，总正确率 = 答对 / 15；等级阈值 80/60 不变。
+- 雷达图：六轴新名称、每轴「对/总」、最低两维标「建议优先 / 建议巩固」；旧四维结果给「画像已升级为六维」提示而不是残缺雷达。
+- 14 处连带文案同步（落地页、诊断页、结果页、方法页）。
+
+### 录音署名与许可（第四段）
+
+- `tools/fetch_audio.py` 之前把**句子文本**的作者与许可写进 `audioBy / audioLicense`；现改为以 mp3 的 ID3 朗读者 + Tatoeba 贡献者页核实的录音许可为准（新模块 `tools/audio_licenses.py`）。
+- `dist/content-pack-audio.json` 重写：80 段全留，逐条标注 `audioBy / audioByUser / audioLicense / audioLicenseEvidence / nonCommercial / audioSourceUrl`；其中 49 段 CC BY-NC 4.0（仅限非商业使用）、31 段 CC BY 4.0。
+- 应用内内容包导入红线同步：ND 一律拒绝；NC 仅在清单显式 `nonCommercial=true` 时允许，且只本地播放、不生成在线音源地址。
+- `tools/fetch_audio.py --relabel` 可按现有 mp3 重写清单；`tools/test_content.py` 的授权红线同步；落地页 / 方法页「80 段录音」表述改为「CC BY / CC BY-NC，逐条署名」。
+
 ## [3.35.0] — 比赛升级收口
 
 来源：2026-11-30 至 12-01 分波完成的比赛升级统一收口。本次只对齐事实与注释，不改运行行为。
@@ -716,7 +784,7 @@
 ## [3.22.1] — HTTPS 上线与安全收口
 
 ### 运维
-- **HTTPS 上线**：`https://<演示服务器IP>` 使用 Let's Encrypt short-lived（160h）IP 证书（SAN=<演示服务器IP>，到期 2026-11-13 13:18 CST）；80 端口仅保留 ACME 挑战并 301 到 HTTPS，443 承载应用与 `/api` 反代，安全头（CSP/nosniff/Referrer-Policy/X-Frame-Options）在 HTTPS 侧同样生效。
+- **HTTPS 上线**：`https://YOUR_SERVER_IP` 使用 Let's Encrypt short-lived（160h）IP 证书（SAN=YOUR_SERVER_IP，到期 2026-11-13 13:18 CST）；80 端口仅保留 ACME 挑战并 301 到 HTTPS，443 承载应用与 `/api` 反代，安全头（CSP/nosniff/Referrer-Policy/X-Frame-Options）在 HTTPS 侧同样生效。
 - **修复 ACME 404 根因**：compose 原先把整个 `deploy/webroot` 挂到容器的 `acme-challenge` 目录，多套一层 `.well-known`，lego 无法读取挑战文件；改为直接挂载 `webroot/.well-known/acme-challenge`，签发一次通过。
 - **续期**：新增 `deploy/renew-cert.sh` + `deploy/install-cert.sh`，root cron 每 6 小时跑 `lego run --renew-days 2`，续期成功后复制证书并重建 frontend；`docs/ops-certificate.md` 按实际命令与限制重写（lego v5.6.0 没有 `renew` 子命令，原文档命令无效）。
 - **Secure Cookie**：新增 `LINGUADE_COOKIE_SECURE`（默认 0，HTTPS 部署置 1）；线上登录 Cookie 已带 `HttpOnly; SameSite=lax; Secure`。
@@ -1112,7 +1180,7 @@
 - `build.py` 2,286 KB 零外链；`check.py` / `smoke.mjs` 19 模块 / `test_content.py` 词库红线全绿；`pytest tests` **137 项全绿**。
 - `flow_v22.py` 词库用例改成硬断言：`withEx == add`、`exNoZh == 0`、`exTooShort == 0`，并锁定 `abfahren`（句末前缀句）、`Matura`（人工句）、`willen`/`polnisch`（覆盖表）。
 - 真实浏览器：`dist/index.html` 词卡渲染 `Matura → Nach der Matura hat sie ein Jahr in Berlin gearbeitet. / 高中毕业考试后她在柏林工作了一年。`，页面无「暂无可靠例句」占位。
-- 已上线 <演示服务器IP>（备份 `dist/index.html.bak-20261103-132441`，SHA-256 与本地一致，gzip 892,017 B，`sw.js` → `linguade-v6`，`/api/health` ok）；演示账号只读验收同上，0 控制台错误。
+- 已上线 YOUR_SERVER_IP（备份 `dist/index.html.bak-20261103-132441`，SHA-256 与本地一致，gzip 892,017 B，`sw.js` → `linguade-v6`，`/api/health` ok）；演示账号只读验收同上，0 控制台错误。
 
 ### 边界
 - 全局句库那 45 条仍可能串味（`Gruß` 曾经拿到动词命令式句），已逐条复核并把不合适的转成人工例句；后续再扩这一层仍要人工过一遍。

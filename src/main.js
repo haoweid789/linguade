@@ -1,4 +1,4 @@
-/* LinguaDE · 应用启动器
+/* Lingguang · 应用启动器
  * 只负责「绑定外壳 + 订阅事件 + 渲染导航 + 进入初始路由」。
  * 路由与导航见 core/router.js，UI 见 core/ui.js，事件见 core/bus.js，模块清单元数据见 core/manifest.js。
  */
@@ -57,8 +57,8 @@
       try {
         const s = LD.Store.s;
         const fresh = !s.diagnosed && !(s.log || []).length;
-        if (!fresh && !localStorage.getItem("linguade.acct")) return resolve();
-        if (!fresh && sessionStorage.getItem("linguade.cloudMerged")) return resolve();
+        if (!fresh && !localStorage.getItem("lingguang.acct")) return resolve();
+        if (!fresh && sessionStorage.getItem("lingguang.cloudMerged")) return resolve();
         const doPull = () => {
           if (!LD.Backend || !LD.Backend.ready()) return resolve();
           if (fresh) {
@@ -73,7 +73,7 @@
           LD.Store.sync().then(r => {
             const m = (r && r.merge) || { added: 0, updated: 0 };
             if (m.added || m.updated) {
-              try { sessionStorage.setItem("linguade.cloudMerged", m.added + "/" + m.updated); } catch (e) { }
+              try { sessionStorage.setItem("lingguang.cloudMerged", m.added + "/" + m.updated); } catch (e) { }
               location.reload();          // bootApp 之前刷新，合并结果首屏即生效
               return;
             }
@@ -99,14 +99,15 @@
   function bootApp() {
     /* 启动合并后的反馈：reload 前写入的标记在这里消费，只提示一次 */
     try {
-      const merged = sessionStorage.getItem("linguade.cloudMerged");
+      const merged = sessionStorage.getItem("lingguang.cloudMerged");
       if (merged) {
-        sessionStorage.removeItem("linguade.cloudMerged");
+        sessionStorage.removeItem("lingguang.cloudMerged");
         const parts = merged.split("/");
         LD.UI.toast(`已同步云端进度（新增 ${parts[0]} 条 · 更新 ${parts[1]} 条）`, "ok");
       }
     } catch (e) { /* sessionStorage 不可用时静默 */ }
-    if (LD.Store.s.cfg.theme === "dark") document.documentElement.classList.add("dark");
+    const autoDark = (() => { try { return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); } catch (e) { return false; } })();
+    if (LD.Store.s.cfg.theme === "dark" || (LD.Store.s.cfg.theme === "auto" && autoDark)) document.documentElement.classList.add("dark");
 
     /* 后端就绪探测：后台跑一次并缓存；失败不影响任何功能（上层按离线口径展示） */
     try {
@@ -122,7 +123,7 @@
 
     const check = LD.validateModules();
     if (check.noRender.length || check.noGroup.length || check.noOrder.length) {
-      console.warn("[LinguaDE] 模块注册不完整：", check);
+      console.warn("[Lingguang] 模块注册不完整：", check);
     }
 
     LD.router.renderNav();   // 导航由注册表 + 清单渲染
@@ -140,7 +141,7 @@
   }
 
   window.addEventListener("DOMContentLoaded", async () => {
-    setBootStatus("检查本机学习记录…");
+    setBootStatus("正在检查本机学习记录…");
     if (LD.Store.hydrate) await LD.Store.hydrate();
     // 部署形态需登录；file:// 单文件版与纯静态托管由 guard 直接放行
     const ok = LD.Auth ? await LD.Auth.guard() : true;
@@ -183,7 +184,7 @@
       const due = LD.Engine.dueCount();
       if (due <= 0 || Date.now() - lastNotifyAt < 2 * 3600000) return;
       lastNotifyAt = Date.now();
-      new Notification("LinguaDE 复习提醒", {
+      new Notification("灵光 · 复习提醒", {
         body: `你有 ${due} 个词条到期待复习，花 5 分钟清掉最危险的一批。`,
         icon: "icon.svg"
       });

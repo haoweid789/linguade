@@ -1,4 +1,4 @@
-/* LinguaDE 词库 Part 10 · 考试词汇 A1–C2（3906 条）
+/* Lingguang 词库 Part 10 · 考试词汇 A1–C2（3906 条）
    来源：Goethe-Zertifikat A1/A2/B1 词表（DWDS 机器可读整理版）
         + 频率派生 B2/C1/C2（Tatoeba 语料词频，非官方 CEFR 认定）
         + kaikki.org / Wiktionary German（CC BY-SA 3.0）词形与英文释义

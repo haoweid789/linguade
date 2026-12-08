@@ -114,6 +114,9 @@
       submitToken++;
       submitState = "idle";
       const render = renderToken;
+      const visionLabel = (window.LD.Backend && LD.Backend.visionLabel)
+        ? LD.Backend.visionLabel()
+        : (window.LD.LLM.ready() ? "浏览器直连视觉模型已就绪" : "未配置识别通道");
       host.innerHTML = `
         <div class="page-head"><h1>写作批改</h1>
           <p>参照 Telc / TestDaF 写作维度提供练习反馈；本地规则或大模型评价均为参考分，不代表官方考试成绩。${window.LD.LLM.ready() ? ' <span class="tag tag-ok">语义批改已启用</span>' : ' <span class="tag">本地规则反馈</span>'}</p></div>
@@ -130,6 +133,18 @@
             </div>
             <div class="hint" style="margin-top:10px">评分要点：${curTask.points.join(" / ")}</div>
             <div class="hint">本地评分按四维逐项给出可解释依据：要点证据（强/弱线索）、篇幅与结构、相邻句衔接、实词多样度与等级覆盖、每百词确定错误数；短文本会被篇幅上限约束。它不理解完整论证，分数不能换算为正式考试成绩。</div>
+            <div id="wImgZone" style="margin-top:12px;padding:12px 14px;border:1px dashed var(--brand);border-radius:10px;background:var(--brand-soft);display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+              <div aria-hidden="true" style="width:42px;height:42px;border-radius:10px;background:var(--panel);display:grid;place-items:center;color:var(--brand);flex-shrink:0">${window.LD.icon("camera")}</div>
+              <div style="flex:1;min-width:220px">
+                <div style="font-weight:600;font-size:14px;line-height:1.5">手写作文？拍照或上传图片，自动识别成文字</div>
+                <div class="hint" id="wImgState" role="status" aria-live="polite" style="margin:3px 0 0;font-size:12.5px">支持手写 / 打印照片；识别后先校对再提交。识别通道：${esc(visionLabel)}${/未配置/.test(visionLabel) ? ' · <button type="button" class="inline-link" id="wVisionCfg">去配置</button>' : ""}</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn btn-primary" id="wImg" type="button">拍照 / 上传图片</button>
+                <button class="btn" id="wOcrPage" type="button" title="打开拍照批改页，查看逐条修改与批注">打开拍照批改</button>
+              </div>
+              <div id="wImgChoice" style="flex-basis:100%;display:none"></div>
+            </div>
             <textarea id="wIn" style="margin-top:12px;min-height:230px;font-family:inherit;line-height:1.8"
               aria-label="德语作文正文" placeholder="用德语写作……写完点击「提交批改」"></textarea>
             <div class="btn-row" style="margin-top:10px">
@@ -138,7 +153,6 @@
               <button class="btn" id="wHumanSample" type="button">真人评分样本</button>
               <button class="btn" id="wAiCfg" title="配置直连大模型 API Key，启用语义级批改">${window.LD.LLM.ready() ? "语义批改已启用 ⚙" : "配置语义批改 ⚙"}</button>
               <button class="btn" id="wClear">清空</button>
-              <button class="btn" id="wImg" title="拍照/上传手写作文，自动识别转录">${window.LD.icon("camera")} 从图片导入</button>
               <span style="margin-left:auto;font-size:12.5px;color:var(--text-3)" id="wCount">0 词</span>
             </div>
             <div class="hint" id="wDraftState" role="status" aria-live="polite">草稿自动保存到本机</div>
@@ -243,7 +257,7 @@
         const out = host.querySelector("#wOut");
         const button = host.querySelector("#wHumanSample");
         if (!window.LD.Backend.ready()) {
-          out.innerHTML = `<div class="hint" role="status">真人评分语料需要连接 LinguaDE 后端；本地范文仍可直接查看。</div>`;
+          out.innerHTML = `<div class="hint" role="status">真人评分语料需要连接灵光后端；本地范文仍可直接查看。</div>`;
           return;
         }
         button.disabled = true;
@@ -286,20 +300,77 @@
         host.querySelector("#wDraftState").textContent = "草稿已清除";
       };
       /* 从图片导入：拍照/上传手写作文 → 识别转录 + 识别侧评分（mode=essay）→ 填入正文。
-         2026-11-18 整合：识别结果里的四维分与总评此前被丢掉，用户只能拿到转录；
-         现在把「图片识别参考分」并列显示，与本页的本地/大模型评分区分开。 */
+         2026-12-07：入口改为上传区；正文已有文字时先让用户选择替换 / 追加 / 取消，
+         识别失败不动原文。识别结果卡提供「查看完整识别与批改」直达拍照批改。 */
       const wImg = host.querySelector("#wImg");
+      const imgState = host.querySelector("#wImgState");
+      const choiceBox = host.querySelector("#wImgChoice");
+      const applyTranscript = (r, how) => {
+        const transcript = String(r.transcript || "").trim();
+        const existing = input.value.trim();
+        if (!transcript) {
+          if (imgState) imgState.textContent = "识别结果里没有可用文字：请换一张更清晰的照片，或手动输入。正文未改动。";
+          toast("没有识别到可用文字，正文未改动", "err");
+          return;
+        }
+        if (how === "append") input.value = existing ? existing.replace(/\s+$/, "") + "\n\n" + transcript : transcript;
+        else input.value = transcript;
+        input.dispatchEvent(new Event("input"));   // 触发词数统计
+        ocrRef = r;
+        const out = host.querySelector("#wOut");
+        if (out) {
+          out.innerHTML = ocrRefHtml(r);
+          const detail = out.querySelector("#wOcrDetail");
+          if (detail) detail.onclick = () => ctx.go("ocrgrade", { ocrResult: r });
+        }
+        const wc = transcript.split(/\s+/).filter(Boolean).length;
+        if (imgState) imgState.textContent = `已识别 ${wc} 词，已${how === "append" ? "追加到正文末尾" : "替换正文"}；请校对后点「提交批改」。`;
+        toast("已识别转录，请校对后点「提交批改」", "ok");
+      };
       if (wImg) wImg.onclick = () => {
         if (!window.LD.OCRUI) { toast("图片导入工具未加载", "err"); return; }
+        if (choiceBox) { choiceBox.style.display = "none"; choiceBox.innerHTML = ""; }
+        if (imgState) imgState.textContent = "正在打开图片选择……";
         window.LD.OCRUI.pick({ mode: "essay", hint: curTask.title }).then(r => {
-          if (!r) return;
-          input.value = r.transcript || "";
-          input.dispatchEvent(new Event("input"));   // 触发词数统计
-          ocrRef = r;
-          const out = host.querySelector("#wOut");
-          if (out) out.innerHTML = ocrRefHtml(r);
-          toast("已识别转录，请校对后点「提交批改」", "ok");
+          /* 识别期间用户已切走：结果丢弃，不写回已卸载的页面 */
+          if (render !== renderToken || !host.isConnected) return;
+          if (!r) {
+            if (imgState) imgState.textContent = `未完成识别，正文保持不变。识别通道：${visionLabel}`;
+            return;
+          }
+          const existing = input.value.trim();
+          if (!existing) { applyTranscript(r, "replace"); return; }
+          const wc = String(r.transcript || "").trim().split(/\s+/).filter(Boolean).length;
+          if (!choiceBox) { applyTranscript(r, "replace"); return; }
+          choiceBox.style.display = "block";
+          choiceBox.innerHTML = `
+            <div style="margin-top:4px;padding-top:10px;border-top:1px dashed var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <span style="font-size:13px">正文已有 ${existing.split(/\s+/).filter(Boolean).length} 词，识别结果 ${wc} 词：</span>
+              <button class="btn btn-sm btn-primary" type="button" data-img-act="replace">替换正文</button>
+              <button class="btn btn-sm" type="button" data-img-act="append">追加到末尾</button>
+              <button class="btn btn-sm btn-ghost" type="button" data-img-act="cancel">取消</button>
+            </div>`;
+          [...choiceBox.querySelectorAll("[data-img-act]")].forEach(b => b.onclick = () => {
+            const how = b.dataset.imgAct;
+            choiceBox.style.display = "none"; choiceBox.innerHTML = "";
+            if (how === "cancel") {
+              if (imgState) imgState.textContent = "已取消，正文未改动。";
+              return;
+            }
+            applyTranscript(r, how);
+          });
         });
+      };
+      const ocrPage = host.querySelector("#wOcrPage");
+      if (ocrPage) ocrPage.onclick = () => ctx.go("ocrgrade");
+      const visionCfg = host.querySelector("#wVisionCfg");
+      if (visionCfg) visionCfg.onclick = () => {
+        const b = document.getElementById("settingsBtn");
+        if (b) b.click();
+        setTimeout(() => {
+          const box = document.getElementById("directBox");
+          if (box && box.offsetParent !== null) box.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 250);
       };
     }
   };
@@ -318,8 +389,12 @@
       </div>
       ${sc.overall != null ? `<div style="font-size:22px;font-weight:700;margin-top:6px">${sc.overall}<small style="font-size:12px;color:var(--text-3)"> / 100</small></div>` : ""}
       ${dims ? `<div class="hint" style="margin-top:4px">${esc(dims)}</div>` : ""}
+      ${r.scoreCapped ? `<div class="hint" style="margin-top:4px">识别侧总分已按转录篇幅封顶（不足 80 词），仅供练习参考。</div>` : ""}
       ${r.comments ? `<div class="hint" style="margin-top:6px">${esc(r.comments)}</div>` : ""}
       <div class="hint" style="margin-top:6px">校对转录后点「提交批改」，本页会按本地规则/大模型重新评分。</div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn btn-sm" id="wOcrDetail" type="button">查看完整识别与批改 →</button>
+      </div>
     </div>`;
   }
 

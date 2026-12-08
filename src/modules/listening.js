@@ -96,6 +96,9 @@
   let activeRecognition = null;
   let remoteAudioAssets = [];
   let shadowLevel = "pause", showText = false;
+  /* 被专项训练嵌入时，浏览器当前路由是嵌入方（special），不是 listening。
+     ROUTE 收口必须认这个路由，否则渲染完立刻把本轮 token 作废，内嵌页所有按钮都会失效。 */
+  let embeddedRoute = "";
 
   const hasZh = x => !!(x && x.zh && String(x.zh).trim());
 
@@ -190,6 +193,7 @@
     LD.bus.on(LD.EVENTS.ROUTE, e => {
       const route = e && e.detail && e.detail.route;
       if (route === "listening") return;
+      if (embeddedRoute && route === embeddedRoute) return;
       invalidateForRoute();
     });
   }
@@ -314,6 +318,7 @@
     desc: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读六题型",
     render(host, ctx) {
       bindRouteCleanup();
+      embeddedRoute = ctx && ctx.embedded ? String(ctx.route || "special") : "";
       renderToken++;
       releaseActiveRecording();
       audioToken++;
@@ -354,7 +359,7 @@
         <div class="hint" style="margin:-6px 0 14px">想听简明新闻？<a href="https://www.nachrichtenleicht.de/" target="_blank" rel="noopener noreferrer">前往 Nachrichtenleicht 官网收听</a>。网站音频在原站播放。</div>
         <div id="voiceWarn" style="display:none;margin-bottom:14px;padding:12px 14px;border-radius:10px;background:var(--danger-soft);border:1px solid var(--danger);font-size:13px;line-height:1.8">
           <b>⚠ 当前系统没有安装德语语音包 —— 本模块音频无法发声。</b><br>
-          Windows：设置 → 时间和语言 → 语音 → 添加语音 → Deutsch（德语），装完刷新页面；
+          在系统设置里安装德语语音（Windows：设置 → 时间和语言 → 语音；macOS/iOS：辅助功能 → 朗读内容；Android：语言和输入法 → 文字转语音），装好后刷新页面；
           或改用桌面版 Edge / Chrome（通常自带德语语音）。口语测评与单词发音同样依赖该语音包。
         </div>
         <div class="card card-pad" style="margin-bottom:14px">
@@ -958,6 +963,10 @@
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
   Object.assign(Mod, { label: "听力训练", icon: "♪", group: "学习闭环", priority: "P0", order: 6, nav: "more", ds: "授权实人录音优先、TTS 兜底；听音选义 / 听写 / 双人对话 / 复述 / 影子跟读" });
+  /* 嵌入方切换页签时显式收口：嵌入路由不变（special），ROUTE 事件不会触发失效逻辑。
+     leave 同时作废本轮 token、停掉录音与正在播放的对话链。 */
+  Mod.release = releaseActiveRecording;
+  Mod.leave = invalidateForRoute;
   window.LD.define("listening", Mod);
   /* 题库导出：供「全真模考」听力节复用 */
   window.LD_LISTEN_BANK = DIALOG;

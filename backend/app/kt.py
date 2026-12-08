@@ -1,6 +1,6 @@
 """知识追踪（KT）适配层（3.7.0 · 后端可选通道）
 
-通道（环境变量 LINGUADE_KT_CHANNEL）：
+通道（环境变量 LINGUANG_KT_CHANNEL）：
   bkt  —— 默认。服务端 BKT 四参数在线更新，参数与前端 engine.js **完全同口径**
           （pInit=0.18 / pTransit=0.16 / pSlip=0.09 / pGuess=0.22）；无模型、无网络。
   dkt  —— 可选。转发到深度知识追踪推理服务（DKT / SAINT+ / AKT 等序列模型）；
@@ -69,7 +69,7 @@ def channel_status():
 def predict(history, skill=None):
     st = channel_status()
     if st["effective"] == "off":
-        raise RuntimeError("知识追踪通道已关闭（LINGUADE_KT_CHANNEL=off）")
+        raise RuntimeError("知识追踪通道已关闭（LINGUANG_KT_CHANNEL=off）")
     if st["effective"] == "dkt":
         try:
             out = _dkt(history, skill)

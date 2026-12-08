@@ -1,4 +1,4 @@
-# LinguaDE 部署指南 · 华为云 ECS（auto-deploy，Docker Compose 形态）
+# Lingguang 部署指南 · 华为云 ECS（auto-deploy，Docker Compose 形态）
 
 > 目标：把系统部署到一台华为云 ECS，拿到公网演示地址。
 > 形态：`frontend`（nginx 托管单文件产物）+ `backend`（FastAPI/uvicorn），nginx 把 `/api` 反代到后端（同源，SSE 需关闭缓冲）。
@@ -42,11 +42,11 @@ $url = "https://mirrors.huaweicloud.com/terraform/$ver/terraform_${ver}_windows_
 Invoke-WebRequest $url -OutFile "$env:TEMP\terraform.zip"
 
 # 2) 解压到工程内（例如 tools\terraform）
-New-Item -ItemType Directory -Force 'D:\111\华为ict\linguade\tools\terraform' | Out-Null
-Expand-Archive "$env:TEMP\terraform.zip" -DestinationPath 'D:\111\华为ict\linguade\tools\terraform' -Force
+New-Item -ItemType Directory -Force 'D:\111\华为ict\lingguang\tools\terraform' | Out-Null
+Expand-Archive "$env:TEMP\terraform.zip" -DestinationPath 'D:\111\华为ict\lingguang\tools\terraform' -Force
 
 # 3) 本次会话加入 PATH
-$env:PATH = "D:\111\华为ict\linguade\tools\terraform;$env:PATH"
+$env:PATH = "D:\111\华为ict\lingguang\tools\terraform;$env:PATH"
 
 # 4) 验证
 terraform version
@@ -74,11 +74,11 @@ $env:HW_SECRET_KEY = "<你的 Secret Key>"
 ## 五、第 3 步：先出计划（不创建任何资源，不花钱）
 
 ```powershell
-cd D:\111\华为ict\linguade
+cd D:\111\华为ict\lingguang
 python tools/build.py                                    # 确保 dist 最新
-python ..\auto-deploy-repo\scripts\auto_deploy.py --repo . --app-name linguade --region cn-north-4 --plan-only
+python ..\auto-deploy-repo\scripts\auto_deploy.py --repo . --app-name lingguang --region cn-north-4 --plan-only
 ```
-产物在 `linguade\.auto-deploy\`（`analysis.json`、`resource-spec.json`、`deployment-plan.md`）。
+产物在 `lingguang\.auto-deploy\`（`analysis.json`、`resource-spec.json`、`deployment-plan.md`）。
 若这里仍报 `terraform not found` 或凭证缺失，回到第 1/2 步。
 
 ---
@@ -86,28 +86,28 @@ python ..\auto-deploy-repo\scripts\auto_deploy.py --repo . --app-name linguade -
 ## 六、第 4 步：正式部署
 
 ```powershell
-python ..\auto-deploy-repo\scripts\auto_deploy.py --repo . --app-name linguade --region cn-north-4 `
+python ..\auto-deploy-repo\scripts\auto_deploy.py --repo . --app-name lingguang --region cn-north-4 `
   --flavor-tier small --app-port 8080 --yes
 ```
 
 **可选：把华为云 AI 能力接上**（推荐用于参赛演示）
 ```powershell
-python ..\auto-deploy-repo\scripts\auto_deploy.py --repo . --app-name linguade --region cn-north-4 `
+python ..\auto-deploy-repo\scripts\auto_deploy.py --repo . --app-name lingguang --region cn-north-4 `
   --flavor-tier small --yes `
-  --env LINGUADE_LLM_BASE_URL="<MaaS/ModelArts Studio 的 OpenAI 兼容地址>" `
-  --env LINGUADE_LLM_API_KEY="<你的模型 API Key>" `
-  --env LINGUADE_LLM_MODEL="deepseek-chat" `
-  --env LINGUADE_ASR_BASE_URL="<昇腾 Whisper 推理服务地址>"
+  --env LINGUANG_LLM_BASE_URL="<MaaS/ModelArts Studio 的 OpenAI 兼容地址>" `
+  --env LINGUANG_LLM_API_KEY="<你的模型 API Key>" `
+  --env LINGUANG_LLM_MODEL="deepseek-chat" `
+  --env LINGUANG_ASR_BASE_URL="<昇腾 Whisper 推理服务地址>"
 ```
 
 **可选增强通道（3.7.0）**：音素评估与知识追踪**默认走零依赖本地实现**（`rule` / `bkt`），
 不配置任何外部服务也完全可用。若已有「声学发音评估」或「深度知识追踪」推理服务，可切换为外部通道：
 
 ```powershell
-  --env LINGUADE_PHONEME_CHANNEL="acoustic" `
-  --env LINGUADE_PHONEME_BASE_URL="http://<声学评估服务>" `   # 约定 POST {base}/assess  body={ref,hyp,meta}
-  --env LINGUADE_KT_CHANNEL="dkt" `
-  --env LINGUADE_KT_BASE_URL="http://<KT 推理服务>"           # 约定 POST {base}/predict body={skill,history}
+  --env LINGUANG_PHONEME_CHANNEL="acoustic" `
+  --env LINGUANG_PHONEME_BASE_URL="http://<声学评估服务>" `   # 约定 POST {base}/assess  body={ref,hyp,meta}
+  --env LINGUANG_KT_CHANNEL="dkt" `
+  --env LINGUANG_KT_BASE_URL="http://<KT 推理服务>"           # 约定 POST {base}/predict body={skill,history}
 ```
 
 启用后 `/api/health` 的 `phoneme.effective` / `kt.effective` 会显示 `acoustic` / `dkt`；
@@ -117,13 +117,13 @@ python ..\auto-deploy-repo\scripts\auto_deploy.py --repo . --app-name linguade -
 `off`（默认）零配置可用。德语内容推荐 `siliconflow` 通道（语言 API Key）：
 
 ```powershell
-  --env LINGUADE_TTS_CHANNEL="siliconflow" `
-  --env LINGUADE_SILICONFLOW_API_KEY="sk-..." `
-  --env LINGUADE_SILICONFLOW_TTS_VOICE="<HeyGen 音色 UUID（10 个默认音色见模型页「API」标签）；留空走 CosyVoice2 兜底>" `
+  --env LINGUANG_TTS_CHANNEL="siliconflow" `
+  --env LINGUANG_SILICONFLOW_API_KEY="sk-..." `
+  --env LINGUANG_SILICONFLOW_TTS_VOICE="<HeyGen 音色 UUID（10 个默认音色见模型页「API」标签）；留空走 CosyVoice2 兜底>" `
 ```
 
 说明：默认模型 `heygen/heygen-voice-1-turbo` 平台标注免费至 2026-11-30，失效自动降级 `FunAudioLLM/CosyVoice2-0.5B`；
-华为云 SIS 通道（`LINGUADE_TTS_CHANNEL="hwcloud"`，AK/SK 复用 OCR 的）官方音色表仅中英文，适合中文/英文音频。
+华为云 SIS 通道（`LINGUANG_TTS_CHANNEL="hwcloud"`，AK/SK 复用 OCR 的）官方音色表仅中英文，适合中文/英文音频。
 批量离线生成用 `python tools/tts_generate.py`（词表 → mp3/wav + manifest 清单，可回填内容库音频列）。
 `/api/health` 的 `tts.ready` 显示通道就绪状态。
 
@@ -136,8 +136,8 @@ python ..\auto-deploy-repo\scripts\auto_deploy.py --repo . --app-name linguade -
 
 ## 七、第 5 步：验证
 
-1. 查看报告：`linguade\.auto-deploy\` 下的部署报告（含 EIP 公网 IP、健康检查结果）；
-2. 浏览器打开 `http://<EIP>:8080` → 应看到 LinguaDE 首页；
+1. 查看报告：`lingguang\.auto-deploy\` 下的部署报告（含 EIP 公网 IP、健康检查结果）；
+2. 浏览器打开 `http://<EIP>:8080` → 应看到 Lingguang 首页；
 3. 前端「设置 → 后端 API」填 `http://<EIP>:8080`（nginx 已把 `/api` 转发到后端），打开抽屉应看到**状态徽标**；
 4. 对话页发送一句德语，若已配置大模型，顶部应显示「云端大模型驱动」且回复逐字流式。
 
@@ -148,7 +148,7 @@ python ..\auto-deploy-repo\scripts\auto_deploy.py --repo . --app-name linguade -
 ```powershell
 python ..\auto-deploy-repo\scripts\destroy.py --workdir "<terraform workdir>"
 ```
-- `terraform workdir` 见报告（通常位于 `linguade\.auto-deploy\` 下）；
+- `terraform workdir` 见报告（通常位于 `lingguang\.auto-deploy\` 下）；
 - `destroy.py` 只销毁 Terraform state 管理的资源；
 - **注意**：ECS + EIP 按量计费，演示结束后务必销毁；若额外开了 MaaS/ModelArts/RDS，需另行关闭。
 
@@ -163,7 +163,7 @@ python ..\auto-deploy-repo\scripts\destroy.py --workdir "<terraform workdir>"
 - SSH（22）默认只放行控制机公网 IP；如需全网开放必须显式 `--ssh-cidr 0.0.0.0/0`（不建议）；
 - AK/SK 只从环境变量读取，不会写入生成的任何文件；
 - 部署失败可断点续跑：`--resume-from deploy` / `--resume-from verify`；
-- 切 HTTPS：设 `LINGUADE_NGINX_CONF=nginx.conf`、`LINGUADE_HTTP_PORT=80`，并重新挂载 `deploy/certs`、映射 80/443（参考 `deploy/nginx.https.conf` 顶部说明）。
+- 切 HTTPS：设 `LINGUANG_NGINX_CONF=nginx.conf`、`LINGUANG_HTTP_PORT=80`，并重新挂载 `deploy/certs`、映射 80/443（参考 `deploy/nginx.https.conf` 顶部说明）。
 
 ## 九 A、接入华为云 RDS for PostgreSQL + Redis（赛题一必需）
 
@@ -174,7 +174,7 @@ python ..\auto-deploy-repo\scripts\destroy.py --workdir "<terraform workdir>"
 
 1. 控制台 → 云数据库 RDS → 购买 **PostgreSQL**（演示选最小规格、按需计费，区域与 ECS 一致，如 `cn-north-4`）。
 2. **网络**：选择与 ECS **相同的 VPC 和子网**（ECS 的 VPC ID 见 `.auto-deploy/deployment-test-report.md` 或 ECS 控制台）。
-3. 创建数据库 `linguade`（字符集默认 UTF8）；记下内网地址、端口 `5432`、用户名、密码。
+3. 创建数据库 `lingguang`（字符集默认 UTF8）；记下内网地址、端口 `5432`、用户名、密码。
 4. 安全组：入方向放行 `5432`，来源填 **ECS 的私网 IP/32** 或 ECS 所在子网网段；不要对 `0.0.0.0/0` 开放。
 
 ### 2. 开通 Redis
@@ -188,17 +188,17 @@ python ..\auto-deploy-repo\scripts\destroy.py --workdir "<terraform workdir>"
 **方式 A（推荐，部署时一次注入）**：在部署命令后追加：
 
 ```powershell
-  --env "LINGUADE_DATABASE_URL=postgresql+asyncpg://<user>:<password>@<rds-private-ip>:5432/linguade" `
-  --env "LINGUADE_REDIS_URL=redis://:<redis-password>@<redis-private-ip>:6379/0"
+  --env "LINGUANG_DATABASE_URL=postgresql+asyncpg://<user>:<password>@<rds-private-ip>:5432/lingguang" `
+  --env "LINGUANG_REDIS_URL=redis://:<redis-password>@<redis-private-ip>:6379/0"
 ```
 
-auto-deploy 会把变量写入 ECS 上的 `/opt/auto-deploy/linguade/current/.env`，并在重建时保留。
+auto-deploy 会把变量写入 ECS 上的 `/opt/auto-deploy/lingguang/current/.env`，并在重建时保留。
 
 **方式 B（部署后修改）**：
 
 ```bash
-ssh -i .auto-deploy/keys/auto-deploy-key-linguade root@<EIP>
-cd /opt/auto-deploy/linguade/current
+ssh -i .auto-deploy/keys/auto-deploy-key-lingguang root@<EIP>
+cd /opt/auto-deploy/lingguang/current
 sudo nano .env   # 追加 DATABASE_URL / REDIS_URL
 sudo docker compose up -d --force-recreate backend
 ```
@@ -206,9 +206,9 @@ sudo docker compose up -d --force-recreate backend
 `.env` 内容示例：
 
 ```bash
-LINGUADE_DATABASE_URL=postgresql+asyncpg://<user>:<password>@<rds-private-ip>:5432/linguade
-LINGUADE_REDIS_URL=redis://:<redis-password>@<redis-private-ip>:6379/0
-LINGUADE_COOKIE_SECURE=0
+LINGUANG_DATABASE_URL=postgresql+asyncpg://<user>:<password>@<rds-private-ip>:5432/lingguang
+LINGUANG_REDIS_URL=redis://:<redis-password>@<redis-private-ip>:6379/0
+LINGUANG_COOKIE_SECURE=0
 ```
 
 - 密码含 `@ : / ? #` 等字符时必须做 URL 编码（如 `@` → `%40`）；含 `$` 或空格时用单引号包住整个值；

@@ -1,4 +1,4 @@
-/* LinguaDE · 语音转写适配层（LD.ASR）
+/* Lingguang · 语音转写适配层（LD.ASR）
  * 通道优先级（由模块自己选择）：
  *   1) 华为云/后端 Whisper 转写——需 http(s) 环境、可录音且已配置后端
  *   2) 浏览器 SpeechRecognition

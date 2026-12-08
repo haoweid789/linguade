@@ -1,6 +1,9 @@
 """数据层：SQLAlchemy async engine + ORM 模型
 表结构对应前端学习档案：用户 / 词库 / 作答流水 / 错题本 / 学习会话"""
 from datetime import datetime
+import os
+import re
+import shutil
 
 from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Integer,
                         String, Text, UniqueConstraint, func)
@@ -8,6 +11,28 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .config import settings
+
+# 品牌改名：旧 SQLite 文件 → 新文件（复制保留旧库用于回滚；新库已存在则直接用新库）
+def _migrate_sqlite_brand():
+    old_name = "lingua" + "de.db"
+    new_name = "lingguang.db"
+    url = settings.database_url
+    if "sqlite" not in url or old_name not in url:
+        return
+    new_url = url.replace(old_name, new_name)
+    try:
+        path = re.sub(r"^sqlite(?:\+\w+)?:///", "", new_url)
+        old_path = path.replace(new_name, old_name)
+        if not os.path.exists(path) and os.path.exists(old_path):
+            os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            shutil.copy2(old_path, path)
+        settings.database_url = new_url
+    except OSError:
+        # 复制失败时保留旧 URL，服务仍可用；部署清单会要求人工迁移
+        pass
+
+
+_migrate_sqlite_brand()
 
 # 2026-11-18 修复 M17：连接池/回收/预 ping 显式配置。
 # 旧默认（pool_size=5, max_overflow=10, 无 pre_ping/recycle）在 RDS 上会因连接被
@@ -129,6 +154,19 @@ class AuthSession(Base):
     token: Mapped[str] = mapped_column(String(64), primary_key=True)
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class WaitlistEntry(Base):
+    """等待名单（2026-12-07）：结果页留下的邮箱，应用开放时发一次通知。
+
+    只有邮箱、退订凭证、登记时间三项。**不要**往这张表加 open_id / 账号外键 / IP / 学习数据：
+    站点承诺等待名单不与学习数据关联（方法页第五节）。退订即删除整行。
+    """
+    __tablename__ = "waitlist"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)   # 退订凭证
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

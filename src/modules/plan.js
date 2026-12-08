@@ -15,8 +15,8 @@
          直接点侧栏仍先看学习路径，避免打断原有使用习惯。 */
       let focusDate = "";
       try {
-        focusDate = sessionStorage.getItem("linguade.planFocus") || "";
-        sessionStorage.removeItem("linguade.planFocus");
+        focusDate = sessionStorage.getItem("lingguang.planFocus") || "";
+        sessionStorage.removeItem("lingguang.planFocus");
       } catch (e) { }
       if (focusDate) { planTab = "schedule"; days = 7; }
       const plan = E().planForDays(days);
@@ -147,15 +147,15 @@
         const task = plan.plan.flatMap(d => d.tasks).find(t => t.id === b.dataset.id);
         const day = plan.plan.find(d => (d.tasks || []).some(t => t.id === b.dataset.id));
         if (!task || !day) return;
-        try { sessionStorage.setItem("linguade.planScroll", String(window.scrollY)); } catch (err) { }
-        try { sessionStorage.setItem("linguade.planFocus", day.date); } catch (err) { }
+        try { sessionStorage.setItem("lingguang.planScroll", String(window.scrollY)); } catch (err) { }
+        try { sessionStorage.setItem("lingguang.planFocus", day.date); } catch (err) { }
         const route = window.LD.FirstWeek.launch(task, day.date, "plan");
         ctx.go(["vocab", "grammar", "speech", "notebook", "reading", "listening", "special", "syntax", "writing", "chat", "plan"].includes(route) ? route : "vocab");
       });
       let savedPlanScroll = 0;
       try {
-        savedPlanScroll = +sessionStorage.getItem("linguade.planScroll") || 0;
-        sessionStorage.removeItem("linguade.planScroll");
+        savedPlanScroll = +sessionStorage.getItem("lingguang.planScroll") || 0;
+        sessionStorage.removeItem("lingguang.planScroll");
       } catch (e) { }
       if (focusDate) {
         const target = host.querySelector("#planDay-" + CSS.escape(focusDate));

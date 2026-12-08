@@ -212,7 +212,7 @@
     if (hint) {
       hint.textContent = voices.length
         ? `检测到 ${voices.length} 个德语语音${persona().id === "slow" ? "；慢速入门按 0.72× 朗读" : ""}。`
-        : "未检测到德语语音包：朗读会用浏览器默认音色，可在系统设置中安装德语语音。";
+        : "没有找到德语语音包：朗读会用浏览器默认音色，可在系统设置中安装德语语音。";
     }
     if (!voiceBound) {
       voiceBound = true;

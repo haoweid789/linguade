@@ -13,7 +13,7 @@ from conftest import SEED
 @pytest.fixture
 def dist_page(browser, site_url):
     ctx = browser.new_context(viewport={"width": 320, "height": 720})
-    ctx.add_init_script("localStorage.setItem('linguade.v1', %s)" % json.dumps(json.dumps(SEED, ensure_ascii=False)))
+    ctx.add_init_script("localStorage.setItem('lingguang.v1', %s)" % json.dumps(json.dumps(SEED, ensure_ascii=False)))
     pg = ctx.new_page()
     pg.goto(site_url + "/dist/index.html")
     pg.wait_for_function(
@@ -69,10 +69,10 @@ def test_dist_desktop_to_320_resize_keeps_banner_dom_order_without_rerender(dist
             s.cards[w] = { ef: 2.0, iv: 1, due: Date.now() - 1000, reps: 2, lapses: 1, ok: 1, bad: 1, history: [] };
         S.save();
         ['due', 'pack', 'backup', 'sandbox'].forEach(k => {
-            localStorage.removeItem('linguade.banner.' + k);
-            localStorage.removeItem('linguade.bannerforever.' + k);
+            localStorage.removeItem('lingguang.banner.' + k);
+            localStorage.removeItem('lingguang.bannerforever.' + k);
         });
-        localStorage.removeItem('linguade.lastSyncAt');
+        localStorage.removeItem('lingguang.lastSyncAt');
         LD.router.go('home');
     }""")
     dist_page.wait_for_selector("#homeFirstWeek")

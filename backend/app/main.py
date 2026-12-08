@@ -1,4 +1,4 @@
-"""LinguaDE 后端入口
+"""Lingguang 后端入口
 启动： uvicorn app.main:app --reload --port 8000
 """
 import logging
@@ -28,6 +28,8 @@ from .ocr import router as ocr_router
 from .phoneme import router as phoneme_router
 from .security import account_from_request, accounts_exist
 from .tts import router as tts_router
+from .waitlist import PUBLIC_PATHS as WAITLIST_PUBLIC_PATHS
+from .waitlist import router as waitlist_router
 from . import tts as tts_mod
 
 
@@ -45,7 +47,7 @@ async def _startup_warnings(db) -> None:
 
     不阻断启动 —— 这些是提醒，不是错误；但必须让人在日志里看得见。
     """
-    log = logging.getLogger("linguade.startup")
+    log = logging.getLogger("lingguang.startup")
     try:
         from sqlalchemy import func, select
 
@@ -59,11 +61,11 @@ async def _startup_warnings(db) -> None:
                 "--username <名字> --password <至少8位>` 创建后再开放注册。")
         if not settings.cookie_secure:
             log.warning(
-                "LINGUADE_COOKIE_SECURE=0：若通过 HTTPS 访问，Cookie 仍会被强制加 Secure；"
+                "LINGUANG_COOKIE_SECURE=0：若通过 HTTPS 访问，Cookie 仍会被强制加 Secure；"
                 "但如果用 HTTP 暴露到公网，会话可被同网段嗅探，请改用 HTTPS 部署。")
         if not settings.invite_code:
             log.warning(
-                "LINGUADE_INVITE_CODE 为空：仅空库允许首个注册，首个账号之后注册关闭。")
+                "LINGUANG_INVITE_CODE 为空：仅空库允许首个注册，首个账号之后注册关闭。")
     except Exception as e:  # 启动告警本身失败不能阻断服务
         log.debug("startup warnings skipped: %s", e)
 
@@ -74,6 +76,7 @@ class AuthGate(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         path = request.url.path
         if (not path.startswith("/api") or request.method == "OPTIONS" or path in PUBLIC_PATHS
+                or path in WAITLIST_PUBLIC_PATHS       # 等待名单登记 / 退订：访客没有账号，必须公开
                 or (request.method == "GET" and path.startswith("/api/content/"))):
             return await call_next(request)
         async with SessionLocal() as db:
@@ -114,7 +117,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 if _origins:
-    logging.getLogger("linguade.cors").info(
+    logging.getLogger("lingguang.cors").info(
         "CORS origins=%s credentials=%s", _origins, _allow_credentials)
 
 
@@ -140,6 +143,7 @@ app.include_router(ocr_router)
 app.include_router(phoneme_router)
 app.include_router(kt_router)
 app.include_router(tts_router)
+app.include_router(waitlist_router)
 
 
 @app.get("/api/health")

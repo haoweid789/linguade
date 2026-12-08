@@ -1,4 +1,4 @@
-/* LinguaDE · 专项训练（听力 / 口语 / 阅读 / 翻译）
+/* Lingguang · 专项训练（听力 / 口语 / 阅读 / 翻译）
  * 2026-11-18 合并：原「专项训练」（drill：冠词性别 / 动词变位 / 介词支配格）与
  * 「德语特色」（german：性别训练器 / 易混字符 / 阴阳中性速查）拆散并入本模块与各技能模块：
  *   - 听力训练 / 口语测评 / 阅读理解：直接嵌入对应模块的渲染器（不复制实现）
@@ -23,7 +23,7 @@
     { k: "grammar", nm: "语法专项", note: "冠词 / 变位 / 介词" }
   ];
 
-  let tab = "listening", sub = "de_zh";
+  let tab = "listening", sub = "de_zh", scope = "word";
 
   /* ================= 语法专项题库（原 drill.js 原样搬入） ================= */
 
@@ -166,13 +166,19 @@
       if (p && p.g && GTYPES[p.g]) { tab = "translate"; sub = "grammar"; gtype = p.g; }
       host.innerHTML = `
         <div class="page-head"><h1>专项训练</h1>
-          <p>四项技能分开练：听力、口语、阅读、翻译。翻译页签里还留着一组德语语法专项（冠词性别 / 动词变位 / 介词支配格），需要时可切过去。</p></div>
+          <p>四项技能分开练：听力、口语、阅读、翻译。翻译支持单词与整句（德→中 / 中→德）；页签里还留着一组德语语法专项（冠词性别 / 动词变位 / 介词支配格），需要时可切过去。</p></div>
         <div class="scenes" style="padding:0;margin-bottom:14px;border:none">
           ${TABS.map(t => `<div class="scene-chip ${tab === t.k ? "active" : ""}" data-tab="${t.k}">${t.nm}</div>`).join("")}
         </div>
         <div id="spBody" class="special-embed"></div>`;
       [...host.querySelectorAll("[data-tab]")].forEach(c => {
-        c.onclick = () => { tab = c.dataset.tab; ctx.go("special", { tab }); };
+        c.onclick = () => {
+          if (tab === "listening" && c.dataset.tab !== "listening" &&
+              window.LD.Modules.listening && window.LD.Modules.listening.leave) {
+            window.LD.Modules.listening.leave();
+          }
+          tab = c.dataset.tab; ctx.go("special", { tab });
+        };
       });
       const body = host.querySelector("#spBody");
       if (tab === "translate") return renderTranslate(body, ctx);
@@ -180,6 +186,7 @@
       const inner = {
         payload: null,
         embedded: true,
+        route: "special",
         go: (route, payload) => {
           if (TABS.some(t => t.k === route)) return ctx.go("special", Object.assign({ tab: route }, payload || {}));
           return ctx.go(route, payload);
@@ -197,22 +204,50 @@
     return (window.LD_LEX || []).filter(x => x && x[0] && x[2] && x[1] !== "-");
   }
 
+  /* 句子翻译语料：词库第 6/7 列的德/中例句（约 3300 对），只取 4–14 词的完整句。
+     优先取学习者当前等级 +1 以内的句子；样本不足时回退全库。 */
+  const LEVEL_ORDER = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
+  function sentencePool() {
+    const all = (window.LD_LEX || []).filter(x => {
+      if (!x || !x[5] || !x[6]) return false;
+      const n = String(x[5]).split(/\s+/).filter(Boolean).length;
+      return n >= 4 && n <= 14;
+    }).map(x => ({ de: x[5], zh: x[6], lv: x[4] || "" }));
+    const lv = (S().profile && S().profile.level) || "B1";
+    const max = (LEVEL_ORDER[lv] || 3) + 1;
+    const fit = all.filter(x => LEVEL_ORDER[x.lv] && LEVEL_ORDER[x.lv] <= max);
+    return fit.length >= 20 ? fit : all;
+  }
+
   function renderTranslate(host, ctx) {
     host.innerHTML = `
-      <div class="scenes" style="padding:0;margin-bottom:14px;border:none">
+      <div class="scenes" style="padding:0;margin-bottom:10px;border:none">
         ${SUBS.map(s => `<div class="scene-chip ${sub === s.k ? "active" : ""}" data-sub="${s.k}">${s.nm}${s.note ? ` <small style="opacity:.7">${s.note}</small>` : ""}</div>`).join("")}
       </div>
+      ${sub === "grammar" ? "" : `
+      <div class="scenes" style="padding:0;margin-bottom:14px;border:none;align-items:center">
+        <span style="font-size:12.5px;color:var(--text-3);margin-right:2px">范围</span>
+        <div class="scene-chip ${scope === "word" ? "active" : ""}" data-scope="word">单词</div>
+        <div class="scene-chip ${scope === "sentence" ? "active" : ""}" data-scope="sentence">句子</div>
+        <span class="hint" style="margin:0 0 0 8px">${scope === "sentence"
+          ? "整句翻译：本地只按字面比对，不是语义评分；意思正确但用词不同可自评改判。"
+          : "词级翻译：键入译文，按词库释义比对（同一词多义项写一个即可）。"}</span>
+      </div>`}
       <div id="subBody"></div>`;
     [...host.querySelectorAll("[data-sub]")].forEach(c => {
       c.onclick = () => { sub = c.dataset.sub; ctx.go("special", { tab: "translate", sub }); };
+    });
+    [...host.querySelectorAll("[data-scope]")].forEach(c => {
+      c.onclick = () => { scope = c.dataset.scope; ctx.go("special", { tab: "translate", sub }); };
     });
     const body = host.querySelector("#subBody");
     if (sub === "grammar") renderGrammar(body, ctx);
     else renderTrans(body, ctx, sub);
   }
 
-  /* 德→中 / 中→德：词级题，四种中文选项 / 键入德语 */
+  /* 德→中 / 中→德：单词与句子两种范围，均为键入翻译 */
   function renderTrans(host, ctx, mode) {
+    if (scope === "sentence") return renderSentenceTrans(host, ctx, mode);
     const pool = lexPool();
     if (!pool.length) {
       host.innerHTML = `<div class="card card-pad empty"><div class="big">⇄</div><div>词库为空，无法出题</div></div>`;
@@ -220,84 +255,209 @@
     }
     const pick = pool[Math.floor(Math.random() * pool.length)];
     const de = pick[0], zh = pick[2];
-    /* 干扰项：同池里挑中文不同的三个 */
-    const distract = [];
-    for (let n = 0; n < pool.length && distract.length < 3; n++) {
-      const w = pool[Math.floor(Math.random() * pool.length)];
-      if (w[2] !== zh && !distract.includes(w[2])) distract.push(w[2]);
-    }
     host.innerHTML = `
       <div class="card card-pad" style="max-width:680px">
         <div style="display:flex;justify-content:space-between;margin-bottom:10px">
-          <span class="tag tag-blue">${mode === "de_zh" ? "德 → 中" : "中 → 德"}</span>
+          <span class="tag tag-blue">${mode === "de_zh" ? "德 → 中" : "中 → 德"} · 单词</span>
           <span class="tag">${esc(pick[4] || "")}</span>
         </div>
         ${mode === "de_zh"
           ? `<div class="vocab-word" style="font-size:26px">${esc(de)}</div>
              <div style="margin-top:8px"><button class="btn btn-sm" id="saySrc">${window.LD.icon("volume")} 发音</button></div>
-             <div id="opts" style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
-               ${shuffle([zh].concat(distract)).map(o => `<div class="list-item" data-opt="${esc(o)}" style="cursor:pointer"><div class="main"><div class="t1">${esc(o)}</div></div></div>`).join("")}
-             </div>`
+             <div class="hint" style="margin-top:8px">键入中文释义（多义项写一个即可）</div>`
           : `<div class="vocab-word" style="font-size:20px">${esc(zh)}</div>
-             <div class="hint" style="margin-top:6px">写出对应的德语（变元音可写 ä 或 ae）</div>
-             <div style="display:flex;gap:8px;margin-top:12px">
-               <input id="typed" style="flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)" placeholder="德语答案">
-               <button class="btn btn-primary" id="checkTyped">检查</button>
-             </div>`}
+             <div class="hint" style="margin-top:6px">写出对应的德语（变元音可写 ä 或 ae）</div>`}
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <input id="typed" style="flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)" placeholder="${mode === "de_zh" ? "中文答案" : "德语答案"}">
+          <button class="btn btn-primary" id="checkTyped">检查</button>
+        </div>
         <div id="fb" style="margin-top:12px"></div>
       </div>`;
     const fb = host.querySelector("#fb");
     const say = host.querySelector("#saySrc");
     if (say) say.onclick = () => { if (window.LD.SpeechUtil) window.LD.SpeechUtil.say(de); };
+    const input = host.querySelector("#typed");
+    const check = host.querySelector("#checkTyped");
+    const run = () => {
+      const val = (input.value || "").trim();
+      if (!val) { toast("请先写出译文", "err"); return; }
+      const ok = mode === "de_zh" ? zhSenseMatch(val, zh) : fold(val) === fold(de);
+      const note = mode === "zh_de" && ok && val !== de ? `（你写的是 ${esc(val)}，标准形是 ${esc(de)}）` : "";
+      record(ctx, mode === "de_zh" ? "translate_de_zh" : "translate_zh_de", de, zh, ok, 0);
+      fb.innerHTML = `
+        <div class="corr-item"><div class="row">
+          <span class="${ok ? "badge-v" : "badge-x"}">${ok ? "✓" : "✕"}</span>
+          <div><div style="font-size:13.5px">${esc(de)} — ${esc(zh)}${note}</div>
+          <div class="why">判分口径：${mode === "de_zh"
+            ? "按词库释义比对，同义表达可能判错；不是自由翻译评分。"
+            : "与词库原形比对（忽略大小写与 ä/ae 写法），不是自由翻译评分。"}</div></div>
+        </div></div>
+        <div style="margin-top:10px;text-align:right"><button class="btn btn-primary" id="nextT">下一题</button></div>`;
+      host.querySelector("#nextT").onclick = () => renderTrans(host, ctx, mode);
+    };
+    check.onclick = run;
+    input.onkeydown = e => { if (e.key === "Enter") run(); };
+    input.focus();
+  }
 
-    if (mode === "de_zh") {
-      host.querySelectorAll("[data-opt]").forEach(el => {
-        el.onclick = () => {
-          const ok = el.dataset.opt === zh;
-          host.querySelectorAll("[data-opt]").forEach(x => {
-            x.style.pointerEvents = "none";
-            if (x.dataset.opt === zh) x.style.background = "var(--ok-soft)";
-            else if (x === el) x.style.background = "var(--danger-soft)";
-          });
-          record(ctx, "translate_de_zh", de, zh, ok, 0);
-          fb.innerHTML = `
-            <div class="corr-item"><div class="row">
-              <span class="${ok ? "badge-v" : "badge-x"}">${ok ? "✓" : "✕"}</span>
-              <div><div style="font-size:13.5px"><span class="de">${esc(de)}</span> — ${esc(zh)}</div>
-              <div class="why">BKT 掌握概率 ${Math.round(E().bktState("v:" + de) * 100)}%</div></div>
-            </div></div>
-            <div style="margin-top:10px;text-align:right"><button class="btn btn-primary" id="nextT">下一题</button></div>`;
-          host.querySelector("#nextT").onclick = () => renderTrans(host, ctx, mode);
-        };
-      });
-    } else {
-      const input = host.querySelector("#typed");
-      const check = host.querySelector("#checkTyped");
-      const run = () => {
-        const val = (input.value || "").trim();
-        if (!val) { toast("请先写出德语答案", "err"); return; }
-        const ok = fold(val) === fold(de);
-        const note = ok && val !== de ? `（你写的是 ${esc(val)}，标准形是 ${esc(de)}）` : "";
-        record(ctx, "translate_zh_de", de, zh, ok, 0);
-        fb.innerHTML = `
-          <div class="corr-item"><div class="row">
-            <span class="${ok ? "badge-v" : "badge-x"}">${ok ? "✓" : "✕"}</span>
-            <div><div style="font-size:13.5px">${esc(zh)} → <b class="de">${esc(de)}</b>${note}</div>
-            <div class="why">判分口径：与词库原形比对（忽略大小写与 ä/ae 写法），不是自由翻译评分。</div></div>
-          </div></div>
-          <div style="margin-top:10px;text-align:right"><button class="btn btn-primary" id="nextT2">下一题</button></div>`;
-        host.querySelector("#nextT2").onclick = () => renderTrans(host, ctx, mode);
-      };
-      check.onclick = run;
-      input.onkeydown = e => { if (e.key === "Enter") run(); };
-      input.focus();
+  /* 句子翻译：出题 → 键入 → 显示参考译文与字面接近度 → 自评后记录并下一题 */
+  function renderSentenceTrans(host, ctx, mode) {
+    const pool = sentencePool();
+    if (!pool.length) {
+      host.innerHTML = `<div class="card card-pad empty"><div class="big">⇄</div><div>暂无可用例句，无法出题</div></div>`;
+      return;
     }
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    const de = pick.de, zh = pick.zh;
+    host.innerHTML = `
+      <div class="card card-pad" style="max-width:760px">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <span class="tag tag-blue">${mode === "de_zh" ? "德 → 中" : "中 → 德"} · 句子</span>
+          <span class="tag">${esc(pick.lv || "")}</span>
+        </div>
+        ${mode === "de_zh"
+          ? `<div class="de" style="font-size:19px;line-height:1.7">${esc(de)}</div>
+             <div style="margin-top:8px"><button class="btn btn-sm" id="saySrc">${window.LD.icon("volume")} 发音</button></div>
+             <div class="hint" style="margin-top:10px">把整句译成中文</div>`
+          : `<div style="font-size:17px;line-height:1.7">${esc(zh)}</div>
+             <div class="hint" style="margin-top:10px">把整句译成德语（变元音可写 ä 或 ae）</div>`}
+        <textarea id="tIn" rows="2" style="width:100%;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font-size:14.5px;line-height:1.7;resize:vertical" placeholder="${mode === "de_zh" ? "键入你的中文译文……" : "键入你的德语译文……"}"></textarea>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn btn-primary" id="tCheck">提交对照</button>
+          <button class="btn" id="tSkip">换一句</button>
+        </div>
+        <div id="fb" style="margin-top:12px"></div>
+      </div>`;
+    const fb = host.querySelector("#fb");
+    const input = host.querySelector("#tIn");
+    const say = host.querySelector("#saySrc");
+    if (say) say.onclick = () => { if (window.LD.SpeechUtil) window.LD.SpeechUtil.say(de); };
+    host.querySelector("#tSkip").onclick = () => renderSentenceTrans(host, ctx, mode);
+    host.querySelector("#tCheck").onclick = () => {
+      const val = (input.value || "").trim();
+      if (!val) { toast("请先写出译文", "err"); return; }
+      const metric = mode === "de_zh" ? zhDice(val, zh) : wordAccuracy(de, val);
+      const ok = mode === "de_zh" ? metric >= 0.5 : metric.acc >= 0.7;
+      const pct = Math.round((mode === "de_zh" ? metric : metric.acc) * 100);
+      const refHtml = mode === "de_zh"
+        ? `<div style="font-size:14px;line-height:1.8">${esc(zh)}</div>`
+        : `<div class="de" style="font-size:14px;line-height:1.8">${esc(de)}</div>`;
+      const diffHtml = mode === "zh_de"
+        ? `<div style="margin-top:8px;padding:10px 12px;border-radius:9px;background:var(--panel-2);border:1px solid var(--line)">
+             <div style="font-size:12px;color:var(--text-3);margin-bottom:4px">词面差异（<span style="color:var(--ok)">绿=命中</span> · <span style="color:var(--danger)">红=漏/错</span> · <span style="color:var(--text-3)">灰=多写</span>）</div>
+             <div class="de" style="font-size:14px;line-height:2">${wordDiffHtml(de, val)}</div>
+           </div>` : "";
+      const note = mode === "de_zh"
+        ? `字面接近度 ${pct}%（中文同义改写会降低这个数字，本地不是语义评分）`
+        : `词面命中率 ${pct}%（${metric.hits}/${metric.total} 词；不同表达可能被判低，本地不是语义评分）`;
+      const finish = (judged, why) => {
+        recordSentence(ctx, mode, pick, val, judged, why);
+        renderSentenceTrans(host, ctx, mode);
+      };
+      fb.innerHTML = `
+        <div class="corr-item"><div class="row">
+          <span class="${ok ? "badge-v" : "badge-x"}">${ok ? "✓" : "✕"}</span>
+          <div style="flex:1">
+            <div style="font-size:13.5px">${esc(note)}</div>
+            <div class="why">参考译文：</div>
+            ${refHtml}
+          </div>
+        </div></div>
+        ${diffHtml}
+        <div class="hint" style="margin-top:8px">对照参考译文自评：意思译到了就算对；本地只做字面比对。</div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" id="tNextOk">${ok ? "下一题（记对）" : "下一题（记错）"}</button>
+          ${ok ? "" : `<button class="btn" id="tNextOk2">意思译对了（记对）</button>`}
+        </div>`;
+      host.querySelector("#tNextOk").onclick = () => finish(ok, note);
+      const override = host.querySelector("#tNextOk2");
+      if (override) override.onclick = () => finish(true, "自评：意思正确（本地字面比对偏低）");
+      input.focus();
+    };
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) host.querySelector("#tCheck").click();
+    });
   }
 
   function record(ctx, type, de, zh, ok, ms) {
     window.LD.Store.logAnswer({ type, ability: "vocab", ok, ms: ms || 1200, item: de, skill: "v:" + de });
-    if (!ok) window.LD.Store.addWrong({ module: "专项训练", type: "翻译", wrong: de, right: zh, why: "翻译题作答错误" });
+    if (!ok) window.LD.Store.addWrong({
+      module: "翻译", type: type === "translate_de_zh" ? "词汇·德→中" : "词汇·中→德",
+      wrong: de, right: zh, why: "翻译题作答错误"
+    });
     window.LD.Store.addSession({ module: "special", ms: ms || 1200, count: 1 });
+  }
+
+  function recordSentence(ctx, mode, item, user, ok, note) {
+    const type = mode === "de_zh" ? "句子·德→中" : "句子·中→德";
+    window.LD.Store.logAnswer({
+      type: mode === "de_zh" ? "translate_sentence_de_zh" : "translate_sentence_zh_de",
+      ability: mode === "de_zh" ? "reading" : "writing",
+      ok, ms: 20000, item: item.de, skill: "tr:" + item.de.slice(0, 40)
+    });
+    if (!ok) window.LD.Store.addWrong({
+      module: "翻译", type,
+      wrong: String(user || "").slice(0, 300),
+      right: mode === "de_zh" ? item.zh : item.de,
+      source: mode === "de_zh" ? item.de : item.zh,
+      why: "句子翻译：" + note
+    });
+    window.LD.Store.addSession({ module: "special", ms: 20000, count: 1 });
+  }
+
+  /* 中文释义比对：词库用分号/逗号分隔多义项，任一项与作答互相包含即算对 */
+  function zhSenseMatch(user, zh) {
+    const norm = s => String(s == null ? "" : s).toLowerCase()
+      .replace(/[\s，。；、,.;:：!！?？"'“”‘’()（）]/g, "").replace(/[的地得]/g, "");
+    const u = norm(user);
+    if (!u) return false;
+    return String(zh || "").split(/[；;，,、/]/).map(norm).filter(Boolean)
+      .some(s => s === u || s.includes(u) || u.includes(s));
+  }
+
+  /* 中文字符二元组 Dice 系数（0–1）：只用于展示字面接近度 */
+  function zhDice(a, b) {
+    const norm = s => String(s == null ? "" : s).replace(/[\s\p{P}\p{S}]/gu, "");
+    const A = norm(a), B = norm(b);
+    if (!A || !B) return 0;
+    if (A.length < 2 || B.length < 2) return A === B ? 1 : 0;
+    const grams = s => {
+      const m = new Map();
+      for (let i = 0; i < s.length - 1; i++) { const g = s.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1); }
+      return m;
+    };
+    const ga = grams(A), gb = grams(B);
+    let inter = 0;
+    ga.forEach((n, g) => { if (gb.has(g)) inter += Math.min(n, gb.get(g)); });
+    return 2 * inter / ((A.length - 1) + (B.length - 1));
+  }
+
+  /* 德语词面命中率：忽略大小写、标点与 ä/ae 写法 */
+  function wordAccuracy(ref, hyp) {
+    const A = fold(ref).split(" ").filter(Boolean);
+    const B = new Set(fold(hyp).split(" ").filter(Boolean));
+    const hits = A.filter(w => B.has(w)).length;
+    return { hits, total: A.length, acc: A.length ? hits / A.length : 0 };
+  }
+
+  /* 词级差异着色（与听力整句听写同一算法） */
+  function wordDiffHtml(ref, hyp) {
+    const A = fold(ref).split(" ").filter(Boolean);
+    const B = fold(hyp).split(" ").filter(Boolean);
+    const m = A.length, n = B.length;
+    const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+    for (let x = 1; x <= m; x++) for (let y = 1; y <= n; y++) {
+      dp[x][y] = A[x - 1] === B[y - 1] ? dp[x - 1][y - 1] + 1 : Math.max(dp[x - 1][y], dp[x][y - 1]);
+    }
+    let x = m, y = n; const out = [];
+    while (x > 0 && y > 0) {
+      if (A[x - 1] === B[y - 1]) { out.unshift(`<span style="color:var(--ok);font-weight:600">${esc(A[x - 1])}</span>`); x--; y--; }
+      else if (dp[x - 1][y] >= dp[x][y - 1]) { out.unshift(`<span style="color:var(--danger);text-decoration:line-through">${esc(A[x - 1])}</span>`); x--; }
+      else { out.unshift(`<span style="color:var(--text-3)">${esc(B[y - 1])}</span>`); y--; }
+    }
+    while (x > 0) { out.unshift(`<span style="color:var(--danger);text-decoration:line-through">${esc(A[x - 1])}</span>`); x--; }
+    while (y > 0) { out.unshift(`<span style="color:var(--text-3)">${esc(B[y - 1])}</span>`); y--; }
+    return out.join(" ");
   }
 
   /* 大小写、变元音、ß 都折到同一形态：ae/oe/ue/ss */
@@ -370,7 +530,7 @@
         if (ok) { right++; combo++; } else { wrong++; combo = 0; }
         best = Math.max(best, combo);
         window.LD.Store.logAnswer({ type: "special.grammar", ability: "grammar", ok, ms, item: q.q, skill: q.skill });
-        if (!ok) window.LD.Store.addWrong({ module: "专项训练", type: GTYPES[gtype].nm, wrong: q.q, right: q.a, source: q.sub, why: q.why });
+        if (!ok) window.LD.Store.addWrong({ module: "语法专项", type: GTYPES[gtype].nm, wrong: q.q, right: q.a, source: q.sub, why: q.why });
         box.querySelector("#gfb").innerHTML = `
           <div class="corr-item" style="margin-top:12px"><div class="row">
             <span class="${ok ? "badge-v" : "badge-x"}">${ok ? "✓" : "✕"}</span>
@@ -416,6 +576,6 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   function toast(m, t) { window.LD.UI && window.LD.UI.toast(m, t); }
 
-  Object.assign(Mod, { label: "专项训练", icon: "◉", group: "学习闭环", priority: "P0", order: 7, ds: "听力 / 口语 / 阅读 / 翻译四项技能；翻译页签含冠词性别·动词变位·介词支配格" });
+  Object.assign(Mod, { label: "专项训练", icon: "◉", group: "学习闭环", priority: "P0", order: 7, ds: "听力 / 口语 / 阅读 / 翻译四项技能；翻译支持单词与整句，页签含冠词性别·动词变位·介词支配格" });
   window.LD.define("special", Mod);
 })();

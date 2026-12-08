@@ -100,7 +100,7 @@ python tools/knowledge_ingest.py --pack-only          # 只从缓存重打包
 
 | 入口 | 功能 | 结果落点 |
 |---|---|---|
-| 阅读理解 → “AI 生成阅读题” | 按等级/主题生成 2 段短文 + 小标题/正误/选择题 + 中文解析 | `contentPack.reading`，源标记 `AI 生成 · 未人工审校` |
+| 阅读理解 → “AI 生成阅读题” | 按等级/主题生成 2 段短文 + 小标题/正误/选择题 + 中文解析 | `contentPack.reading`，源标记 `AI 生成 · 待校对` |
 | 句法纠错 → “AI 知识点讲解” | 按语法点生成中文讲解 + 例句 + 3 道练习 | `contentPack.grammar` |
 | 错题本 → “AI 扩展词汇” | 按等级/领域生成 B2/C1/C2/专业词条 + 例句 | `contentPack.lexicon` → `LD_LEX`，进入单词队列 |
 
@@ -110,7 +110,7 @@ python tools/knowledge_ingest.py --pack-only          # 只从缓存重打包
 - 严格 JSON 校验：标题/段落/小标题数量、选项下标、词性/等级枚举
 - 去重：阅读按标题+正文哈希，词汇按词条小写去重，已存在则跳过
 - 上限：AI 阅读 24 套、语法 40 条、词汇 200 条；超出按时间淘汰旧 AI 项，不删用户导入包
-- 标注：所有 AI 内容带 `AI 生成 · 未人工审校`；开放语料带 Tatoeba 句 ID/许可
+- 标注：所有 AI 内容带 `AI 生成 · 待校对`；开放语料带 Tatoeba 句 ID/许可
 - 版权：不复制歌德/TestDaF 真题；生成题必须原创，不允许照抄 grounding 句
 
 ---
@@ -128,5 +128,5 @@ python tools/knowledge_ingest.py --pack-only          # 只从缓存重打包
 
 - [ ] 新增数据源先看 `LICENSE` / 数据说明，记录到本文件
 - [ ] 不接 CC BY-NC、无许可、扫描版教材、真题
-- [ ] AI 内容必须标注“未人工审校”，并保留生成参数/时间
+- [ ] AI 内容必须标注“待校对”，并保留生成参数/时间
 - [ ] 每次接入后跑 `knowledge_ingest.py --pack-only`、build/check/smoke/flow

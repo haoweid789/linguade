@@ -1,0 +1,398 @@
+{
+ "Café": {
+  "ex": "Wir treffen uns um drei im Café am Marktplatz.",
+  "exzh": "我们三点在集市广场旁的咖啡馆见面。"
+ },
+ "gradeaus": {
+  "ex": "Fahren Sie hier gradeaus und dann die zweite Straße links.",
+  "exzh": "请从这里直行，然后在第二个路口左转。"
+ },
+ "kriegen": {
+  "ex": "Wenn du die Prüfung bestehst, kriegst du ein Zertifikat.",
+  "exzh": "如果你通过考试，就会拿到一张证书。"
+ },
+ "siebenzig": {
+  "ex": "Mein Opa wird nächsten Monat siebenzig.",
+  "exzh": "我爷爷下个月就七十岁了。"
+ },
+ "Speisenkarte": {
+  "ex": "Auf der Speisenkarte stehen nur drei Gerichte.",
+  "exzh": "菜单上只有三道菜。"
+ },
+ "Händetuch": {
+  "ex": "Nach dem Händewaschen nimmst du das saubere Händetuch.",
+  "exzh": "洗完手后用那条干净的擦手巾。"
+ },
+ "Spass": {
+  "ex": "Der Kurs hat uns allen viel Spass gemacht.",
+  "exzh": "这堂课我们大家都觉得很有意思。"
+ },
+ "verabreden": {
+  "ex": "Morgen verabreden wir uns vor dem Bibliothekseingang.",
+  "exzh": "我们明天约好图书馆门口见。"
+ },
+ "verschieden": {
+  "ex": "Die zwei Städte sind trotz ähnlicher Geschichte ganz verschieden.",
+  "exzh": "这两座城市虽然历史相似，却完全不同。"
+ },
+ "Workshop": {
+  "ex": "Der Workshop für mündliche Prüfung dauert den ganzen Samstag.",
+  "exzh": "口语考试工作坊要上一个整天（周六）。"
+ },
+ "zurücklaufen": {
+  "ex": "Wenn du den Bus verpasst, musst du zur Haltestelle zurücklaufen.",
+  "exzh": "要是你错过了公交车，就得跑回车站。"
+ },
+ "Absenderin": {
+  "ex": "Die Absenderin hat ihren Namen auf dem Umschlag vergessen.",
+  "exzh": "发件人忘了在信封上写自己的名字。"
+ },
+ "Abwartin": {
+  "ex": "Die Abwartin schließt abends das Vereinsheim ab.",
+  "exzh": "女管理员晚上会把俱乐部会所锁上。"
+ },
+ "Backrohr": {
+  "ex": "Der Kuchen bleibt zwanzig Minuten im Backrohr.",
+  "exzh": "蛋糕在烤箱里再放二十分钟。"
+ },
+ "Bancomatkarte": {
+  "ex": "Mit der Bancomatkarte bezahle ich auch kleine Beträge.",
+  "exzh": "我用提款卡连小额也刷卡付。"
+ },
+ "Bankleitzahl": {
+  "ex": "Für die Überweisung brauchst du die Bankleitzahl der Empfängerin.",
+  "exzh": "转账时需要收款人的银行行号。"
+ },
+ "Bankomatkarte": {
+  "ex": "Die Bankomatkarte wurde am Automaten gesperrt.",
+  "exzh": "这张银行卡在提款机上被锁住了。"
+ },
+ "Betriebsrätin": {
+  "ex": "Als Betriebsrätin verhandelt sie mit der Geschäftsführung.",
+  "exzh": "作为工会女委员，她和公司管理层谈判。"
+ },
+ "Brötli": {
+  "ex": "Zum Frühstück hole ich ein frisches Brötli beim Bäcker.",
+  "exzh": "我早餐到面包店买一个新鲜的小面包。"
+ },
+ "Chipkarte": {
+  "ex": "Ohne Chipkarte kannst du am Automaten nichts abheben.",
+  "exzh": "没有芯片卡在自助机上取不了钱。"
+ },
+ "Coiffeur": {
+  "ex": "Der Coiffeur schneidet meine Haare immer zu kurz.",
+  "exzh": "理发师总把我的头发剪得太短。"
+ },
+ "Coiffeuse": {
+  "ex": "Die Coiffeuse fragt zuerst nach deinen Wünschen.",
+  "exzh": "女理发师会先问你的想法。"
+ },
+ "Einwohnerin": {
+  "ex": "Jede Einwohnerin kann die Stadtbibliothek kostenlos benutzen.",
+  "exzh": "每位女性居民都能免费使用市立图书馆。"
+ },
+ "Einzahlung": {
+  "ex": "Die Einzahlung machst du am Schalter der Bank.",
+  "exzh": "存款请到银行柜台办理。"
+ },
+ "Entwickelung": {
+  "ex": "Die Entwickelung der Stadt sieht man auf den alten Fotos.",
+  "exzh": "从这些老照片能看出这座城市的发展。"
+ },
+ "Faschierte": {
+  "ex": "Für die Soße nehmen wir Faschierte vom Metzger.",
+  "exzh": "做肉酱我们从肉铺买绞肉。"
+ },
+ "Feber": {
+  "ex": "In Österreich sagt man oft Feber statt Februar.",
+  "exzh": "在奥地利人们常说 Feber 而不是 Februar。"
+ },
+ "färbig": {
+  "ex": "Wasche die färbige Wäsche bei dreißig Grad.",
+  "exzh": "彩色衣物用三十度洗。"
+ },
+ "Führerausweis": {
+  "ex": "Mein Führerausweis läuft nächsten Monat ab.",
+  "exzh": "我的驾照下个月到期。"
+ },
+ "Glace": {
+  "ex": "Im Sommer essen wir am See eine Glace.",
+  "exzh": "夏天我们在湖边吃一个冰淇淋。"
+ },
+ "Henderl": {
+  "ex": "Zum Sonntagsessen kocht meine Oma ein Henderl.",
+  "exzh": "周日午餐我奶奶会炖一只小鸡。"
+ },
+ "Hendl": {
+  "ex": "In Bayern bestellt man oft ein knuspriges Hendl.",
+  "exzh": "在巴伐利亚人们常点一只脆皮鸡。"
+ },
+ "hieher": {
+  "ex": "Komm hieher, ich zeige dir das Formular.",
+  "exzh": "到这儿来，我指给你看那张表格。"
+ },
+ "Hörerin": {
+  "ex": "Als Hörerin kann ich die Sendung im Archiv nachhören.",
+  "exzh": "作为听众，我可以在档案库里回听这期节目。"
+ },
+ "Krieg": {
+  "ex": "Im Geschichtsunterricht lesen wir über den Krieg.",
+  "exzh": "历史课上我们读关于战争的内容。"
+ },
+ "Kursleiterin": {
+  "ex": "Die Kursleiterin erklärt die Grammatik sehr geduldig.",
+  "exzh": "这门课的女老师讲解语法很有耐心。"
+ },
+ "Käuferin": {
+  "ex": "Die Käuferin hat den Preis noch verhandelt.",
+  "exzh": "女买方又把价格谈了下来。"
+ },
+ "Lernerin": {
+  "ex": "Jede Lernerin bekommt am ersten Tag ein Wörterbuch.",
+  "exzh": "每位女学员第一天都会拿到一本词典。"
+ },
+ "Matura": {
+  "ex": "Nach der Matura hat sie ein Jahr in Berlin gearbeitet.",
+  "exzh": "高中毕业考试后她在柏林工作了一年。"
+ },
+ "Mieterin": {
+  "ex": "Die Mieterin hat die Nebenkosten selbst bezahlt.",
+  "exzh": "女租户自己付了附加费用。"
+ },
+ "Migrantin": {
+  "ex": "Als Migrantin hat sie drei Sprachen gelernt.",
+  "exzh": "作为女性移民，她学了三种语言。"
+ },
+ "Mobilbox": {
+  "ex": "Ich habe dir eine Nachricht auf die Mobilbox gesprochen.",
+  "exzh": "我给你留了一条语音信箱消息。"
+ },
+ "Müesli": {
+  "ex": "Morgens esse ich Müesli mit Joghurt und Banane.",
+  "exzh": "我早上吃麦片，配酸奶和香蕉。"
+ },
+ "Passagierin": {
+  "ex": "Die Passagierin im Zug hatte ihr Ticket vergessen.",
+  "exzh": "那位女乘客坐火车时忘了带票。"
+ },
+ "Pensionist": {
+  "ex": "Seit 2019 ist er Pensionist und reist viel.",
+  "exzh": "从 2019 年起他领取养老金，经常旅行。"
+ },
+ "Pensionistin": {
+  "ex": "Als Pensionistin hat sie jetzt mehr freie Zeit.",
+  "exzh": "退休后她有了更多空闲时间。"
+ },
+ "Personenstand": {
+  "ex": "Im Formular bitte den Personenstand ankreuzen.",
+  "exzh": "请在表格上勾选婚姻状况。"
+ },
+ "Poulet": {
+  "ex": "Zum Mittagessen gibt es Poulet mit Reis.",
+  "exzh": "午餐吃鸡肉配米饭。"
+ },
+ "runterwerfen": {
+  "ex": "Von hier oben kann man die leeren Flaschen nicht einfach runterwerfen.",
+  "exzh": "从这儿楼上不能把空瓶子随手扔下去。"
+ },
+ "Schlagrahm": {
+  "ex": "Zum Kaffee nimmst du am besten einen Löffel Schlagrahm.",
+  "exzh": "喝咖啡最好加一勺鲜奶油。"
+ },
+ "selb": {
+  "ex": "Das Formular habe ich selb ausgefüllt.",
+  "exzh": "这张表格是我自己填的。"
+ },
+ "Seniorin": {
+  "ex": "Die Seniorin geht jeden Morgen am Kanal spazieren.",
+  "exzh": "这位年长的女士每天早上在河边散步。"
+ },
+ "Serviceangestellte": {
+  "ex": "Die Serviceangestellte bringt uns die Rechnung.",
+  "exzh": "那位服务业员工给我们送来账单。"
+ },
+ "Sozialarbeiterin": {
+  "ex": "Die Sozialarbeiterin besucht die Familien zu Hause.",
+  "exzh": "那位女社工上门探访这些家庭。"
+ },
+ "Stiegenhaus": {
+  "ex": "Das Fahrrad darf nicht im Stiegenhaus stehen.",
+  "exzh": "自行车不能放在楼梯间。"
+ },
+ "Teilnehmerin": {
+  "ex": "Jede Teilnehmerin erhält am Ende ein Zertifikat.",
+  "exzh": "每位女参与者最后都会拿到一张证书。"
+ },
+ "twittern": {
+  "ex": "Er twittert fast jeden Tag aus dem Zug.",
+  "exzh": "他几乎每天都在火车上发推文。"
+ },
+ "unterschiedlich": {
+  "ex": "Die Preise sind von Stadt zu Stadt unterschiedlich.",
+  "exzh": "这些价格因城市而异。"
+ },
+ "Versichertenkarte": {
+  "ex": "Beim Arzt zeigst du die Versichertenkarte vor.",
+  "exzh": "看医生时你要出示保险卡。"
+ },
+ "Wandrung": {
+  "ex": "Wir machten früher lange Wandrung durch die Berge.",
+  "exzh": "我们过去常在山区远足。"
+ },
+ "weltenweit": {
+  "ex": "Unsere Meinungen sind dazu weltenweit verschieden.",
+  "exzh": "我们的看法与此相差十万八千里。"
+ },
+ "Znüni": {
+  "ex": "Um neun Uhr machen wir in der Schule Znüni.",
+  "exzh": "九点我们在学校吃上午点心。"
+ },
+ "Zvieri": {
+  "ex": "Nach der Wanderung essen wir gemeinsam Zvieri.",
+  "exzh": "徒步之后我们一起吃下午点心。"
+ },
+ "Arsch": {
+  "ex": "Mir tut vom vielen Sitzen der Arsch weh.",
+  "exzh": "坐太久我屁股疼。"
+ },
+ "ermorden": {
+  "ex": "In dem Film will der Fremde seinen Gastgeber ermorden.",
+  "exzh": "在那部电影里，陌生人想谋杀他的主人。"
+ },
+ "Leiche": {
+  "ex": "Die Polizei fand die Leiche erst nach Wochen.",
+  "exzh": "警方几周后才找到尸体。"
+ },
+ "Mord": {
+  "ex": "Die Polizei ermittelt seit Mai wegen eines Mordes.",
+  "exzh": "警方自五月起就一桩谋杀案展开调查。"
+ },
+ "töten": {
+  "ex": "In der Klasse diskutieren wir, warum man nicht töten darf.",
+  "exzh": "课上我们讨论为什么不可以杀人。"
+ },
+ "Waffe": {
+  "ex": "Im Flugzeug ist das Mitnehmen jeder Waffe verboten.",
+  "exzh": "飞机上禁止携带任何武器。"
+ },
+ "Nachbarschaft": {
+  "ex": "In unserer Nachbarschaft wird seit Mai an der Straße gebaut.",
+  "exzh": "我们邻里一带从五月起一直在修路。"
+ },
+ "platzen": {
+  "ex": "Beim Radfahren ist mir der Reifen mitten auf der Straße geplatzt.",
+  "exzh": "骑车时我的轮胎在路当中爆了。"
+ },
+ "Scheiße": {
+  "ex": "Das ist echt Scheiße, dass der letzte Zug schon weg ist.",
+  "exzh": "末班车已经开走了，真够糟糕的。"
+ },
+ "Schuß": {
+  "ex": "Ihr erster Schuß im Training landete neben dem Tor.",
+  "exzh": "她训练中第一脚射门偏出了球门。"
+ },
+ "Sex": {
+  "ex": "Das Feld Sex im Formular bitte mit m oder w ausfüllen.",
+  "exzh": "表格中的性别栏请用 m 或 w 填写。"
+ },
+ "Haarschnitt": {
+  "ex": "Für den Haarschnitt zahle ich hier elf Euro.",
+  "exzh": "在这儿理发我付十一欧元。"
+ },
+ "Marsch": {
+  "ex": "Der Marsch zur Hütte dauerte drei Stunden.",
+  "exzh": "步行到山屋花了三个小时。"
+ },
+ "marschieren": {
+  "ex": "Die Demonstranten marschierten durch die ganze Altstadt.",
+  "exzh": "示威者游行走过了整个老城。"
+ },
+ "Meinungsverschiedenheit": {
+  "ex": "Wir hatten nur eine kleine Meinungsverschiedenheit über den Termin.",
+  "exzh": "我们只是在时间安排上有点分歧。"
+ },
+ "schonen": {
+  "ex": "Der Arzt rät mir, das rechte Knie zu schonen.",
+  "exzh": "医生建议我保护右膝、少用力。"
+ },
+ "mitmachen": {
+  "ex": "Darf ich bei der Exkursion mitmachen?",
+  "exzh": "我能参加这次考察吗？"
+ },
+ "einpacken": {
+  "ex": "Ich packe meinen Koffer für die Studienfahrt ein.",
+  "exzh": "我为研修旅行收拾行李箱。"
+ },
+ "eintragen": {
+  "ex": "Bitte tragen Sie sich in die Teilnehmerliste ein.",
+  "exzh": "请您在参加人员名单上登记。"
+ },
+ "zumachen": {
+  "ex": "Kannst du bitte das Fenster zumachen?",
+  "exzh": "你能把窗户关上吗？"
+ },
+ "anerkennen": {
+  "ex": "Die Uni anerkennt nur Prüfungen, die im Modulhandbuch stehen.",
+  "exzh": "学校只承认模块手册里列出的考试。"
+ },
+ "anschaffen": {
+  "ex": "Für das Labor mussten wir drei Laptops anschaffen.",
+  "exzh": "为实验室我们购置了三台笔记本。"
+ },
+ "aufführen": {
+  "ex": "Der neue Student führt sich im Kurs überhaupt nicht auf.",
+  "exzh": "那个新生在课上完全不守规矩。"
+ },
+ "ausbilden": {
+  "ex": "Der Betrieb bildet jedes Jahr zehn Leute aus.",
+  "exzh": "这家企业每年培训十个人。"
+ },
+ "feststehen": {
+  "ex": "Der Prüfungstermin steht seit Wochen fest.",
+  "exzh": "考试日期几周前就定下来了。"
+ },
+ "nachschlagen": {
+  "ex": "Unbekannte Wörter schlage ich im Wörterbuch nach.",
+  "exzh": "生词我查词典。"
+ },
+ "zusagen": {
+  "ex": "Ich kann dir nicht fest zusagen, aber ich versuche es.",
+  "exzh": "我不能肯定答应你，但我尽量。"
+ },
+ "ausreden": {
+  "ex": "Lass mich ausreden, ich bin noch nicht fertig.",
+  "exzh": "让我说完，我还没讲完。"
+ },
+ "brauen": {
+  "ex": "Zum Sommerfest brauen wir ein eigenes Bier.",
+  "exzh": "夏日庆祝会上我们自己酿啤酒。"
+ },
+ "revolutionär": {
+  "ex": "Die Idee war für ihre Zeit wirklich revolutionär.",
+  "exzh": "这个想法在当时确实具有革命性。"
+ },
+ "willen": {
+  "ex": "Alles geschah um deiner Gesundheit willen.",
+  "exzh": "做这一切都是为了你的健康。"
+ },
+ "auffallen": {
+  "ex": "Seine rote Jacke fällt allen sofort auf.",
+  "exzh": "他的红夹克马上引起大家注意。"
+ },
+ "Gruß": {
+  "ex": "Am Ende des Briefes steht nur ein knapper Gruß.",
+  "exzh": "信的结尾只有一句简短的问候。"
+ },
+ "wärmen": {
+  "ex": "Im Winter wärmt die Sonne das Zimmer nur kurz.",
+  "exzh": "冬天太阳只能让房间暖一阵。"
+ },
+ "erschießen": {
+  "ex": "Der Jäger musste das kranke Tier erschießen.",
+  "exzh": "猎人不得不射杀那只生病的动物。"
+ },
+ "Busen": {
+  "ex": "Sie trug das kleine Kind an ihrem Busen.",
+  "exzh": "她把小孩子抱在胸前。"
+ }
+}

@@ -1,4 +1,4 @@
-"""LinguaDE · flow_v24：设计系统 v5（3.19.0）渲染结果断言
+"""Lingguang · flow_v24：设计系统 v5（3.19.0）渲染结果断言
 
 对应 docs/ui-upgrade-plan-v5.md 的验收标准。3.17 报告的教训：测 CSS 声明的测试守不住承诺，
 这里全部量「渲染后的真实页面」——computed style、document.fonts、SVG computed fill。

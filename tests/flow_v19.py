@@ -30,7 +30,7 @@ def test_room_layout_and_persona_switch(page):
     page.wait_for_timeout(150)
     assert page.locator("#personaBadge").inner_text() == "慢速入门"
     assert page.evaluate("() => window.LD.Store.s.chatPersona") == "slow"
-    persisted = page.evaluate("() => JSON.parse(localStorage.getItem('linguade.v1')).chatPersona")
+    persisted = page.evaluate("() => JSON.parse(localStorage.getItem('lingguang.v1')).chatPersona")
     assert persisted == "slow"
     assert "Wir sprechen langsam" in page.locator("#log").inner_text()
 

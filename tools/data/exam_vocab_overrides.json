@@ -1,0 +1,1820 @@
+{
+ "_meta": {
+  "说明": "german_exam.db 导入 Lingguang 的人工释义覆盖表；键为德语词条，值为中文释义（或 {zh,pos,article,lvl} 对象）。覆盖表优先于自动择优，重跑导入脚本不会丢失。",
+  "维护": "只在自动结果明显错义/缺中文时添加；中文尽量简短（<= 16 字），多义用「；」分隔，最多 2 个义项。",
+  "更新": "2026-11-03（3.18.6：剔除非标准词头 Händetuch / siebenzig，保留规范形式 Handtuch / siebzig）"
+ },
+ "drop": [
+  "aufzustehen",
+  "dar",
+  "abzuholen",
+  "tranken",
+  "aßen",
+  "siebenzig",
+  "händetuch"
+ ],
+ "overrides": {
+  "wer": "谁",
+  "vierundzwanzig": "二十四",
+  "Achtung": "注意；当心",
+  "Abflug": "起飞",
+  "Abfahrt": "出发；发车",
+  "Anruf": "电话；通话",
+  "Anmeldung": "登记；报名",
+  "Bewerbung": "申请；求职",
+  "Messe": "展览会；展会",
+  "Gegenteil": "相反；对立面",
+  "Durchschnitt": "平均；平均值",
+  "erledigen": "完成；处理",
+  "Essen": "食物；饭菜",
+  "Tote": "死者",
+  "Runde": "回合；一轮",
+  "General": "将军",
+  "Kranke": "病人；患者",
+  "Verwandte": "亲戚；亲属",
+  "Wille": "意志；意愿",
+  "Mai": "五月",
+  "Buckel": "驼背；隆起",
+  "zuschauen": "观看；旁观",
+  "bellen": "吠叫",
+  "geraten": "结果是；陷入",
+  "gleich": "马上；相同的",
+  "Ausweis": "身份证件",
+  "Bescheid": "通知；消息",
+  "unternehmen": "从事；承担",
+  "weichen": "让路；退让",
+  "nur": "只；仅仅",
+  "Lokal": "餐馆；场所",
+  "doof": "愚蠢的",
+  "pingelig": "挑剔的",
+  "Ausflug": "郊游；短途旅行",
+  "Bahnsteig": "站台",
+  "Beamte": "公务员",
+  "eine": "一个（阴性不定冠词）",
+  "Bankomatkarte": "银行卡",
+  "Daten": "数据",
+  "Muschel": "贝壳；贝类",
+  "Hinterkopf": "后脑勺",
+  "Taschenrechner": "计算器",
+  "Uhr": "钟；表",
+  "stellen": "放置；摆放",
+  "bekannt": {
+   "zh": "已知的；著名的",
+   "pos": "adj"
+  },
+  "alleine": "独自",
+  "grade": "正好；刚才",
+  "aussehen": "看起来；显得",
+  "Buchstabe": "字母",
+  "genau": {
+   "zh": "准确的；精确的",
+   "pos": "adj"
+  },
+  "dabei": "在场；同时",
+  "Menge": "数量；人群",
+  "Himmel": "天空；天堂",
+  "anrufen": "打电话",
+  "vorbei": "经过；结束",
+  "Ahnung": "预感；了解",
+  "Ordnung": "秩序；规定",
+  "Kirche": "教堂；教会",
+  "deutsch": {
+   "zh": "德国的；德语的",
+   "pos": "adj"
+  },
+  "zufrieden": {
+   "zh": "满意的",
+   "pos": "adj"
+  },
+  "heraus": "出来",
+  "leben": "生活；活着",
+  "Leben": "生活；生命",
+  "arm": {
+   "zh": "贫穷的",
+   "pos": "adj"
+  },
+  "mal": "一次；一下",
+  "Mal": "次；标记",
+  "Stimme": "声音；嗓音",
+  "zwar": "虽然；确实",
+  "klasse": {
+   "zh": "太棒了",
+   "pos": "adj"
+  },
+  "Blatt": "叶子；纸张",
+  "eben": "刚才；正好",
+  "Rolle": "角色；卷",
+  "Rest": "剩余；其余",
+  "vermutlich": {
+   "zh": "大概的；推测的",
+   "pos": "adj"
+  },
+  "Partei": "政党；党派",
+  "fest": {
+   "zh": "牢固的；固定的",
+   "pos": "adj"
+  },
+  "Sekunde": "秒",
+  "verderben": "破坏；变质",
+  "Vernunft": "理性；理智",
+  "schuld": {
+   "zh": "有责任的；有过错的",
+   "pos": "adj"
+  },
+  "Lebensmittel": "食品",
+  "Salat": "沙拉；生菜",
+  "Vorsicht": "小心；谨慎",
+  "Brunnen": "井；喷泉",
+  "heftig": {
+   "zh": "激烈的；猛烈的",
+   "pos": "adj"
+  },
+  "Bord": "甲板；船舷",
+  "Anspruch": "要求；权利",
+  "Gipfel": "顶峰；峰会",
+  "Kater": "宿醉；公猫",
+  "anwenden": "使用；应用",
+  "ansprechen": "称呼；交谈",
+  "Golf": "高尔夫球",
+  "kaum": "几乎不",
+  "Entschuldigung": "道歉；对不起",
+  "ab": "从…起",
+  "ander": "其他的",
+  "anmelden": "登记；报名",
+  "anziehen": "穿；吸引",
+  "Automat": "自动售货机；机器",
+  "automatisch": {
+   "zh": "自动的",
+   "pos": "adj"
+  },
+  "bar": {
+   "zh": "现金的",
+   "pos": "adj"
+  },
+  "besetzt": {
+   "zh": "被占用的",
+   "pos": "adj"
+  },
+  "besichtigen": "参观",
+  "Blick": "目光；一瞥",
+  "breit": {
+   "zh": "宽的；宽阔的",
+   "pos": "adj"
+  },
+  "das": "定冠词（中性）",
+  "der": "定冠词（阳性）",
+  "die": "定冠词（阴性/复数）",
+  "draußen": "外面",
+  "dürfen": "可以；被允许",
+  "einfach": {
+   "zh": "简单的",
+   "pos": "adj"
+  },
+  "einsteigen": "上车；登机",
+  "Empfänger": "收件人；接收者",
+  "euer": "你们的",
+  "eure": "你们的",
+  "fehlen": "缺少；缺席",
+  "fertig": {
+   "zh": "完成的；准备好的",
+   "pos": "adj"
+  },
+  "freuen": "高兴；使愉快",
+  "früher": {
+   "zh": "以前的；更早的",
+   "pos": "adj"
+  },
+  "gerade": "刚才；正好",
+  "Gleis": "轨道；站台",
+  "Hähnchen": "鸡肉；童子鸡",
+  "Haltestelle": "车站",
+  "Hausmann": "家庭主夫",
+  "hinten": "后面",
+  "Ihr": "您的",
+  "ihr": "她；你们",
+  "Ihre": "您的",
+  "ihre": "她的；你们的",
+  "Kasse": "收银台；结账处",
+  "kein": "没有；无",
+  "kennen": "认识",
+  "klar": {
+   "zh": "清楚的；明白的",
+   "pos": "adj"
+  },
+  "kulturell": {
+   "zh": "文化的",
+   "pos": "adj"
+  },
+  "kümmern": "关心；照顾",
+  "legen": "放置；躺下",
+  "lieber": {
+   "zh": "更喜欢",
+   "pos": "adv"
+  },
+  "man": "人们",
+  "meine": "我的",
+  "Meter": "米",
+  "mieten": "租",
+  "männlich": {
+   "zh": "男性的",
+   "pos": "adj"
+  },
+  "März": "三月",
+  "Mund": "嘴",
+  "nach": "在…之后；向",
+  "nächst": {
+   "zh": "下一个的；最近的",
+   "pos": "adj"
+  },
+  "oben": "上面",
+  "Pfund": "磅",
+  "Schalter": "柜台；开关",
+  "Sehenswürdigkeit": "名胜；景点",
+  "selbständig": {
+   "zh": "独立的",
+   "pos": "adj"
+  },
+  "so": "这样；如此",
+  "später": {
+   "zh": "稍后；后来的",
+   "pos": "adv"
+  },
+  "tanzen": "跳舞",
+  "tun": "做",
+  "um": "围绕；在…时",
+  "umziehen": "搬家；换衣服",
+  "unten": "下面",
+  "verheiratet": {
+   "zh": "已婚的",
+   "pos": "adj"
+  },
+  "Vormittag": "上午",
+  "Vorname": "名字",
+  "Vorwahl": "区号",
+  "Wagen": "车",
+  "weiblich": {
+   "zh": "女性的",
+   "pos": "adj"
+  },
+  "Wiederhören": "再见（电话）",
+  "willkommen": {
+   "zh": "受欢迎的",
+   "pos": "adj"
+  },
+  "wohin": "去哪里",
+  "zirka": "大约",
+  "zurück": "回来；返回",
+  "überweisen": "转账；汇款",
+  "über": "在…上方；关于",
+  "Autobahn": "高速公路",
+  "Fahrkarte": "车票",
+  "Nummer": "号码",
+  "ohne": {
+   "zh": "没有；不带",
+   "pos": "prep"
+  },
+  "seit": {
+   "zh": "自从",
+   "pos": "prep"
+  },
+  "seine": "他的",
+  "unsre": "我们的",
+  "welche": "哪些",
+  "was für ein": "什么样的",
+  "was für eine": "什么样的",
+  "Sie": "您；她",
+  "sie": "她；他们",
+  "Junge": "男孩",
+  "Herd": "炉灶",
+  "Kiosk": "报刊亭",
+  "lieben": "爱",
+  "aufstehen": "起床",
+  "Anschluss": "连接；接续",
+  "vor": "在…前",
+  "unter": "在…下面",
+  "auf": "在…上",
+  "als": "当…时；比",
+  "ansehen": "看；注视",
+  "Ausbildung": "培训；教育",
+  "austragen": "投递；分发",
+  "basteln": "手工制作",
+  "beliebt": {
+   "zh": "受欢迎的",
+   "pos": "adj"
+  },
+  "beraten": "咨询；建议",
+  "bewölkt": {
+   "zh": "多云的",
+   "pos": "adj"
+  },
+  "blond": {
+   "zh": "金发的",
+   "pos": "adj"
+  },
+  "dagegen": "反对；对此",
+  "drüben": "在对面",
+  "dünn": {
+   "zh": "薄的；细的",
+   "pos": "adj"
+  },
+  "einige": "一些",
+  "eintragen": "登记；填写",
+  "einzeln": {
+   "zh": "单个的；各自的",
+   "pos": "adj"
+  },
+  "fit": {
+   "zh": "健康的；状态好的",
+   "pos": "adj"
+  },
+  "fotografieren": "拍照",
+  "früh": {
+   "zh": "早的",
+   "pos": "adj"
+  },
+  "Geschirr": "餐具",
+  "Handtuch": "毛巾",
+  "hart": {
+   "zh": "硬的；艰难的",
+   "pos": "adj"
+  },
+  "Haushalt": "家务；家庭",
+  "Heizung": "暖气",
+  "her": "过来",
+  "herein": "进来",
+  "Kette": "项链；链条",
+  "komisch": {
+   "zh": "奇怪的；好笑的",
+   "pos": "adj"
+  },
+  "Krankenkasse": "医疗保险公司",
+  "Kredit": "贷款；信用",
+  "Kreuzung": "十字路口",
+  "Krimi": "侦探小说；犯罪片",
+  "Lust": "兴趣；乐趣",
+  "natürlich": {
+   "zh": "自然的；当然",
+   "pos": "adj"
+  },
+  "Nächste": {
+   "zh": "下一个的；最近的",
+   "pos": "adj"
+  },
+  "offen": {
+   "zh": "开着的；开放的",
+   "pos": "adj"
+  },
+  "Portion": "一份",
+  "Rind": "牛；牛肉",
+  "Rücken": "背部",
+  "rufen": "叫；喊",
+  "schriftlich": {
+   "zh": "书面的",
+   "pos": "adj"
+  },
+  "schwanger": {
+   "zh": "怀孕的",
+   "pos": "adj"
+  },
+  "schädlich": {
+   "zh": "有害的",
+   "pos": "adj"
+  },
+  "selbst": "自己",
+  "spannend": {
+   "zh": "令人兴奋的",
+   "pos": "adj"
+  },
+  "Spaziergang": "散步",
+  "sterben": "死亡；去世",
+  "Stockwerk": "楼层",
+  "Tablet": "平板电脑",
+  "teilen": "分享；划分",
+  "Topf": "锅",
+  "trainieren": "训练",
+  "traurig": {
+   "zh": "伤心的",
+   "pos": "adj"
+  },
+  "trocken": {
+   "zh": "干燥的",
+   "pos": "adj"
+  },
+  "umsteigen": "换乘",
+  "unbedingt": "一定；无论如何",
+  "Vermieterin": "女房东",
+  "verschieben": "推迟；移动",
+  "Verspätung": "延误；晚点",
+  "wach": {
+   "zh": "醒着的",
+   "pos": "adj"
+  },
+  "wecken": "叫醒",
+  "Witz": "笑话",
+  "Workshop": "工作坊",
+  "Wäsche": "衣物；洗衣",
+  "Zahn": "牙齿",
+  "Zettel": "纸条",
+  "zurückgeben": "归还",
+  "wert": {
+   "zh": "值得的；有价值的",
+   "pos": "adj"
+  },
+  "absolut": {
+   "zh": "绝对的",
+   "pos": "adj"
+  },
+  "riesig": {
+   "zh": "巨大的",
+   "pos": "adj"
+  },
+  "verraten": "背叛；泄露",
+  "pflanzen": "种植",
+  "aufmerksam": {
+   "zh": "细心的；注意的",
+   "pos": "adj"
+  },
+  "Blitz": "闪电",
+  "verwechseln": "混淆",
+  "auffallen": "引人注意",
+  "beachten": "注意；遵守",
+  "hierher": "到这里",
+  "aufhalten": "停留；阻止",
+  "wenden": "转向；翻转",
+  "pflegen": "照顾；护理",
+  "besorgen": "弄到；照顾",
+  "langweilen": "使无聊",
+  "Umgebung": "环境；周围",
+  "Punkt": "点；要点",
+  "Sinn": "意义；感觉",
+  "Umleitung": "绕行；改道",
+  "Umweg": "绕路；弯路",
+  "Weile": "一会儿；片刻",
+  "Esel": "驴",
+  "japanisch": {
+   "zh": "日本的；日语的",
+   "pos": "adj"
+  },
+  "Volk": "人民；民族",
+  "herum": "周围；到处",
+  "davon": "从中；关于它",
+  "kehren": "扫；返回",
+  "leid": {
+   "zh": "抱歉的；遗憾的",
+   "pos": "adj"
+  },
+  "Rechenschaft": "问责；交代",
+  "Pole": "波兰人",
+  "Siedlung": "定居点；住宅区",
+  "ungeheuer": "巨大的；极其",
+  "kriminell": {
+   "zh": "犯罪的",
+   "pos": "adj"
+  },
+  "Busen": "胸部；乳房",
+  "Irgendjemand": "某人",
+  "Summe": "总和；金额",
+  "Schauspielerin": "女演员",
+  "Ski": "滑雪板",
+  "Verzeihung": "原谅；对不起",
+  "Leistung": "成绩；表现",
+  "Wirkung": "效果；作用",
+  "widersprechen": "反驳；反对",
+  "verstorben": {
+   "zh": "已故的",
+   "pos": "adj"
+  },
+  "Russe": "俄罗斯人",
+  "Zwilling": "双胞胎",
+  "verwirklichen": "实现",
+  "versammeln": "聚集",
+  "losgehen": "出发；开始",
+  "untergehen": "下沉；日落",
+  "Umgang": "交往；打交道",
+  "allergisch": {
+   "zh": "过敏的",
+   "pos": "adj"
+  },
+  "Klappe": "盖子；翻盖",
+  "anlegen": "建立；投资",
+  "pfeifen": "吹口哨",
+  "worauf": "在什么上面；对此",
+  "Anzahl": "数量",
+  "Cousin": "表兄弟；堂兄弟",
+  "Alphabet": "字母表",
+  "weltweit": {
+   "zh": "全世界的",
+   "pos": "adj"
+  },
+  "Zeile": "行；一行",
+  "anstrengend": {
+   "zh": "累人的；费力的",
+   "pos": "adj"
+  },
+  "Enkel": "孙子；外孙",
+  "Cousine": "表姐妹；堂姐妹",
+  "Betrieb": "企业；运营",
+  "Studie": "研究",
+  "Etage": "楼层",
+  "winken": "挥手",
+  "Zustimmung": "同意；赞同",
+  "Betrag": "金额",
+  "worum": "关于什么",
+  "anerkennen": "承认；认可",
+  "abbiegen": "拐弯",
+  "heim": "回家",
+  "Bauernhof": "农场",
+  "geduldig": {
+   "zh": "耐心的",
+   "pos": "adj"
+  },
+  "ausstehen": "忍受",
+  "Niederlage": "失败；败北",
+  "Last": "负担；负荷",
+  "aussetzen": "暂停；暴露",
+  "spanisch": {
+   "zh": "西班牙的；西班牙语的",
+   "pos": "adj"
+  },
+  "Drittel": "三分之一",
+  "Hinsicht": "方面；角度",
+  "Einsatz": "投入；使用",
+  "breiten": "铺开；展开",
+  "woran": "在什么上；关于什么",
+  "ungarisch": {
+   "zh": "匈牙利的；匈牙利语的",
+   "pos": "adj"
+  },
+  "Ausrede": "借口",
+  "Freundlichkeit": "友好；亲切",
+  "arabisch": {
+   "zh": "阿拉伯的；阿拉伯语的",
+   "pos": "adj"
+  },
+  "soeben": {
+   "zh": "刚刚",
+   "lvl": "B2"
+  },
+  "ersparen": "节省；省去",
+  "demokratisch": {
+   "zh": "民主的",
+   "pos": "adj"
+  },
+  "Redner": "演讲者",
+  "belegen": "证明；占据",
+  "wirtschaftlich": {
+   "zh": "经济的",
+   "pos": "adj"
+  },
+  "wohlhabend": {
+   "zh": "富裕的",
+   "pos": "adj"
+  },
+  "malerisch": {
+   "zh": "如画的",
+   "pos": "adj"
+  },
+  "Altar": "祭坛",
+  "zutrauen": "信任；相信（某人能）",
+  "Gastgeber": "主人；东道主",
+  "Wechselgeld": "找零",
+  "originell": "有创意的；原作的",
+  "Reichweite": "范围；射程",
+  "abfinden": "接受；妥协",
+  "innig": {
+   "zh": "亲密的；深切的",
+   "pos": "adj"
+  },
+  "feierlich": {
+   "zh": "庄严的；隆重的",
+   "pos": "adj"
+  },
+  "unterirdisch": {
+   "zh": "地下的",
+   "pos": "adj"
+  },
+  "zugegen": {
+   "zh": "在场的",
+   "pos": "adj"
+  },
+  "ausarbeiten": "制定；详细阐述",
+  "verweilen": "逗留",
+  "behutsam": {
+   "zh": "小心的；谨慎的",
+   "pos": "adj"
+  },
+  "lahm": {
+   "zh": "瘸的；迟缓的",
+   "pos": "adj"
+  },
+  "Besteck": "餐具",
+  "ruinieren": "毁掉；破坏",
+  "vergehen": "流逝；过去",
+  "fort": "离开；继续",
+  "wachen": "醒着；看守",
+  "lass": "让；留下",
+  "weh": {
+   "zh": "痛的；难受的",
+   "pos": "adj"
+  },
+  "geschickt": {
+   "zh": "熟练的；灵巧的",
+   "pos": "adj"
+  },
+  "willen": {
+   "zh": "为了",
+   "pos": "prep"
+  },
+  "grausam": {
+   "zh": "残忍的",
+   "pos": "adj"
+  },
+  "auswendig": "凭记忆",
+  "lauten": "听起来；内容是",
+  "köstlich": {
+   "zh": "美味的；珍贵的",
+   "pos": "adj"
+  },
+  "Maß": "尺寸；程度",
+  "verfügen": "拥有；支配",
+  "überlassen": "留给；让给",
+  "weisen": "指向；指引",
+  "abhalten": "阻止；挡开",
+  "Unterlage": "垫子；资料",
+  "Wirt": "酒馆老板；店主",
+  "Abfall": "垃圾；废物",
+  "Panne": "故障",
+  "anhaben": "穿着",
+  "finanzieren": "资助；融资",
+  "individuell": {
+   "zh": "个人的；个性化的",
+   "pos": "adj"
+  },
+  "Erholung": "休息；恢复",
+  "festlegen": "确定；规定",
+  "entschlossen": {
+   "zh": "坚决的；果断的",
+   "pos": "adj"
+  },
+  "bestimmt": {
+   "zh": "确定的；一定的",
+   "pos": "adj"
+  },
+  "umgekehrt": {
+   "zh": "反之亦然",
+   "pos": "adv"
+  },
+  "angehen": "涉及；开始",
+  "richten": "对准；整理",
+  "Umstand": "情况；环境",
+  "schalten": "切换；转换",
+  "erleichtern": "使容易；减轻",
+  "einrichten": "布置；设立",
+  "Strecke": "路程；路线",
+  "frieren": "感到冷；结冰",
+  "Pflaster": "创可贴；路面",
+  "Tropfen": "滴；水滴",
+  "ausbilden": "培训；培养",
+  "Profi": "专业人士；职业选手",
+  "verschreiben": "开处方；写错",
+  "abschreiben": "抄写；抄袭",
+  "Gewerkschaft": "工会",
+  "einzahlen": "存入；缴纳",
+  "duzen": "用“你”称呼",
+  "Lexikon": "词典；百科",
+  "aufladen": "充电；装载",
+  "Entlassung": "解雇；出院",
+  "Hausmeister": "楼管；管理员",
+  "Sonderangebot": "特价商品",
+  "siezen": "用“您”称呼",
+  "kaputtgehen": "坏掉；破碎",
+  "einheitlich": {
+   "zh": "统一的",
+   "pos": "adj"
+  },
+  "link": {
+   "zh": "左边的",
+   "pos": "adj"
+  },
+  "Treffpunkt": "集合点",
+  "Halt": "停止；支撑",
+  "Direktorin": "女经理；女校长",
+  "klingeln": "按铃；响铃",
+  "gerecht": {
+   "zh": "公正的；公平的",
+   "pos": "adj"
+  },
+  "pensionieren": "使退休",
+  "Beratung": "咨询；建议",
+  "parkieren": "停车",
+  "messen": "测量",
+  "Quartier": "住宿；驻地",
+  "folgen": "跟随；接着",
+  "eckig": {
+   "zh": "有棱角的；方形的",
+   "pos": "adj"
+  },
+  "Tat": "行为；事迹",
+  "Leiterin": "女领导；女负责人",
+  "Schade": "遗憾；可惜",
+  "entgegenkommen": "迎合；让步",
+  "feststehen": "确定；定下",
+  "faulenzen": "偷懒",
+  "leisten": "做出；承担",
+  "verliebt": {
+   "zh": "恋爱的",
+   "pos": "adj"
+  },
+  "Wirtin": "女房东；女店主",
+  "stechen": "刺；蜇",
+  "retten": "拯救",
+  "Strom": "电；河流",
+  "Ordination": "诊所；任命",
+  "einbrechen": "闯入；破门",
+  "gespannt": {
+   "zh": "紧张的；期待的",
+   "pos": "adj"
+  },
+  "finanziell": {
+   "zh": "财务的；金融的",
+   "pos": "adj"
+  },
+  "nachschlagen": "查阅",
+  "Bub": "男孩",
+  "erteilen": "授予；给予",
+  "auftauchen": "出现；露面",
+  "Fahne": "旗帜",
+  "fertigstellen": "完成",
+  "lenken": "引导；操纵",
+  "aufbringen": "筹集；激起",
+  "Zauberer": "魔术师；巫师",
+  "absehen": "预见；不顾",
+  "aufziehen": "抚养；拉起",
+  "abstellen": "关掉；停放",
+  "Ast": "树枝",
+  "verwickeln": "卷入；纠缠",
+  "Kofferraum": "后备箱",
+  "verschlossen": {
+   "zh": "锁着的；封闭的",
+   "pos": "adj"
+  },
+  "streicheln": "抚摸",
+  "Leichtigkeit": "轻松；容易",
+  "Weltall": "宇宙",
+  "anrichten": "造成；引起",
+  "entsetzlich": {
+   "zh": "可怕的；令人震惊的",
+   "pos": "adj"
+  },
+  "liebevoll": {
+   "zh": "深情的；充满爱的",
+   "pos": "adj"
+  },
+  "Bestellung": "订单；订购",
+  "anklagen": "控告",
+  "wehren": "自卫；反抗",
+  "kratzen": "抓；挠",
+  "ausnutzen": "利用；剥削",
+  "taugen": "有用；适合",
+  "drum": "因此；围绕",
+  "vornehmen": "进行；从事",
+  "lebhaft": {
+   "zh": "活泼的；生动的",
+   "pos": "adj"
+  },
+  "stehend": {
+   "zh": "站着的",
+   "pos": "adj"
+  },
+  "unterzeichnen": "签署",
+  "bemerkenswert": {
+   "zh": "值得注意的；显著的",
+   "pos": "adj"
+  },
+  "läuten": "响铃；敲钟",
+  "Güte": "质量；善良",
+  "ohnmächtig": {
+   "zh": "昏迷的；无力的",
+   "pos": "adj"
+  },
+  "Bäcker": "面包师",
+  "außerordentlich": {
+   "zh": "非凡的；特别的",
+   "pos": "adj"
+  },
+  "aufhängen": "悬挂；挂起",
+  "hüten": "看管；守护",
+  "übertrieben": {
+   "zh": "夸张的；过分的",
+   "pos": "adj",
+   "lvl": "B2"
+  },
+  "auslösen": "触发；引起",
+  "Lass": "让；留下",
+  "vornehm": {
+   "zh": "高雅的；尊贵的",
+   "pos": "adj"
+  },
+  "vorliegen": "存在；提交",
+  "Handvoll": "一把；少量",
+  "heimsuchen": "侵袭；困扰",
+  "Springer": "跳跃者；跳投者",
+  "Tyrann": "暴君",
+  "Wanderer": "徒步者",
+  "Balken": "横梁",
+  "Selig": {
+   "zh": "有福的；快乐的",
+   "pos": "adj"
+  },
+  "Bedacht": "考虑；周到",
+  "zuwider": {
+   "zh": "令人厌恶的",
+   "pos": "adj"
+  },
+  "einsehen": "理解；查看",
+  "preisgeben": "放弃；泄露",
+  "ausgedehnt": {
+   "zh": "广阔的；延长的",
+   "pos": "adj"
+  },
+  "Show": {
+   "zh": "表演；演出",
+   "lvl": "A2"
+  },
+  "Belang": "重要性；利益",
+  "demonstrieren": "演示；示威",
+  "verriegeln": "锁上",
+  "zeitlich": {
+   "zh": "时间的；临时的",
+   "pos": "adj"
+  },
+  "Heiliger": {
+   "zh": "圣人",
+   "lvl": "B2"
+  },
+  "zuschreiben": "归因于；写给",
+  "Vorstand": "董事会",
+  "Ladung": "货物；装载",
+  "angeboren": {
+   "zh": "先天的",
+   "pos": "adj"
+  },
+  "Hauptrolle": "主角",
+  "verfahren": "处理；行驶",
+  "funkeln": "闪烁；闪闪发光",
+  "hinfahren": "去那里；开车去",
+  "schonen": "保护；爱惜",
+  "konsequent": {
+   "zh": "一贯的；坚决的",
+   "pos": "adj"
+  },
+  "quatschen": "闲聊；胡说",
+  "improvisieren": "即兴发挥",
+  "Bock": "公羊；兴致",
+  "erleuchten": "照亮；启发",
+  "brummen": "嗡嗡；低吼",
+  "durchqueren": "穿过",
+  "gefälligst": "务必；劳驾",
+  "zäh": {
+   "zh": "坚韧的；黏稠的",
+   "pos": "adj"
+  },
+  "Täuschung": "欺骗；错觉",
+  "auffällig": {
+   "zh": "显眼的；引人注目的",
+   "pos": "adj"
+  },
+  "Lücke": "缺口；空隙",
+  "aufklären": "澄清；解释",
+  "Rückseite": "背面；反面",
+  "gleichmäßig": {
+   "zh": "均匀的",
+   "pos": "adj"
+  },
+  "großziehen": "抚养",
+  "gütig": {
+   "zh": "和蔼的；仁慈的",
+   "pos": "adj"
+  },
+  "minderjährig": {
+   "zh": "未成年的",
+   "pos": "adj"
+  },
+  "Rüstung": "盔甲；装备",
+  "mäßig": {
+   "zh": "适度的；中等的",
+   "pos": "adj"
+  },
+  "mager": {
+   "zh": "瘦的；贫乏的",
+   "pos": "adj"
+  },
+  "erfahren": "得知；经历",
+  "gering": {
+   "zh": "少的；轻微的",
+   "pos": "adj"
+  },
+  "Senior": "年长者；资深者",
+  "Fall": "案件；情况",
+  "waagrecht": {
+   "zh": "水平的",
+   "pos": "adj"
+  },
+  "alternativ": {
+   "zh": "替代的；另类的",
+   "pos": "adj"
+  },
+  "unterstreichen": "强调；画线",
+  "da": "因为；当…时",
+  "Erkältung": "感冒",
+  "Faschierte": {
+   "zh": "绞肉",
+   "pos": "n",
+   "article": "das"
+  },
+  "fließend": {
+   "zh": "流利的；流动的",
+   "pos": "adj"
+  },
+  "grüßen": "问候",
+  "Händlerin": "女商人；女经销商",
+  "häufig": {
+   "zh": "频繁的",
+   "pos": "adj"
+  },
+  "Henderl": "鸡肉",
+  "Hendl": "鸡肉",
+  "hieher": "到这里",
+  "Kostüm": "服装；戏服",
+  "nämlich": "即；也就是",
+  "ob": "是否",
+  "Personenstand": "婚姻状况；身份",
+  "sowohl": "既…又",
+  "Steward": "乘务员；空乘",
+  "twittern": "发推文",
+  "überqueren": "穿越",
+  "Verkäuferin": "女售货员",
+  "zugänglich": {
+   "zh": "可进入的；易接近的",
+   "pos": "adj"
+  },
+  "Zünder": "雷管；点火器",
+  "Zündholz": "火柴",
+  "nahe": {
+   "zh": "近的；附近的",
+   "pos": "adj"
+  },
+  "Fläche": "面积；表面",
+  "kontaktieren": "联系",
+  "Junggeselle": "单身汉",
+  "polnisch": "波兰的；波兰语的",
+  "Abwartin": "（房屋）女管理员",
+  "Matura": "（奥地利·瑞士）高中毕业考试",
+  "dass": {
+   "zh": "（连词，引导从句）"
+  },
+  "Praktikantin": {
+   "zh": "女实习生"
+  },
+  "betreffen": {
+   "zh": "涉及；影响"
+  },
+  "Sprecher": {
+   "zh": "演讲者；发言人"
+  },
+  "zulegen": {
+   "zh": "加快；增添"
+  },
+  "auslegen": {
+   "zh": "铺设；解释；垫付"
+  },
+  "Lift": {
+   "zh": "电梯"
+  },
+  "Droge": {
+   "zh": "毒品；药物"
+  },
+  "Creme": {
+   "zh": "护肤霜；奶油"
+  },
+  "pleite": {
+   "zh": "破产的；没钱的"
+  },
+  "Rausch": {
+   "zh": "醉态；陶醉",
+   "lvl": "B2"
+  },
+  "Majestät": {
+   "zh": "陛下"
+  },
+  "Schraube": {
+   "zh": "螺丝"
+  },
+  "Schrift": {
+   "zh": "字迹；字体"
+  },
+  "Letzter": {
+   "zh": "最后一个（人或物）"
+  },
+  "zurückhaltend": {
+   "zh": "矜持的；克制的"
+  },
+  "überdrüssig": {
+   "zh": "厌倦的"
+  },
+  "Übereinstimmung": {
+   "zh": "一致；共识"
+  },
+  "EC-Karte": {
+   "zh": "借记卡"
+  },
+  "mittlerer": {
+   "zh": "中间的"
+  },
+  "Kleiner": {
+   "zh": "较小的"
+  },
+  "Spezialität": {
+   "zh": "特产；特色菜",
+   "lvl": "B2"
+  },
+  "toben": {
+   "zh": "喧闹；发怒",
+   "lvl": "B1"
+  },
+  "Einigkeit": {
+   "zh": "团结；一致",
+   "lvl": "B2"
+  },
+  "Sympathie": {
+   "zh": "好感；同情",
+   "lvl": "B2"
+  },
+  "grundsätzlich": {
+   "zh": "原则上的；基本上",
+   "lvl": "B1"
+  },
+  "Depression": {
+   "zh": "抑郁；萧条",
+   "lvl": "B1"
+  },
+  "Verständigung": {
+   "zh": "沟通；理解",
+   "lvl": "B2"
+  },
+  "Schwimmbecken": {
+   "lvl": "A2"
+  },
+  "Haustür": {
+   "lvl": "A2"
+  },
+  "niedlich": {
+   "lvl": "A2"
+  },
+  "heimgehen": {
+   "lvl": "A2"
+  },
+  "Araber": {
+   "lvl": "A2"
+  },
+  "Tinte": {
+   "lvl": "A2"
+  },
+  "Kummer": {
+   "lvl": "B1"
+  },
+  "Faulheit": {
+   "lvl": "B1"
+  },
+  "Debatte": {
+   "lvl": "B1"
+  },
+  "bekennen": {
+   "lvl": "B1"
+  },
+  "erröten": {
+   "lvl": "B1"
+  },
+  "einholen": {
+   "lvl": "B1"
+  },
+  "erzeugen": {
+   "lvl": "B1"
+  },
+  "Diebstahl": {
+   "lvl": "B1"
+  },
+  "Bettler": {
+   "lvl": "B1"
+  },
+  "impfen": {
+   "lvl": "B1"
+  },
+  "Sonnenuntergang": {
+   "lvl": "B1"
+  },
+  "Kompliment": {
+   "lvl": "B2"
+  },
+  "wirksam": {
+   "lvl": "B2"
+  },
+  "umfangreich": {
+   "lvl": "B2"
+  },
+  "vermischen": {
+   "lvl": "B2"
+  },
+  "Unterbrechung": {
+   "lvl": "B2"
+  },
+  "Vereinbarung": {
+   "lvl": "B2"
+  },
+  "Bezeichnung": {
+   "lvl": "B2"
+  },
+  "Fälschung": {
+   "lvl": "B2"
+  },
+  "bewaffnet": {
+   "lvl": "B2"
+  },
+  "eintreffen": {
+   "lvl": "B2"
+  },
+  "verprügeln": {
+   "lvl": "B2"
+  },
+  "herumführen": {
+   "lvl": "B2"
+  },
+  "Gastfreundschaft": {
+   "lvl": "B2"
+  },
+  "inkompetent": {
+   "lvl": "B2"
+  },
+  "Fülle": {
+   "lvl": "B2"
+  },
+  "abfahren": "出发；驶离",
+  "an": "在…旁；到",
+  "aus": "从…出来；来自",
+  "Auskunft": "问讯处；信息",
+  "bei": "在…处；在…身边",
+  "bleiben": "停留；保持",
+  "bös": "坏的；生气的",
+  "böse": "坏的；生气的",
+  "Feiertag": "节日；法定假日",
+  "fliegen": "飞；乘飞机",
+  "frei": "自由的；空闲的",
+  "gefallen": "使喜欢；中意",
+  "Glas": "玻璃杯；玻璃",
+  "grillen": "烧烤",
+  "halten": "拿着；停住",
+  "heißen": "名叫；称为",
+  "hoch": "高的",
+  "Karte": "卡片；票；地图",
+  "laut": "大声的；吵闹的",
+  "meist": "大多数的；通常",
+  "mit": "和…一起",
+  "mitnehmen": "带走；随身带",
+  "Praxis": "诊所；实践",
+  "Raum": "房间；空间",
+  "Reis": "大米",
+  "Saft": "果汁；汁",
+  "schmecken": "尝起来；可口",
+  "sich": "自己",
+  "Stelle": "位置；职位",
+  "wehtun": "使疼；伤害",
+  "Wochentag": "星期几；工作日",
+  "wunderbar": "美妙的；极好的",
+  "zu": "到；过于",
+  "Aufgabe": "任务；作业",
+  "besuchen": "拜访；参观",
+  "Eintritt": "入场；门票",
+  "Halbpension": "半膳（早晚餐）",
+  "Partner": "伙伴；伴侣",
+  "Platz": "位置；广场",
+  "Rezeption": "前台；接待处",
+  "Anrufbeantworter": "电话答录机",
+  "Arbeitsplatz": "工作岗位；工位",
+  "Durchsage": "广播通知",
+  "Licht": "光；灯",
+  "mitmachen": "参加；跟着做",
+  "auch": "也；还",
+  "kurz": "短的",
+  "kaputt": "坏了的",
+  "Glückwunsch": "祝贺；恭喜",
+  "herzlich": "衷心的；亲切的",
+  "Geburtstag": "生日",
+  "Anfang": "开始；开端",
+  "Ankunft": "到达；抵达",
+  "Ausgang": "出口",
+  "Eingang": "入口",
+  "Feierabend": "下班（时间）",
+  "Angst": "恐惧；害怕",
+  "aufräumen": "整理；收拾",
+  "bedanken": "感谢",
+  "Besuch": "拜访；来访",
+  "braten": "煎；烤",
+  "bunt": "彩色的；多彩的",
+  "Ding": "东西；事物",
+  "doch": "却；可是；语气加强",
+  "dorther": "从那里",
+  "endlich": "终于",
+  "erinnern": "想起；提醒",
+  "erst": "才；首先",
+  "Fach": "学科；专业",
+  "Fahrplan": "时刻表",
+  "Fest": "节日；庆祝活动",
+  "Festival": "音乐节；艺术节",
+  "fleißig": "勤奋的",
+  "Gericht": "菜肴；法院",
+  "Geschichte": "故事；历史",
+  "gesund": "健康的",
+  "hoffentlich": "但愿",
+  "Kleid": "连衣裙",
+  "Kontakt": "联系；接触",
+  "kostenlos": "免费的",
+  "Landschaft": "风景；景色",
+  "Link": "链接",
+  "Mannschaft": "运动队；球队",
+  "meinen": "认为；意思是",
+  "Mütze": "帽子",
+  "nennen": "叫；命名",
+  "nett": "友好的；可爱的",
+  "Paar": "一对；夫妇",
+  "plötzlich": "突然的",
+  "Rad": "自行车；轮子",
+  "Rathaus": "市政厅",
+  "rein": "进去；纯粹的",
+  "Reinigung": "清洁；干洗店",
+  "Rentner": "退休人员",
+  "Rentnerin": "退休女性",
+  "schade": "可惜的；遗憾的",
+  "schaffen": "完成；创造",
+  "Seite": "页；侧面",
+  "setzen": "放置；坐下",
+  "sonnig": "阳光充足的",
+  "Stadtplan": "城市地图",
+  "stark": "强的；强壮的",
+  "stattfinden": "举行",
+  "stressig": "压力大的",
+  "Stück": "块；件；片",
+  "super": "极好的",
+  "sympathisch": "讨人喜欢的",
+  "Tipp": "建议；提示",
+  "toll": "极好的；了不起的",
+  "tragen": "穿；戴；携带",
+  "verabreden": "约定；约会",
+  "verreisen": "出门旅行",
+  "wahr": "真实的",
+  "Werkstatt": "修理厂；车间",
+  "witzig": "滑稽的；好笑的",
+  "zeichnen": "画；绘制",
+  "ziehen": "拉；搬；泡（茶）",
+  "ärgern": "生气；惹恼",
+  "anders": "不同地；另外",
+  "Ball": "球；舞会",
+  "denken": "想；认为",
+  "egal": "无所谓的",
+  "eigentlich": "实际上的；其实",
+  "einpacken": "包装；收拾",
+  "Eis": "冰；冰淇淋",
+  "Apparat": "设备；装置",
+  "ausgeben": "花费；支出",
+  "auspacken": "打开（包裹）",
+  "Ausstellung": "展览",
+  "bequem": "舒适的",
+  "allerbest": "最好的",
+  "allerschönst": "最美的",
+  "alltäglich": "日常的",
+  "anwesend": "在场的",
+  "befriedigend": "令人满意的",
+  "begrenzt": "有限的",
+  "bereit": "准备好的",
+  "biologisch": "生物的",
+  "blass": "苍白的",
+  "durstig": "渴的",
+  "einzig": "唯一的",
+  "elektronisch": "电子的",
+  "endgültig": "最终的",
+  "erschöpft": "筋疲力尽的",
+  "eventuell": "也许；可能的",
+  "ewig": "永恒的",
+  "farbig": "彩色的",
+  "feucht": "潮湿的",
+  "folgend": "以下的",
+  "frech": "放肆的；厚脸皮的",
+  "fröhlich": "快乐的",
+  "gar": "熟的；完全",
+  "gemütlich": "舒适的",
+  "gesamt": "全部的",
+  "geschieden": "离婚的",
+  "giftig": "有毒的",
+  "gründlich": "彻底的",
+  "inner": "内部的",
+  "interessiert": "感兴趣的",
+  "künstlich": "人造的",
+  "maximal": "最大的；最多",
+  "menschlich": "人的；人性的",
+  "musikalisch": "音乐的；有音乐天赋的",
+  "mündlich": "口头的",
+  "ordentlich": "整洁的",
+  "Original": "原件；原作",
+  "parallel": "平行的",
+  "pauschal": "一揽子；笼统的",
+  "politisch": "政治的",
+  "rechtlich": "法律上的",
+  "reif": "成熟的",
+  "salzig": "咸的",
+  "selbstverständlich": "理所当然的",
+  "senkrecht": "垂直的",
+  "sinnlos": "无意义的",
+  "sparsam": "节俭的",
+  "spitz": "尖的",
+  "statistisch": "统计的",
+  "steil": "陡的",
+  "stilistisch": "风格上的",
+  "sämtlich": "全部的",
+  "taub": "聋的；（手）麻木的",
+  "theoretisch": "理论上的",
+  "tolerant": "宽容的",
+  "treu": "忠实的",
+  "ungefähr": "大约",
+  "ungewöhnlich": "不寻常的",
+  "ursprünglich": "最初的；原来",
+  "Vergangenheit": "过去",
+  "vergnügt": "快乐的",
+  "verrückt": "疯狂的",
+  "vorder": "前面的",
+  "völlig": "完全的",
+  "waagerecht": "水平的",
+  "weiter": "更远的；继续",
+  "weltenweit": "全世界的",
+  "wütend": "生气的",
+  "ziemlich": "相当",
+  "Zukunft": "未来",
+  "zukünftig": "未来的",
+  "ängstlich": "胆怯的",
+  "äußerlich": "外表的",
+  "öffentlich": "公共的；公开的",
+  "ökologisch": "生态的",
+  "üblich": "通常的",
+  "Amt": "职务；机关",
+  "Einkauf": "购物",
+  "Masse": "质量；大量",
+  "amerikanisch": "美国的",
+  "aufrichtig": "真诚的",
+  "außergewöhnlich": "非凡的",
+  "Besseres": "更好的",
+  "friedlich": "和平的",
+  "Gebrauch": "使用；用途",
+  "gegenwärtig": "当前的",
+  "gewiß": "确定的",
+  "herrlich": "美妙的",
+  "kommend": "即将到来的",
+  "Objekt": "物体；对象",
+  "sorgfältig": "仔细的",
+  "türkisch": "土耳其的",
+  "unbekannt": "未知的",
+  "unendlich": "无限的",
+  "unerwartet": "意外的",
+  "unwahrscheinlich": "不太可能的",
+  "absurd": "荒诞的",
+  "anständig": "正派的",
+  "beliebig": "任意的",
+  "eiskalt": "冰冷的",
+  "faszinierend": "迷人的",
+  "flüssig": "液态的；流利的",
+  "gelaunt": "心情…的",
+  "gelegentlich": "偶尔的",
+  "geliebt": "被爱的；心爱的",
+  "genial": "天才的；绝妙的",
+  "geschäftlich": "商务的",
+  "gesellschaftlich": "社会性的",
+  "gleichgültig": "冷漠的",
+  "hoffnungslos": "绝望的",
+  "katholisch": "天主教的",
+  "krumm": "弯的",
+  "lateinisch": "拉丁文的",
+  "moralisch": "道德的",
+  "neidisch": "嫉妒的",
+  "nutzlos": "无用的",
+  "Nächstes": "下一个的",
+  "nördlich": "北部的",
+  "schläfrig": "困倦的",
+  "südlich": "南部的",
+  "tragisch": "悲剧性的",
+  "ungerecht": "不公平的",
+  "unmittelbar": "直接的",
+  "unnötig": "不必要的",
+  "unsicher": "不确定的",
+  "ununterbrochen": "不间断的",
+  "unzufrieden": "不满意的",
+  "zart": "柔嫩的；温柔的",
+  "zeitig": "早的；及时的",
+  "zweifellos": "毫无疑问的",
+  "übergewichtig": "超重的",
+  "anmutig": "优美的",
+  "energisch": "有力的",
+  "fix": "敏捷的；固定的",
+  "gefüllt": "装满的",
+  "gegeben": "给定的",
+  "geräumig": "宽敞的",
+  "gesünder": "更健康的",
+  "gewaltsam": "暴力的",
+  "größeres": "更大的",
+  "heiser": "嘶哑的",
+  "hellblau": "浅蓝色的",
+  "hochwertig": "高质量的",
+  "kurzfristig": "短期的",
+  "langfristig": "长期的",
+  "Abgas": "废气",
+  "abheben": "取（款）；拿起；起飞",
+  "abmachen": "约定；取下",
+  "abwaschen": "洗（餐具）；擦洗",
+  "Altenheim": "养老院",
+  "Alternative": "替代方案；选择",
+  "amüsieren": "逗乐；消遣",
+  "Angabe": "说明；数据",
+  "angeben": "说明；吹嘘",
+  "Anlage": "设施；附件；公园",
+  "Anleitung": "说明；指导",
+  "anschaffen": "购置；买",
+  "anschnallen": "系（安全）带",
+  "Arbeitsstelle": "工作岗位",
+  "aufführen": "上演；列出",
+  "aufheben": "拾起；保留；废除",
+  "ausfallen": "取消；脱落",
+  "Aushilfe": "临时工；帮手",
+  "Bankleitzahl": "银行代码",
+  "berufstätig": "在职的；有工作的",
+  "Besserung": "好转；改善",
+  "Betreuung": "照管；辅导",
+  "Bremse": "刹车；制动器",
+  "bremsen": "刹车",
+  "brennen": "燃烧；灼烧",
+  "Briefkasten": "信箱",
+  "dieses": "这个（中性）",
+  "Drogerie": "日用品店；药妆店",
+  "eher": "宁可；更确切地说",
+  "einführen": "引入；进口；介绍",
+  "Einführung": "引言；引入",
+  "einigen": "达成一致；统一",
+  "Einnahme": "收入；服用",
+  "einnehmen": "服用；占据；收入",
+  "Einrichtung": "设施；机构；家具",
+  "Einzahlung": "存款；缴款",
+  "Erde": "地球；土壤",
+  "ergänzen": "补充；添加",
+  "erhalten": "收到；保持",
+  "Erlebnis": "经历；体验",
+  "Ernährung": "饮食；营养",
+  "Ersatz": "替代品；替换",
+  "erstellen": "创建；制作",
+  "Erzählung": "故事；叙述",
+  "eröffnen": "开设；开幕",
+  "Einschreibung": "报名；登记",
+  "Fernbedienung": "遥控器",
+  "festsetzen": "规定；固定",
+  "Feuerwehr": "消防队",
+  "Forderung": "要求；诉求",
+  "Fortbildung": "进修；继续教育",
+  "Fortsetzung": "续篇；继续",
+  "färbig": "彩色的",
+  "Gegensatz": "对立；对比",
+  "Gemeinschaft": "共同体；集体",
+  "genehmigen": "批准；许可",
+  "gießen": "浇；倾倒",
+  "Girokonto": "转账账户",
+  "Gratulation": "祝贺",
+  "Grill": "烧烤架",
+  "grillieren": "烧烤",
+  "Grundstück": "地产；地块",
+  "hageln": "下冰雹",
+  "Heim": "家；宿舍；养老院",
+  "heizen": "供暖；加热",
+  "Heldin": "女英雄；女主角",
+  "herunterfahren": "关机；开下去",
+  "hinterher": "随后；跟在后面",
+  "Hörer": "听筒；听众",
+  "Hügel": "小山；丘陵",
+  "Hühnchen": "小鸡；鸡肉",
+  "Imbiss": "小吃店",
+  "indem": "通过（连词）",
+  "Industrie": "工业",
+  "intensiv": "密集的；强化的",
+  "jeweils": "各自；每次",
+  "kaputtmachen": "弄坏；打破",
+  "Klassenarbeit": "课堂测验",
+  "Klingel": "门铃",
+  "Konkurrenz": "竞争",
+  "Kuli": "圆珠笔（口语）",
+  "Langweile": "无聊（名词）",
+  "Laster": "卡车；恶习",
+  "Laufwerk": "驱动器；磁盘分区",
+  "Lehrstelle": "学徒岗位",
+  "Lerner": "学习者",
+  "los": "开始；松开",
+  "Mahnung": "催款通知；警告",
+  "meinetwegen": "就我而言",
+  "Meister": "师傅；冠军",
+  "Minderheit": "少数；少数派",
+  "mittler": "中间的",
+  "Mobilbox": "语音信箱",
+  "möbliert": "带家具的",
+  "Nachwuchs": "后代；新生力量",
+  "nützen": "有用；利用",
+  "operieren": "做手术；操作",
+  "Orchester": "管弦乐队",
+  "ordnen": "整理；排列",
+  "Pension": "养老金；家庭旅馆",
+  "per": "通过；截至",
+  "Perron": "站台",
+  "Poulet": "鸡肉",
+  "realisieren": "实现；意识到",
+  "realistisch": "现实的",
+  "Recherche": "调查；查证",
+  "regeln": "规定；处理",
+  "Rekord": "纪录",
+  "Rundfahrt": "环游；观光游览",
+  "rückwärts": "向后",
+  "Saal": "大厅；厅",
+  "Scheibe": "片；玻璃片",
+  "Schnupfen": "鼻炎；流鼻涕",
+  "Schularbeit": "课堂作业",
+  "Schuld": "过错；债务",
+  "selb": "同一的",
+  "selber": "自己",
+  "Sender": "电台；发射器",
+  "Serviceangestellte": "服务人员",
+  "sinnvoll": "有意义的；明智的",
+  "Speise": "菜肴；饭菜",
+  "Sportart": "运动项目",
+  "Spur": "痕迹；车道",
+  "spülen": "冲洗；洗碗",
+  "staubsaugen": "吸尘",
+  "stecken": "插；塞",
+  "stehenbleiben": "停下；站住",
+  "Stempel": "印章；图章",
+  "Stiegenhaus": "楼梯间",
+  "still": "安静的；静止的",
+  "Strafzettel": "罚单",
+  "Streichholz": "火柴",
+  "Strumpf": "长袜",
+  "Personalie": "人事资料",
+  "ständig": "不断的；经常的",
+  "stürzen": "摔倒；倒塌",
+  "Tabelle": "表格",
+  "Tagesablauf": "日程；一天的流程",
+  "Tal": "山谷",
+  "Taste": "按键",
+  "tatsächlich": "实际的；确实的",
+  "Terrasse": "露台",
+  "tippen": "打字；轻敲",
+  "Trainerin": "女教练",
+  "Treppenhaus": "楼梯间",
+  "Trinkgeld": "小费",
+  "Träne": "眼泪",
+  "Tätigkeit": "工作；活动",
+  "Tüte": "袋子",
+  "umso": "越…；更加",
+  "unterlassen": "不做；停止",
+  "unterrichten": "授课；通知",
+  "vegetarisch": "素食的",
+  "verbessern": "改进；改善",
+  "Verbrecherin": "女罪犯",
+  "Vergnügen": "乐趣；愉快",
+  "Verlag": "出版社",
+  "verlaufen": "迷路；进行",
+  "vermissen": "想念；思念",
+  "verpflegen": "供餐；照料",
+  "Vertrauen": "信任",
+  "Vertretung": "代理；代表处",
+  "verwandt": "亲属的；相关的",
+  "voneinander": "相互；彼此",
+  "vorkommen": "出现；发生",
+  "Vorwurf": "责备；指责",
+  "Zange": "钳子",
+  "Zeug": "东西；材料",
+  "Zins": "利息",
+  "Zivilstand": "婚姻状况",
+  "zubereiten": "烹调；准备",
+  "zugehen": "走向；（门）关上",
+  "Zuhause": "家",
+  "zuständig": "主管的；负责的",
+  "Ärger": "生气；麻烦",
+  "übrigens": "顺便说一下",
+  "Affe": "猴子",
+  "Anblick": "景象；一眼",
+  "anhören": "听；听起来",
+  "Aufsatz": "作文；文章",
+  "Aussicht": "景色；前景",
+  "auszeichnen": "表彰；以…著称",
+  "bedauern": "遗憾；惋惜",
+  "befürchten": "担心",
+  "begeben": "前往",
+  "begehen": "犯（罪）；庆祝",
+  "beziehen": "涉及；领取",
+  "Bezug": "关系；参考",
+  "bilden": "形成；构成",
+  "Blüte": "花；花期",
+  "Brand": "火灾",
+  "Charakter": "性格；特点",
+  "daran": "对此；在它上面",
+  "durchaus": "完全；确实",
+  "eingehen": "进入；达成",
+  "Engländer": "英国人",
+  "erheben": "举起；征收",
+  "erwerben": "获得；购置",
+  "Feder": "羽毛；弹簧",
+  "Ferne": "远方",
+  "Fußboden": "地板",
+  "fügen": "添加；接合",
+  "gelangen": "到达；进入",
+  "golden": "金色的；金制的",
+  "großartig": "极好的；了不起的",
+  "großzügig": "慷慨的；大方的",
+  "Handlung": "情节；行为",
+  "Hase": "兔子",
+  "Klassenzimmer": "教室",
+  "kleiden": "穿衣；适合",
+  "letztlich": "最终；归根结底",
+  "Macht": "权力；力量",
+  "nachts": "夜间；在夜里",
+  "naiv": "天真的",
+  "Rauch": "烟；烟雾",
+  "Ruf": "名声；呼喊",
+  "räumen": "清空；腾出",
+  "Schau": "表演；展览",
+  "schlagen": "打；击败",
+  "senken": "降低；下沉",
+  "Stand": "状态；摊位",
+  "stoßen": "推；撞",
+  "streichen": "取消；涂抹",
+  "unabhängig": "独立的",
+  "unmöglich": "不可能的",
+  "verheiraten": "使结婚",
+  "verlegen": "放错；出版",
+  "versetzen": "移动；调换",
+  "vollständig": "完整的",
+  "vorsichtig": "小心的；谨慎的",
+  "wozu": "为什么；为了什么",
+  "zuvor": "之前",
+  "Abkürzung": "缩写；捷径",
+  "ablaufen": "到期；进行",
+  "ablenken": "分散（注意力）",
+  "abreisen": "出发；启程",
+  "abreißen": "撕下；拆除",
+  "abscheulich": "可恶的",
+  "adoptieren": "收养；采纳",
+  "aggressiv": "好斗的",
+  "Anhänger": "拖车；追随者",
+  "Anlass": "缘由；场合",
+  "Architektur": "建筑；建筑学",
+  "aufgehen": "上升；打开",
+  "ausreden": "说完；劝阻",
+  "basieren": "基于；以…为基础",
+  "befragen": "询问",
+  "befördern": "运送；晋升",
+  "beträchtlich": "相当大的",
+  "darunter": "在下面",
+  "Eiche": "橡树",
+  "einlegen": "放入；腌制",
+  "einschlagen": "打碎；击入",
+  "entsprechend": "相应的",
+  "erfreuen": "使高兴",
+  "erschlagen": "打死；击毙",
+  "formulieren": "表述；表达",
+  "geradezu": "简直；完全",
+  "Geschäftsführer": "总经理",
+  "gestalten": "设计；塑造",
+  "Gymnasium": "文理中学",
+  "höchst": "极其；最高",
+  "Jude": "犹太人",
+  "Karton": "纸箱；纸板",
+  "Kirschbaum": "樱桃树",
+  "Krach": "噪音；争吵",
+  "logisch": "逻辑的",
+  "misstrauisch": "不信任的；怀疑的",
+  "Narbe": "疤痕",
+  "Neigung": "倾向；倾斜",
+  "niederschlagen": "击倒；垂下",
+  "Oberschule": "高中",
+  "Partie": "一局；一方",
+  "pflücken": "采摘",
+  "Scheiße": "屎；该死",
+  "Schlimmes": "糟糕的事；坏事",
+  "Schuß": "枪击；射门",
+  "schälen": "削皮",
+  "servieren": "上菜；服务",
+  "Sex": "性；性行为",
+  "sperren": "封锁；禁止",
+  "Stamm": "部落；树干",
+  "summen": "哼唱；嗡嗡作响",
+  "Tonne": "桶；吨",
+  "tätig": "从事…的；在职的",
+  "Umschlag": "信封；封面",
+  "ungeduldig": "不耐烦的",
+  "verfallen": "到期；陷于",
+  "versehentlich": "不小心地；无意中",
+  "verwunden": "使受伤",
+  "vielmehr": "而是；更确切地说",
+  "wörtlich": "字面的；逐字的",
+  "zurückhalten": "克制；留住",
+  "zurückrufen": "回电话；召回",
+  "überflüssig": "多余的",
+  "Krokodil": {
+   "lvl": "A2"
+  },
+  "Geldbeutel": {
+   "lvl": "A2"
+  },
+  "abbauen": "拆除；削减",
+  "aneignen": "掌握；据为己有",
+  "anlassen": "启动；保持开着",
+  "anrühren": "搅拌；触动",
+  "Anschlag": "袭击；通告",
+  "Aufstieg": "上升；崛起",
+  "ausliefern": "交付；引渡",
+  "Australier": "澳大利亚人",
+  "Dimension": "维度；方面",
+  "ebensowenig": "同样不",
+  "Effekt": "效果；影响",
+  "Eisbär": "北极熊",
+  "Endung": "词尾；结尾",
+  "Entführer": "绑匪",
+  "entschärfen": "化解；拆除引信",
+  "erklingen": "响起",
+  "erstatten": "退还；报案",
+  "Ertrag": "产量；收益",
+  "ertönen": "响起",
+  "Gefäß": "容器；血管",
+  "Geschick": "技巧；命运",
+  "gläubig": "虔诚的；信教的",
+  "grammatikalisch": "语法的",
+  "hausen": "栖身；居住",
+  "herausbringen": "推出；出版",
+  "Herstellung": "生产；制造",
+  "Hülle": "外壳；包装",
+  "Kaltes": "冷的东西",
+  "Kappe": "便帽；帽子",
+  "keinesfalls": "绝不",
+  "kindlich": "孩子的；天真的",
+  "Kämpfer": "战士；斗士",
+  "Küchentisch": "厨房餐桌",
+  "Latte": "板条；拿铁",
+  "Lebensgefahr": "生命危险",
+  "lebenslänglich": "终身的；无期的",
+  "leichtsinnig": "轻率的；不小心的",
+  "letztens": "最近",
+  "Liebeskummer": "失恋的痛苦",
+  "Mahl": "餐；一餐",
+  "Mandel": "杏仁；扁桃体",
+  "marschieren": "行军；行进",
+  "Mehrzahl": "多数；复数",
+  "Meisten": "大多数",
+  "mitfahren": "同行；搭车",
+  "mittelmäßig": "中等的；平庸的",
+  "Model": "模特",
+  "mürrisch": "脾气坏的；闷闷不乐的",
+  "Nebenzimmer": "隔壁房间",
+  "Nächsten": "下一个的",
+  "Plage": "折磨；灾祸",
+  "pressen": "压；挤",
+  "Protokoll": "记录；议定书",
+  "Ratgeber": "指南；顾问",
+  "reichhaltig": "丰富的",
+  "rückgängig": "撤销的",
+  "Sankt": "圣（称号用）",
+  "Schall": "声音；声响",
+  "Schauer": "阵雨；寒战",
+  "Schimmel": "霉；白马",
+  "schnurren": "发出呼噜声",
+  "Schwelle": "门槛；阈值",
+  "seelisch": "心理的；精神的",
+  "starr": "僵硬的；呆滞的",
+  "stickig": "闷热的",
+  "Subjekt": "主语；主体",
+  "Takt": "节拍；得体",
+  "thailändisch": "泰国的",
+  "Turnhalle": "体育馆",
+  "unangemessen": "不恰当的",
+  "unanständig": "不得体的",
+  "unberechenbar": "难以捉摸的",
+  "unerlässlich": "必不可少的",
+  "vergleichbar": "可比的",
+  "Verlauf": "过程；经过",
+  "verwundern": "使惊讶",
+  "violett": "紫色的",
+  "vorteilhaft": "有利的",
+  "wegfahren": "开车离开",
+  "Weitem": "远处",
+  "wohltätig": "慈善的",
+  "wüten": "肆虐；狂怒",
+  "überwältigend": "压倒性的"
+ }
+}

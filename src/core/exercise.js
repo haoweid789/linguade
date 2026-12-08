@@ -1,4 +1,4 @@
-/* LinguaDE · B3 题型本体（src/core/exercise.js）
+/* Lingguang · B3 题型本体（src/core/exercise.js）
  * 德语题型注册表：对齐 Duolingo Challenge$SpecificType 的德语子集（20 项），
  * 每项声明能力域 / 判分方式 / B2 复习粒度 / 内容需求。
  * 纯目录（不依赖 store/engine）；现有 special/listening 题型以「包装」方式登记，
@@ -16,9 +16,9 @@
     { id: "select_genus", n: "冠词性别选择", ability: "grammar", judge: "choice", srsKind: "item", needs: ["de", "genus"], impl: "special", ref: "special.translate.art" },
     { id: "conjugate", n: "动词变位填空", ability: "grammar", judge: "choice", srsKind: "item", needs: ["de", "formOf"], impl: "special", ref: "special.translate.verb" },
     { id: "select_case", n: "介词支配格", ability: "grammar", judge: "choice", srsKind: "item", needs: ["de", "pos"], impl: "special", ref: "special.translate.prep" },
-    /* ---- 翻译（新增，词典数据） ---- */
-    { id: "translate_de_zh", n: "德译中", ability: "vocab", judge: "typing", srsKind: "word", needs: ["de", "zh"], impl: "new" },
-    { id: "translate_zh_de", n: "中译德", ability: "vocab", judge: "typing", srsKind: "word", needs: ["zh", "de"], impl: "new" },
+    /* ---- 翻译（special 包装：单词 / 句子两种范围） ---- */
+    { id: "translate_de_zh", n: "德译中", ability: "vocab", judge: "typing", srsKind: "word", needs: ["de", "zh"], impl: "special", ref: "special.translate.de_zh" },
+    { id: "translate_zh_de", n: "中译德", ability: "vocab", judge: "typing", srsKind: "word", needs: ["zh", "de"], impl: "special", ref: "special.translate.zh_de" },
     /* ---- 听力（listening 包装） ---- */
     { id: "listen_choice", n: "听音选义", ability: "listening", judge: "choice", srsKind: "sentence", needs: ["de", "zh", "ex_de"], impl: "listening", ref: "listening.choice" },
     { id: "listen_gap", n: "听写填空", ability: "listening", judge: "typing", srsKind: "sentence", needs: ["ex_de", "ex_zh"], impl: "listening", ref: "listening.dictation" },

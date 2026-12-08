@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""LinguaDE · 阅读池管线（3.5.0-d）：Wikipedia(CC BY-SA) → 分级短文集 → src/data/reading.js
+"""Lingguang · 阅读池管线（3.5.0-d）：Wikipedia(CC BY-SA) → 分级短文集 → dist/content-pack-reading.json
 
 依据 docs/content-scaling-plan.md §3.2 的「L1 开放语料打底 + L3 模板出题」：
   · 数据源：de.wikipedia.org REST/action API（**CC BY-SA 4.0，授权干净**；gutenberg 在本环境不可达）
@@ -15,6 +15,9 @@
   python tools/reading_pipeline.py --limit 40     # 控制篇数
   python tools/reading_pipeline.py --refresh      # 忽略缓存重新抓取
   python tools/reading_pipeline.py --report docs/reading-pipeline-report.md
+
+产出是独立内容包 `dist/content-pack-reading.json`（应用经「导入内容包」加载，见 src/store.js
+的 pack === "reading" 分支），不内联进主包；早期内联产物 src/data/reading.js 会被删除。
 """
 import argparse
 import io
@@ -38,7 +41,7 @@ HEADING_ZH = os.path.join(ROOT, "tools", "data", "reading_heading_zh.json")  # �
 REPORT = os.path.join(ROOT, "docs", "reading-pipeline-report.md")
 
 API = "https://de.wikipedia.org/w/api.php"
-UA = "LinguaDE-content-pipeline/1.0 (educational; CC BY-SA reuse)"
+UA = "Lingguang-content-pipeline/1.0 (educational; CC BY-SA reuse)"
 
 # 与留德 / 常识相关的德语维基条目（篇幅适中、A2–B2 友好）
 TITLES = [
@@ -381,7 +384,7 @@ def load_heading_zh():
         return {}
 
 
-def build(limit=0, refresh=False, report=REPORT, seedsalt="linguade-reading-1"):
+def build(limit=0, refresh=False, report=REPORT, seedsalt="lingguang-reading-1"):
     freq = load_freq()
     lex = load_lexicon()
     title_zh = load_title_zh()
@@ -476,7 +479,7 @@ def build(limit=0, refresh=False, report=REPORT, seedsalt="linguade-reading-1"):
     lv_count = {"A2": 0, "B1": 0, "B2": 0}
     for x in passages:
         lv_count[x["lv"]] = lv_count.get(x["lv"], 0) + 1
-    lines = ["# LinguaDE 阅读池管线报告（3.5.0-d）\n",
+    lines = ["# Lingguang 阅读池管线报告（3.5.0-d）\n",
              "> 由 `tools/reading_pipeline.py` 生成 · 数据源 de.wikipedia.org（CC BY-SA 4.0）· 模板出题（零 LLM）\n",
              "## 一、汇总\n",
              "| 指标 | 值 |", "|---|---|",
@@ -508,7 +511,7 @@ def build(limit=0, refresh=False, report=REPORT, seedsalt="linguade-reading-1"):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="LinguaDE 阅读池管线（Wikipedia → 分级短文）")
+    ap = argparse.ArgumentParser(description="Lingguang 阅读池管线（Wikipedia → 分级短文）")
     ap.add_argument("--all", action="store_true", help="抓取 + 分段分级 + 出题 + 打包")
     ap.add_argument("--fetch", action="store_true", help="仅抓取原文到缓存")
     ap.add_argument("--refresh", action="store_true", help="忽略缓存重新抓取")

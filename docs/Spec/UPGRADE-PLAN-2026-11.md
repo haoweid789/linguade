@@ -1,10 +1,10 @@
-# LinguaDE 全项目升级计划 · 2026-11
+# Lingguang 全项目升级计划 · 2026-11
 
 > **状态**：计划待确认 · **基线**：3.23.1（线上 HTTPS）· **范围**：delta only
 >
 > 已落地的不在本计划内（3.18–3.23 的修复与 v5 设计系统见 CHANGELOG）。
 >
-> 注：本计划据 2026 年 11 月的多次决策与建议汇总整理；“当天收尾”等细节只在对应提交记录中成立，不代表本计划的实际排期。
+> 注：本计划由 AI 整理自 2026 年 11 月的多次决策与建议汇总；“当天收尾”等细节只在对应提交记录中成立，不代表本计划的实际排期。
 
 ---
 
@@ -37,7 +37,7 @@
 ### B1 后端 channel（半天）
 
 - **改动**：`backend/app/tts.py` 增 `channel=voxcpm`：POST vLLM-Omni/vLLM 的 OpenAI 兼容 `/v1/audio/speech`（Nano-vLLM 接口亦可），请求/响应透传，超时/失败返回 501 走既有降级链不变。
-- **配置**：`LINGUADE_TTS_CHANNEL=voxcpm` + `LINGUADE_VOXCPM_BASE`（默认 http://127.0.0.1:8000）+ `LINGUADE_VOXCPM_KEY`（可空）。`deploy/env.example` 同步。
+- **配置**：`LINGUANG_TTS_CHANNEL=voxcpm` + `LINGUANG_VOXCPM_BASE`（默认 http://127.0.0.1:8000）+ `LINGUANG_VOXCPM_KEY`（可空）。`deploy/env.example` 同步。
 - **健康检查**：`/api/health` 加 `voxcpm` 可用性（失败不喝套，沿用 ch 降级口径）。
 - **验收**：`python tools/tts_generate.py --text "Guten Tag" --channel voxcpm` 成功落 wav；`POST /api/tts` 走通；mock 不受影响。
 

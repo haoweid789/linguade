@@ -17,7 +17,7 @@ async def transcribe(audio_bytes: bytes, fmt: str = "webm", lang: str = "de") ->
     => { "text": "...", "confidence": 0.93 }
     """
     if not settings.asr_base_url:
-        raise RuntimeError("ASR 未配置：请设置 LINGUADE_ASR_BASE_URL（昇腾 Whisper 推理服务地址）")
+        raise RuntimeError("ASR 未配置：请设置 LINGUANG_ASR_BASE_URL（昇腾 Whisper 推理服务地址）")
     key = "asr:" + hashlib.sha1(audio_bytes).hexdigest()[:16]
     hit = await cache.get(key)
     if hit:

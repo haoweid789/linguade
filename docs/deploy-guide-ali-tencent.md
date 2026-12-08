@@ -1,4 +1,4 @@
-# LinguaDE 部署指南 · 阿里云 / 腾讯云
+# Lingguang 部署指南 · 阿里云 / 腾讯云
 
 > 目标：把本仓库的站点部署到公网，拿到可访问地址。
 > 本文对照 `docs/deploy-guide.md`（华为云 auto-deploy 形态），给出**换到阿里云或腾讯云**的路线选型、具体配置规格、上线前必改项和操作步骤。
@@ -14,11 +14,11 @@
 | PWA | `deploy/manifest.webmanifest`、`deploy/sw.js`、`deploy/icon*.svg` | 安装与 Service Worker **要求 HTTPS**（`http://IP:8080` 形态下不可安装） |
 | 后端 | `deploy/Dockerfile.backend`：`python:3.12-slim` + uvicorn，监听 8000，**可选** | 留空所有 AI 配置时前端自动降级，后端只做数据同步 |
 | 反代 | `deploy/nginx.conf`：`/api/` → `http://backend:8000`，已 `proxy_buffering off`（SSE 必需） | 前后端同源，免 CORS；加 CDN/负载均衡时**必须保持关缓冲** |
-| 数据 | `sqlite+aiosqlite:///./linguade.db`，**`docker-compose.yml` 未挂 volume** | 容器重建即丢数据，见第四节第 3 条 |
+| 数据 | `sqlite+aiosqlite:///./lingguang.db`，**`docker-compose.yml` 未挂 volume** | 容器重建即丢数据，见第四节第 3 条 |
 | 端口 | compose 映射 `8080:80` | 域名形态需改 `80:80` + `443:443` |
-| 密钥 | `deploy/env.example` 给出 7 个 `LINGUADE_*` 变量；`backend/app/config.py` 实际支持 13 个（含 phoneme / kt 通道） | 全部可留空；走 `.env` 注入，**不提交仓库** |
+| 密钥 | `deploy/env.example` 给出 7 个 `LINGUANG_*` 变量；`backend/app/config.py` 实际支持 13 个（含 phoneme / kt 通道） | 全部可留空；走 `.env` 注入，**不提交仓库** |
 
-> 注：工作区内 `lingo-de-v3/` 是 v3 的旧快照，`auto-deploy-repo/` 是部署技能本身，真正要上线的是 `linguade/`。
+> 注：工作区内 `lingo-de-v3/` 是 v3 的旧快照，`auto-deploy-repo/` 是部署技能本身，真正要上线的是 `lingguang/`。
 
 ---
 
@@ -47,7 +47,7 @@
 | 系统盘 | 40 GB ESSD Entry / PL0 | 50 GB 云硬盘 SSD / 标准型 | 全站产物约 1.2 MB，容量不是瓶颈 |
 | 公网 | 按固定带宽 3–5 Mbps，或按使用流量（峰值 100 Mbps） | 轻量套餐含峰值带宽（3–6 Mbps 档最划算） | 首页 gzip 后远小于 608 KB，演示带宽足够 |
 | 登录用户 | 轻量 `lighthouse`；ECS 自选 `root`/`ecs-user` | 轻量 `lighthouse`；CVM `ubuntu` 或 `root` | scp/rsync 路径随之调整 |
-| 密钥对 | 在线创建，或复用 `linguade/.auto-deploy/keys/auto-deploy-key-linguade.pub`（ed25519） | 同左 | 私钥在 `keys/` 下，勿提交 |
+| 密钥对 | 在线创建，或复用 `lingguang/.auto-deploy/keys/auto-deploy-key-lingguang.pub`（ed25519） | 同左 | 私钥在 `keys/` 下，勿提交 |
 
 ### 安全组 / 防火墙规则
 
@@ -65,14 +65,14 @@
 ## 四、上线前必改的 4 处
 
 1. **端口与 443**：`docker-compose.yml` 现在是 `8080:80`，改成 `80:80` + `443:443`，并在 `deploy/nginx.conf` 增加 443 `server` 块挂载证书。PWA（`sw.js` / `manifest.webmanifest`）**只有 HTTPS 才能安装**。
-2. **CORS 收紧**：`deploy/env.example` 里 `LINGUADE_CORS_ORIGINS=*` → 改成实际域名，如 `https://linguade.example.com`。
-3. **SQLite 持久化**：`LINGUADE_DATABASE_URL=sqlite+aiosqlite:///./linguade.db` 落在容器内，`docker compose down` 或重新构建就清空。加 volume：
+2. **CORS 收紧**：`deploy/env.example` 里 `LINGUANG_CORS_ORIGINS=*` → 改成实际域名，如 `https://lingguang.example.com`。
+3. **SQLite 持久化**：`LINGUANG_DATABASE_URL=sqlite+aiosqlite:///./lingguang.db` 落在容器内，`docker compose down` 或重新构建就清空。加 volume：
    ```yaml
    backend:
      volumes:
-       - ./data:/app/backend      # linguade.db 落宿主目录
+       - ./data:/app/backend      # lingguang.db 落宿主目录
    ```
-   多端同步场景直接换云数据库 PostgreSQL：`LINGUADE_DATABASE_URL=postgresql+asyncpg://user:pass@<host>:5432/linguade`（驱动 `asyncpg` 已在 `backend/requirements.txt`）。
+   多端同步场景直接换云数据库 PostgreSQL：`LINGUANG_DATABASE_URL=postgresql+asyncpg://user:pass@<host>:5432/lingguang`（驱动 `asyncpg` 已在 `backend/requirements.txt`）。
 4. **SSE 流式**：`deploy/nginx.conf` 已配 `proxy_buffering off` / `proxy_cache off` / `proxy_read_timeout 120s`。若前面再加 CDN 或 负载均衡（SLB/CLB），需同样**关闭响应缓冲 + 读超时 ≥ 120s**，否则流式对话会整段卡住才返回。
 
 ---
@@ -83,12 +83,12 @@
 
 | 能力 | 环境变量 | 阿里云 | 腾讯云 |
 |---|---|---|---|
-| 对话 / 批改（LLM、视觉 OCR） | `LINGUADE_LLM_BASE_URL` / `_API_KEY` / `_MODEL` | 百炼 DashScope：`https://dashscope.aliyuncs.com/compatible-mode/v1`，模型 `qwen-plus` / `qwen-turbo` | TokenHub / 混元，或腾讯托管 DeepSeek 的 OpenAI 兼容端点 |
-| 语音转写（Whisper 通道） | `LINGUADE_ASR_BASE_URL` | 自建 Paraformer / Whisper 推理服务（ECS GPU 或 函数计算） | 实时语音识别 ASR，或自建 Whisper 推理 |
-| 数据层 | `LINGUADE_DATABASE_URL` | RDS for PostgreSQL / PolarDB | TencentDB for PostgreSQL |
-| 缓存 | `LINGUADE_REDIS_URL` | 云数据库 Redis 社区版 1 GB | 云数据库 Redis 标准版 1 GB |
-| 音素评估通道 | `LINGUADE_PHONEME_CHANNEL=acoustic` + `LINGUADE_PHONEME_BASE_URL` | 需外部声学评估服务，约定 `POST {base}/assess`，body `{ref,hyp,meta}` | 同左；不配则默认 `rule`（零依赖本地实现） |
-| 知识追踪通道 | `LINGUADE_KT_CHANNEL=dkt` + `LINGUADE_KT_BASE_URL` | 需深度 KT 服务，约定 `POST {base}/predict`，body `{skill,history}` | 同左；不配则默认 `bkt` |
+| 对话 / 批改（LLM、视觉 OCR） | `LINGUANG_LLM_BASE_URL` / `_API_KEY` / `_MODEL` | 百炼 DashScope：`https://dashscope.aliyuncs.com/compatible-mode/v1`，模型 `qwen-plus` / `qwen-turbo` | TokenHub / 混元，或腾讯托管 DeepSeek 的 OpenAI 兼容端点 |
+| 语音转写（Whisper 通道） | `LINGUANG_ASR_BASE_URL` | 自建 Paraformer / Whisper 推理服务（ECS GPU 或 函数计算） | 实时语音识别 ASR，或自建 Whisper 推理 |
+| 数据层 | `LINGUANG_DATABASE_URL` | RDS for PostgreSQL / PolarDB | TencentDB for PostgreSQL |
+| 缓存 | `LINGUANG_REDIS_URL` | 云数据库 Redis 社区版 1 GB | 云数据库 Redis 标准版 1 GB |
+| 音素评估通道 | `LINGUANG_PHONEME_CHANNEL=acoustic` + `LINGUANG_PHONEME_BASE_URL` | 需外部声学评估服务，约定 `POST {base}/assess`，body `{ref,hyp,meta}` | 同左；不配则默认 `rule`（零依赖本地实现） |
+| 知识追踪通道 | `LINGUANG_KT_CHANNEL=dkt` + `LINGUANG_KT_BASE_URL` | 需深度 KT 服务，约定 `POST {base}/predict`，body `{skill,history}` | 同左；不配则默认 `bkt` |
 
 > 外部通道不可用时后端自动回落 `rule` / `bkt`，响应带 `source:"fallback"`，前端主流程无感。
 > `--env` 注入方式属于华为云 auto-deploy 脚本，阿里云/腾讯云走 `.env` 文件。
@@ -114,11 +114,11 @@ EOF
 sudo systemctl restart docker
 
 # 3) 上传代码（沿用原部署路径）
-scp -r linguade lighthouse@<公网IP>:/opt/auto-deploy/linguade
+scp -r lingguang lighthouse@<公网IP>:/opt/auto-deploy/lingguang
 
 # 4) 启动
 ssh lighthouse@<公网IP>
-cd /opt/auto-deploy/linguade
+cd /opt/auto-deploy/lingguang
 cp deploy/env.example .env      # 填 LLM 地址与 Key，收紧 CORS
 sudo docker compose up -d --build
 
@@ -128,7 +128,7 @@ curl -s http://127.0.0.1/api/health        # ok:true，查看 llm/asr/phoneme/kt
 
 浏览器打开站点 → 前端「设置 → 后端 API」填本站地址 → 对话页发一句德语，若已配大模型，顶部应显示云端驱动且逐字流式。
 
-**域名 + HTTPS**：买域名 → **ICP 备案（约 7–20 天，阿里云备案管家免费）** → 解析到公网 IP → 申请免费 DV 证书 → nginx 挂 443 → `.env` 改 `LINGUADE_CORS_ORIGINS`。
+**域名 + HTTPS**：买域名 → **ICP 备案（约 7–20 天，阿里云备案管家免费）** → 解析到公网 IP → 申请免费 DV 证书 → nginx 挂 443 → `.env` 改 `LINGUANG_CORS_ORIGINS`。
 
 ---
 
@@ -142,9 +142,9 @@ curl -s http://127.0.0.1/api/health        # ok:true，查看 llm/asr/phoneme/kt
 # 2) 若用 CVM：S5.MEDIUM4 + 50G SSD + 公网带宽，安全组同上
 
 # 3-5) 与阿里云完全一致（同一份 docker-compose.yml）
-scp -r linguade lighthouse@<公网IP>:/opt/auto-deploy/linguade
+scp -r lingguang lighthouse@<公网IP>:/opt/auto-deploy/lingguang
 ssh lighthouse@<公网IP>
-cd /opt/auto-deploy/linguade && cp deploy/env.example .env && sudo docker compose up -d --build
+cd /opt/auto-deploy/lingguang && cp deploy/env.example .env && sudo docker compose up -d --build
 curl -s http://127.0.0.1/api/health
 ```
 
@@ -201,7 +201,7 @@ curl -s http://127.0.0.1/api/health
 
 - [ ] `curl http://<地址>/api/health` 返回 `"ok": true`
 - [ ] 首页 20 个模块可进，入学诊断 10 题可完成
-- [ ] `.env` 已填且**未提交**仓库；`LINGUADE_CORS_ORIGINS` 已收紧
+- [ ] `.env` 已填且**未提交**仓库；`LINGUANG_CORS_ORIGINS` 已收紧
 - [ ] SQLite 数据卷已挂载并完成一次重启验证（`docker compose restart backend` 后进度仍在）
 - [ ] HTTPS 证书有效，PWA 可安装、可离线打开
 - [ ] 安全组 22 端口仅放行控制机 IP

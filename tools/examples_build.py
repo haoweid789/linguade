@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""LinguaDE · 给 2000 词补例句
+"""Lingguang · 给 2000 词补例句
 
 优先级：
   1) Tatoeba 德中句对（CC BY 2.0 FR）：德语例句 + 中文翻译，最理想

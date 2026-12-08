@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""LinguaDE · 内容管线（3.5.0-b）：Tatoeba 语料 → 跟读内容包
+"""Lingguang · 内容管线（3.5.0-b）：Tatoeba 语料 → 跟读内容包
 
 依据 docs/content-scaling-plan.md §四 的构建期流水线（ingest/filter/pack）：
 

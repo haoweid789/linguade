@@ -1,4 +1,4 @@
-# LinguaDE · Git 忽略清单
+# Lingguang · Git 忽略清单
 
 # 部署产物与密钥（务必不要提交）
 .auto-deploy/
@@ -63,34 +63,3 @@ content/_roundtrip/
 
 # 测试输出残留（并行回归脚本会写这个文件）
 pytest-out.txt
-
-# 提交材料/表单（含身份信息）
-.submission/
-*.pdf
-
-# 临时登录脚本与本地数据库
-.tmp-live-login.*
-*.db
-*.sqlite
-*.sqlite3
-*.db-wal
-*.db-shm
-*.sqlite-wal
-*.sqlite-shm
-
-# 运维脚本（含联系邮箱与服务器地址）
-deploy/install-cert.sh
-deploy/install-domain-cert.sh
-deploy/renew-cert.sh
-deploy/renew-domain-cert.sh
-deploy/nginx.conf
-docs/beian-checklist.md
-docs/ops-certificate.md
-tests/_artifacts/
-tests/__pycache__/
-
-# terraform 状态与变量文件
-*.tfstate
-*.tfstate.*
-*.tfvars
-

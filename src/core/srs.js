@@ -1,4 +1,4 @@
-/* LinguaDE · B2 FSRS 调度器（src/core/srs.js）
+/* Lingguang · B2 FSRS 调度器（src/core/srs.js）
  * FSRS-5 数学（open-spaced-repetition 公开公式自研实现，MIT；不引 npm——前端无构建链）。
  * rating 4 档与现有词卡评分按钮对齐：0 again / 1 hard / 2 good / 3 easy
  *   —— 内部映射到官方 Grade G = rating + 1（1 Again / 2 Hard / 3 Good / 4 Easy）。

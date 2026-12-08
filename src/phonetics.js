@@ -1,4 +1,4 @@
-/* LinguaDE · 德语音素引擎（3.6.0）
+/* Lingguang · 德语音素引擎（3.6.0）
    目的：把口语反馈从「只有文本比对」升级为「音素级定位」——能指出具体哪个音发错。
    方法：规则式 G2P（字素→音素）+ 参考/识别音素序列的 Levenshtein 对齐 + 最小对立对诊断。
    参考：① GOP 音素级发音评估（Witt et al. 2000；Hu et al. 2015，Kaldi gop_speechocean762）；

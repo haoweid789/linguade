@@ -33,7 +33,7 @@ def _seed_three_banners(page):
                                      license: 'Tatoeba CC BY 2.0 FR', inline: false }];
         window.LD_CONTENT_PACKS_INLINE = {};
         S.save();
-        ['due', 'pack', 'backup'].forEach(k => localStorage.removeItem('linguade.banner.' + k));
+        ['due', 'pack', 'backup'].forEach(k => localStorage.removeItem('lingguang.banner.' + k));
     }""")
     _home(page)
 
@@ -66,7 +66,7 @@ def test_home_banners_dismissible_for_today(page):
 
     day = page.evaluate("""() => { const t = new Date();
         return new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }""")
-    assert page.evaluate("() => localStorage.getItem('linguade.banner.due')") == day
+    assert page.evaluate("() => localStorage.getItem('lingguang.banner.due')") == day
     _home(page)
     assert page.locator("#dueBanner").count() == 0, "当天重进首页不该再出现"
     assert page.evaluate("() => window.LD.Store.bannerDismissed('due')") is True
@@ -78,7 +78,7 @@ def test_dismissed_banner_returns_next_day(page):
     page.locator("#packBanner [data-banner-close]").click()
     page.wait_for_timeout(160)
     assert page.locator("#packBanner").count() == 0
-    page.evaluate("() => localStorage.setItem('linguade.banner.pack', '2020-01-01')")
+    page.evaluate("() => localStorage.setItem('lingguang.banner.pack', '2020-01-01')")
     _home(page)
     assert page.locator("#packBanner").count() == 1
 

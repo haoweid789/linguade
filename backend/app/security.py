@@ -17,7 +17,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .config import settings
 from .models import Account, AuthSession
 
-COOKIE_NAME = "ld_session"
+COOKIE_NAME = "lingguang_session"
+# 旧品牌会话 Cookie 名（仅作读取回退：改名上线后首个版本仍认旧登录态，
+# 与后端同步新名；此后用户自然滚动到新 Cookie，旧名可删除）
+LEGACY_COOKIE_NAME = "ld" + "_session"
 
 # 口令哈希参数（2026-11-18 修复 M7）：OWASP 对 scrypt 的最低建议是 N=2^17, r=8, p=1。
 # 旧值 N=2^14 会让离线爆破成本比建议低约 8 倍。verify 时对 n 设上限，
@@ -92,6 +95,8 @@ def clear_rate_limit(ip: str, account: str = "") -> None:
 def reset_rate_limits() -> None:
     """清空限速表（测试夹具 / 管理操作用）。"""
     _fails.clear()
+    from .waitlist import reset_waitlist_limits   # 延迟导入：waitlist 依赖本模块的 require_admin
+    reset_waitlist_limits()
 
 
 _AI_DAY = 86400
@@ -134,7 +139,7 @@ async def create_session(db: AsyncSession, account: Account) -> str:
 
 
 async def account_from_request(request: Request, db: AsyncSession) -> Account | None:
-    token = request.cookies.get(COOKIE_NAME)
+    token = request.cookies.get(COOKIE_NAME) or request.cookies.get(LEGACY_COOKIE_NAME)
     if not token:
         return None
     row = (await db.execute(select(AuthSession).where(AuthSession.token == token))).scalar_one_or_none()

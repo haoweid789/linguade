@@ -14,7 +14,7 @@
   }
 
   /* 错题重练计入能力画像时按来源模块归档，不再一律记成语法 */
-  const ABILITY_OF = { "单词": "vocab", "语法": "grammar", "句法": "grammar", "口语": "speaking", "听力": "listening", "阅读": "reading", "写作": "writing", "对话": "speaking" };
+  const ABILITY_OF = { "单词": "vocab", "语法": "grammar", "句法": "grammar", "口语": "speaking", "听力": "listening", "阅读": "reading", "写作": "writing", "对话": "speaking", "翻译": "vocab", "语法专项": "grammar" };
   const abilityOf = w => ABILITY_OF[w.module] || (w.type && /词|词汇/.test(w.type) ? "vocab" : "grammar");
   const typeOf = w => w.type || "综合";
   /* 内部 type 字段（vocab / grammar …）只在数据层用，界面一律显示中文 */

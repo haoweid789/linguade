@@ -21,6 +21,8 @@ import shutil
 import subprocess
 import sys
 
+from audio_licenses import attribution
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE_AUDIO = os.path.join(ROOT, ".content-cache", "tatoeba", "audio")
 CACHE_LIST = os.path.join(ROOT, ".content-cache", "tatoeba", "audio-list-500.json")
@@ -85,7 +87,28 @@ def main():
     ap.add_argument("--budget-kb", type=int, default=420, help="base64 内联总字节上限（KB）")
     ap.add_argument("--fetch", action="store_true", help="缓存缺文件时允许联网补齐")
     ap.add_argument("--write", action="store_true", help="真正写 dist/ 产物")
+    ap.add_argument("--relabel", action="store_true",
+                    help="只按 tools/audio_licenses.py 重写已有 content-pack-audio.json 的署名与许可（不重新选题、不下载）")
     args = ap.parse_args()
+
+    if args.relabel:
+        with io.open(OUT_PACK, encoding="utf-8") as f:
+            data = json.load(f)
+        for it in data.get("items", []):
+            mp3 = os.path.join(ROOT, "dist", it["audioFile"].replace("/", os.sep))
+            rec = attribution(it["id"], mp3)
+            it.pop("lic", None)
+            it.pop("audioLicenseEvidence", None)
+            it.update(rec)
+        data["source"] = "Tatoeba（audio.tatoeba.org 实人录音；朗读者与许可逐条见 items[].audioBy / audioLicense / audioLicenseEvidence）"
+        data["license"] = ("Text: CC BY 2.0 FR · Audio: CC BY 4.0 与 CC BY-NC 4.0 逐条标注"
+                           "（items[].nonCommercial 为 true 的仅限非商业使用）")
+        data["relabeledAt"] = __import__("datetime").datetime.now().strftime("%Y-%m-%d")
+        with io.open(OUT_PACK, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+        nc = sum(1 for it in data["items"] if it.get("nonCommercial"))
+        print("已按录音重写署名与许可：%d 条（非商业 %d 条）" % (len(data["items"]), nc))
+        return
 
     if not os.path.exists(CACHE_LIST):
         sys.exit("缺少 Tatoeba 音频清单：%s（先跑 tools/content_pipeline.py）" % CACHE_LIST)
@@ -115,11 +138,16 @@ def main():
         x["b64"] = base64.b64encode(open(x["path"], "rb").read()).decode("ascii")
         inline_bytes += b64_len
 
-    items = [{
-        "id": x["id"], "de": x["de"], "lic": x["lic"],
-        "hasAudio": True, "audioLicense": x["lic"], "audioBy": x["by"],
-        "audioFile": "audio/%s.mp3" % x["id"], "audioBytes": x["bytes"],
-    } for x in picked]
+    items = []
+    for x in picked:
+        # 署名与许可以录音为准（tools/audio_licenses.py）：句子作者只记在 textBy / textLicense
+        rec = attribution(x["id"], x["path"])
+        items.append({
+            "id": x["id"], "de": x["de"],
+            "textBy": x["by"], "textLicense": x["lic"],
+            "hasAudio": True, "audioFile": "audio/%s.mp3" % x["id"], "audioBytes": x["bytes"],
+            **rec,
+        })
     for x in picked:
         if x.get("b64"):
             for it in items:
@@ -132,9 +160,9 @@ def main():
         "label": "真人录音句",
         "version": 1,
         "generatedAt": __import__("datetime").datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "source": "Tatoeba（audio.tatoeba.org 实人录音，逐条许可见 items[].audioLicense）",
+        "source": "Tatoeba（audio.tatoeba.org 实人录音；朗读者与许可逐条见 items[].audioBy / audioLicense / audioLicenseEvidence）",
         "sourceUrl": "https://tatoeba.org/en/audios",
-        "license": "Text: CC BY 2.0 FR · Audio: 逐条 audioLicense（已排除 NC）",
+        "license": "Text: CC BY 2.0 FR · Audio: CC BY 4.0 与 CC BY-NC 4.0 逐条标注（items[].nonCommercial 为 true 的仅限非商业使用）",
         "count": len(items),
         "withAudio": len(items),
         "inlineAudio": n_inline,

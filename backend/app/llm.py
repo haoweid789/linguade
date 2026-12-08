@@ -85,7 +85,7 @@ async def chat(messages: list[dict], temperature: float = 0.7,
                cache_key: str | None = None, cache_ttl: int = 300,
                timeout: float | None = None, channel: str = "llm") -> str:
     if not channel_ready(channel):
-        raise RuntimeError("LLM 未配置：请设置 LINGUADE_LLM_BASE_URL / LINGUADE_LLM_API_KEY")
+        raise RuntimeError("LLM 未配置：请设置 LINGUANG_LLM_BASE_URL / LINGUANG_LLM_API_KEY")
     if cache_key:
         hit = await cache.get(cache_key)
         if hit is not None:
@@ -104,7 +104,7 @@ async def chat(messages: list[dict], temperature: float = 0.7,
 async def chat_stream(messages: list[dict], temperature: float = 0.7):
     """流式对话：逐块产出增量文本（供 SSE 端点使用）"""
     if not channel_ready("llm"):
-        raise RuntimeError("LLM 未配置：请设置 LINGUADE_LLM_BASE_URL / LINGUADE_LLM_API_KEY")
+        raise RuntimeError("LLM 未配置：请设置 LINGUANG_LLM_BASE_URL / LINGUANG_LLM_API_KEY")
     _, url, headers = build_request("llm")
     async with httpx.AsyncClient(timeout=TIMEOUT) as cli:
         async with cli.stream("POST", url, headers=headers,

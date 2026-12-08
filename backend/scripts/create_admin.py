@@ -1,9 +1,9 @@
 """创建或提升站点管理员（2026-11-18 修复 S1 后的唯一管理员入口）。
 
-背景：注册接口不再因为"用户名等于 LINGUADE_ADMIN_USER"就授予管理员 ——
+背景：注册接口不再因为"用户名等于 LINGUANG_ADMIN_USER"就授予管理员 ——
 那会让默认部署下第一个访客直接拿到站点密钥的读写权。管理员必须显式创建。
 
-用法（在仓库根执行，数据库地址沿用 LINGUADE_DATABASE_URL，默认 ./linguade.db）：
+用法（在仓库根执行，数据库地址沿用 LINGUANG_DATABASE_URL，默认 ./lingguang.db）：
   python backend/scripts/create_admin.py --username owner --password '至少8位'
   python backend/scripts/create_admin.py --username owner --password '新密码' --reset-password
   python backend/scripts/create_admin.py --username owner --password '...' --demote
@@ -66,7 +66,7 @@ async def main(username: str, password: str, reset_password: bool, demote: bool)
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(description="创建 / 提升 / 撤销 LinguaDE 管理员")
+    p = argparse.ArgumentParser(description="创建 / 提升 / 撤销 Lingguang 管理员")
     p.add_argument("--username", required=True)
     p.add_argument("--password", default="")
     p.add_argument("--reset-password", action="store_true", help="同时把该账号密码改成 --password")

@@ -1,4 +1,4 @@
-/* LinguaDE · 轻量 SVG 图表（无外部依赖，离线可用） */
+/* Lingguang · 轻量 SVG 图表（无外部依赖，离线可用） */
 (function () {
   const NS = "http://www.w3.org/2000/svg";
   const el = (n, attrs, children) => {

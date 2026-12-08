@@ -1,6 +1,6 @@
 # german_exam.db 接入报告
 
-> 生成时间：2026-11-02 · 源库 `D:/111/121/german-db/german_exam.db`（134 MB）· 目标 `D:/111/华为ict/linguade`
+> 生成时间：2026-11-02 · 源库 `D:/111/121/german-db/german_exam.db`（134 MB）· 目标 `D:/111/华为ict/lingguang`
 > 结论：**不能直接接**。已按网站「离线优先、静态词库」的架构做构建期 ETL，接入后词库 2000 → **5908** 条，并新增语法速查与考试结构数据。
 
 ---
@@ -201,28 +201,28 @@ python tools/test_content.py
 
 ## 七、线上部署（2026-11-03）
 
-- 上传 `dist/index.html`（2,318,670 B）、`deploy/sw.js`、`backend/app/main.py` 到 `root@<演示服务器IP>:/opt/auto-deploy/linguade`，上传前后 SHA-256 一致；旧文件已按时间戳备份（最近一次 `dist/index.html.bak-20261103-112648`）。
-- `docker compose up -d --build frontend backend` 重建并启动成功；`/api/health` 返回 `ok:true`，首页 HTTP 200，gzip 实测 **880,865 B**，`sw.js` 为 `linguade-v5`。
+- 上传 `dist/index.html`（2,318,670 B）、`deploy/sw.js`、`backend/app/main.py` 到 `root@YOUR_SERVER_IP:/opt/auto-deploy/lingguang`，上传前后 SHA-256 一致；旧文件已按时间戳备份（最近一次 `dist/index.html.bak-20261103-112648`）。
+- `docker compose up -d --build frontend backend` 重建并启动成功；`/api/health` 返回 `ok:true`，首页 HTTP 200，gzip 实测 **880,865 B**，`sw.js` 为 `lingguang-v5`。
 - 用演示账号在真实浏览器验证：`LD_LEX` **5,908** / `LD_LEX_MACHINE_FROM_10` 2000 / 机器标识 5,336 / 语法点 71 / 考试 12 / 模块 48；`Uhr→钟；表`、`März→三月`、`Zündholz→火柴`、`ob→是否`、`Steward→乘务员；空乘`、`kontaktieren→联系` 均已命中；语法速查卡与考试结构表可用；**0 控制台错误**。
 - 部署前全量回归 `pytest tests` **137 项全绿**。
 
 ### 7.1 第二轮：例句补齐 210 → 0（2026-11-03）
 
-- 上传 `dist/index.html`（**2,341,019 B**，SHA-256 `ad58ad88a95174be0965fa8a88e6c370dfb10a3d8e1cd9291040a496e419d5b2`，本地/线上一致）、`deploy/sw.js`（`linguade-v6`）、`backend/app/main.py`（3.17.1）；旧文件备份 `dist/index.html.bak-20261103-132441`。
+- 上传 `dist/index.html`（**2,341,019 B**，SHA-256 `ad58ad88a95174be0965fa8a88e6c370dfb10a3d8e1cd9291040a496e419d5b2`，本地/线上一致）、`deploy/sw.js`（`lingguang-v6`）、`backend/app/main.py`（3.17.1）；旧文件备份 `dist/index.html.bak-20261103-132441`。
 - `docker compose up -d --build frontend backend` 成功，两容器 Up；`/api/health` `ok:true`，首页 HTTP 200，gzip 实测 **892,017 B**（+11 KB）。
 - 演示账号真实浏览器只读验收：`LD_LEX` 5,908，lexicon-10 切片 3,908 条 **有例句 3,908 / 缺中文 0 / 短句 0**；`Matura`、`Krieg`（人工补写）、`abfahren`（可分动词句末前缀）、`Café`（借词分词）、`Junggeselle→单身汉`、`polnisch→波兰的` 全部命中；词库卡片展开显示德中例句，无「暂无可靠例句」占位；**0 控制台错误**，学习记录卡片数前后不变。
 - 部署前全量回归 `pytest tests` **137 项全绿**（`flow_v22` 词库用例已改为 100% 例句硬断言）。
 
 ### 7.2 第三轮：开放词典词库例句补齐 + 漂移自检（2026-11-03）
 
-- 上传 `dist/index.html`（**2,407,347 B**，SHA-256 `2e2cb355b331c33ee2907d601c450a0bd41478526cb6fd3ac881a46a5904dab3`，本地/线上一致）、`deploy/sw.js`（`linguade-v8`）、`backend/app/main.py`（3.17.2，容器内已核对）；备份 `dist/index.html.bak-20261103-164506`。
+- 上传 `dist/index.html`（**2,407,347 B**，SHA-256 `2e2cb355b331c33ee2907d601c450a0bd41478526cb6fd3ac881a46a5904dab3`，本地/线上一致）、`deploy/sw.js`（`lingguang-v8`）、`backend/app/main.py`（3.17.2，容器内已核对）；备份 `dist/index.html.bak-20261103-164506`。
 - 首页 HTTP 200，gzip 实测 **924,570 B**；`/api/health` `ok:true`。
 - 线上只读验收（停在登录页，不写学习数据）：`LD_LEX` 5,908、lexicon-9 切片 1,428、lexicon-10 切片 3,908、缺例句 0、缺例句中文 0、机器标识 5,336；`Zvieri`·`Eisen`·`Knast`·`ändern`·`wehen` 逐条命中；0 控制台错误。
 - `import_german_exam_db.py --check-drift`：四个产物与源库重新生成的结果逐字节一致；`lexicon_govern.py --write` 连续三次复跑产物哈希不变。
 
 ### 7.3 第四轮：三笔内容债清零 + 红线上移（2026-11-03）
 
-- 上传 `dist/index.html`（**2,418,809 B**，SHA-256 `a5871bcf…`，已含 3.18.0 的前端整改）、`dist/content-pack-reading.json`（**583,670 B**，`065c0a08…`，85 篇 `titleZh` 全填）、`deploy/sw.js`（`linguade-v9`）、`backend/app/main.py`（3.18.1）；备份沿用 `dist/index.html.bak-20261103-*`。
+- 上传 `dist/index.html`（**2,418,809 B**，SHA-256 `a5871bcf…`，已含 3.18.0 的前端整改）、`dist/content-pack-reading.json`（**583,670 B**，`065c0a08…`，85 篇 `titleZh` 全填）、`deploy/sw.js`（`lingguang-v9`）、`backend/app/main.py`（3.18.1）；备份沿用 `dist/index.html.bak-20261103-*`。
 - 首页 HTTP 200，gzip **929,376 B**；`/api/health` `ok:true`；线上包与本地逐字节一致，85/85 篇带中文标题。
 - 体检口径：`lexicon_audit.py` 接入源库词形表后，全库「字面不含词形」**50 → 0**；`review_worklist.py` 三项全零（缺例句 / 词形原形待补 / 阅读缺导语）。
 - 治理复跑：`lexicon_govern.py --write` 幂等（同一输入两次写出逐字节一致）；分词标注 31 → 84；3 条错误复数标注判死；`dist/review-missing-forms.json` 待补 0 / 已复核 15（附理由）。
@@ -230,7 +230,7 @@ python tools/test_content.py
 
 ### 7.4 第五轮：深结构匹配 + 阅读小标题双语（2026-11-03）
 
-- 上传 `dist/index.html`（**2,467,844 B**，SHA-256 `ada5698d…`）、`content-pack-reading.json`（**625,774 B**，`d1c82bd4…`，86 篇 / 小标题中文 509/509）、`deploy/sw.js`（`linguade-v10`）、后端 3.18.2；备份累计 10 份。
+- 上传 `dist/index.html`（**2,467,844 B**，SHA-256 `ada5698d…`）、`content-pack-reading.json`（**625,774 B**，`d1c82bd4…`，86 篇 / 小标题中文 509/509）、`deploy/sw.js`（`lingguang-v10`）、后端 3.18.2；备份累计 10 份。
 - 首页 200，gzip **946,553 B**；线上包与本地逐字节一致；`pytest tests` **190 项全绿**（含 37 项匹配器深结构单测）。
 
 ---

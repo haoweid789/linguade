@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""LinguaDE · 内容管线产物校验（3.5.0-d）
+"""Lingguang · 内容管线产物校验（3.5.0-d）
 
 依据 docs/content-scaling-plan.md §四.5：内容管线单独加校验（schema + 授权字段非空 + 抽样回归），
 避免「内容扩散了，但字段与授权悄悄坏掉」。
@@ -206,8 +206,15 @@ def check_audio_pack(errs):
         sid = str(x.get("id") or "")
         if x.get("hasAudio") and not (x.get("audioLicense") or "").strip():
             errs.append("audio 包句 %s 有录音但缺 audioLicense（授权红线）" % sid)
-        if "nc" in (x.get("audioLicense") or "").lower().replace("by-nc", "nc"):
-            errs.append("audio 包句 %s 许可含 NC，不该进产品：%s" % (sid, x.get("audioLicense")))
+        lic = (x.get("audioLicense") or "").strip()
+        if "by-nc" in lic.lower():
+            # 2026-12-07 凯决定「修署名，80 段全留」：CC BY-NC 录音保留，但必须显式标非商业并留下核实出处
+            if x.get("nonCommercial") is not True:
+                errs.append("audio 包句 %s 许可 %s 必须显式标 nonCommercial=true" % (sid, lic))
+            if not (x.get("audioLicenseEvidence") or "").strip():
+                errs.append("audio 包句 %s 的 CC BY-NC 许可缺核实出处 audioLicenseEvidence" % sid)
+        elif "nc" in lic.lower():
+            errs.append("audio 包句 %s 许可无法识别（含 NC 字样但格式未知）：%s" % (sid, lic))
         if not (x.get("audioBy") or "").strip():
             errs.append("audio 包句 %s 缺录音贡献者（CC BY 需署名）" % sid)
         rel = x.get("audioFile") or ""

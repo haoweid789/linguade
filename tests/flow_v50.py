@@ -63,7 +63,7 @@ def test_save_failure_is_visible_and_keeps_timestamp(page):
       const real = window.Storage.prototype.setItem;
       window.__realSetItem = real;
       window.Storage.prototype.setItem = function (k, v) {
-        if (k === 'linguade.v1') { throw new Error('QuotaExceededError'); }
+        if (k === 'lingguang.v1') { throw new Error('QuotaExceededError'); }
         return real.call(this, k, v);
       };
       window.__saveOk = window.LD.Store.save();

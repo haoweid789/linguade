@@ -1,11 +1,11 @@
-"""LinguaDE · flow_v28：3.21.0 云端进度自动同步
+"""Lingguang · flow_v28：3.21.0 云端进度自动同步
 
 覆盖：
   1. 回访设备（本机有数据 + 曾登录）启动时拉取云端 → 字段级合并 → 有增量才刷新一次
   2. 合并幂等：本机已与云端一致时启动不刷新、不重复推送（防刷新循环回归）
   3. 作答后自动推送（debounce 触发 / 立即冲刷），未登录静默跳过
   4. 手动同步 force 始终推送；无增量的启动合并不再上传整份快照
-  5. 设置 → 数据管理 显示「最近云端同步」时间（linguade:synced 事件驱动）
+  5. 设置 → 数据管理 显示「最近云端同步」时间（lingguang:synced 事件驱动）
 """
 import json
 
@@ -24,9 +24,9 @@ def _seed(backend, xp=880, with_cloud_data=True, acct=True):
     else:
         s["cards"] = {}
         s["log"] = []
-    init = ["localStorage.setItem('linguade.v1', %s)" % json.dumps(json.dumps(s, ensure_ascii=False))]
+    init = ["localStorage.setItem('lingguang.v1', %s)" % json.dumps(json.dumps(s, ensure_ascii=False))]
     if acct:
-        init.append("localStorage.setItem('linguade.acct', 'utest123456')")
+        init.append("localStorage.setItem('lingguang.acct', 'utest123456')")
     return "; ".join(init)
 
 
@@ -46,10 +46,10 @@ def test_boot_merges_cloud_for_returning_device(browser, site_url, mock_api):
     ctx, pg = _settled_page(browser, site_url, mock_api, _seed(mock_api, xp=0, with_cloud_data=False))
     assert pg.evaluate("() => window.LD.Store.s.xp") == 880, "启动合并应接回云端的 XP"
     assert pg.evaluate("() => !!window.LD.Store.s.cards.Zimmer"), "云端词卡应合并进本机"
-    last = pg.evaluate("() => +(localStorage.getItem('linguade.lastSyncAt') || 0)")
+    last = pg.evaluate("() => +(localStorage.getItem('lingguang.lastSyncAt') || 0)")
     assert last > 0, "合并后应记录最近同步时间"
     pg.wait_for_selector("text=已同步云端进度", timeout=3000), "合并刷新后应有一次 toast 提示"
-    assert pg.evaluate("() => sessionStorage.getItem('linguade.cloudMerged')") is None, "标记应被消费"
+    assert pg.evaluate("() => sessionStorage.getItem('lingguang.cloudMerged')") is None, "标记应被消费"
     ctx.close()
 
 
@@ -62,7 +62,7 @@ def test_boot_merge_idempotent_no_reload_loop(browser, site_url, mock_api):
     pg.wait_for_selector(".nav-item", timeout=10000)
     pg.wait_for_timeout(1500)     # 若存在刷新循环，这里会出现二次 reload / toast
     assert pg.evaluate("() => window.LD.Store.s.xp") == 880, "数据不应被合并破坏"
-    assert pg.evaluate("() => sessionStorage.getItem('linguade.cloudMerged')") is None, "幂等合并不应触发刷新标记"
+    assert pg.evaluate("() => sessionStorage.getItem('lingguang.cloudMerged')") is None, "幂等合并不应触发刷新标记"
     assert pg.locator(".toast").count() == 0, "无增量不应弹同步提示"
     ctx.close()
 
@@ -81,7 +81,7 @@ def test_answer_auto_push_and_anonymous_skip(browser, site_url, mock_api):
     body = posts[-1].post_data_json
     assert len(body["open_id"]) >= 6 and body["snapshot"]["xp"] >= 880, "推送应带 open_id 与最新快照"
 
-    pg.evaluate("() => localStorage.removeItem('linguade.acct')")
+    pg.evaluate("() => localStorage.removeItem('lingguang.acct')")
     n = len(posts)
     assert pg.evaluate("() => window.LD.Store.autoPushFlush(false)") == {"skipped": True}, "未登录应跳过"
     assert len(posts) == n, "未登录不应发出请求"
@@ -105,14 +105,14 @@ def test_manual_force_push_and_idle_skip(browser, site_url, mock_api):
 
 
 def test_data_management_shows_last_sync(browser, site_url, mock_api):
-    """设置 → 数据管理：展示「最近云端同步」，linguade:synced 事件即时刷新"""
+    """设置 → 数据管理：展示「最近云端同步」，lingguang:synced 事件即时刷新"""
     ctx, pg = _settled_page(browser, site_url, mock_api, _seed(mock_api))
     pg.evaluate("() => document.getElementById('settingsBtn').click()")   # 状态行随设置抽屉打开而绘制
     pg.wait_for_timeout(300)
     before = pg.evaluate("() => document.getElementById('backupStatus').textContent")
     assert "最近云端同步" in before, "同步过就应展示时间"
-    pg.evaluate("() => localStorage.setItem('linguade.lastSyncAt', String(Date.now() - 3600_000))")
-    pg.evaluate("() => document.dispatchEvent(new CustomEvent('linguade:synced'))")
+    pg.evaluate("() => localStorage.setItem('lingguang.lastSyncAt', String(Date.now() - 3600_000))")
+    pg.evaluate("() => document.dispatchEvent(new CustomEvent('lingguang:synced'))")
     after = pg.evaluate("() => document.getElementById('backupStatus').textContent")
     assert "最近云端同步" in after and after != before, "事件应驱动状态行刷新"
     ctx.close()

@@ -4,42 +4,28 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#2c3a55">
-<title>LinguaDE · 德语考试，别再靠硬背</title>
-<meta name="description" content="TestDaF / DSH / Telc / 歌德备考：在你快忘记的那一刻安排复习，听说读写与纠错一个闭环。离线可用，数据只在你手里。">
-<meta property="og:title" content="LinguaDE · 德语考试，别再靠硬背">
-<meta property="og:description" content="在你快忘记的那一刻安排复习。听说读写一个闭环，离线可用，开源可审计。">
+<title>灵光 Lingguang · 德语备考自适应学习系统</title>
+<meta name="description" content="15 题约 4 分钟，摸清词汇、格与冠词、动词与时态、语序、阅读、听力的德语起点。无需注册，结果保存在本机，立即得到能力画像与 7 天弱项计划入口。">
+<meta property="og:title" content="灵光 Lingguang · 15 题，摸清你的德语起点">
+<meta property="og:site_name" content="灵光 Lingguang">
+<meta property="og:description" content="免费 · 无需注册 · 约 4 分钟，得到德语能力画像与 7 天弱项计划入口。">
 <meta property="og:type" content="website">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%232c3a55'/%3E%3Ctext%20x='32'%20y='43'%20font-family='Arial,sans-serif'%20font-size='28'%20font-weight='700'%20text-anchor='middle'%20fill='%23fff'%3EDE%3C/text%3E%3Ccircle%20cx='52'%20cy='12'%20r='5'%20fill='%23b08430'/%3E%3C/svg%3E">
+<meta property="og:url" content="https://deutschweg.asia/">
+<meta property="og:image" content="https://deutschweg.asia/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="canonical" href="https://deutschweg.asia/">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"EducationalOrganization","name":"灵光 Lingguang","alternateName":"Lingguang","url":"https://deutschweg.asia/","logo":"https://deutschweg.asia/assets/logo.svg","description":"面向 TestDaF / DSH / Telc / 歌德考试的德语备考自适应学习系统"}</script>
+<script>try{if(localStorage.getItem("lingguang.acct"))document.documentElement.classList.add("is-authed")}catch(e){}</script>
+<link rel="stylesheet" href="funnel.css">
 <style>
-:root{
-  /* 调色板与 src/styles.css 同源（v5 起）：改色先改应用样式，再同步此处 */
-  --bg:#f2f2ee; --bg-soft:#fbfbf8; --panel:#fff; --panel-2:#f7f7f3;
-  --line:#e2e2db; --line-strong:#cdcec6;
-  --text:#1f2328; --text-2:#4b514c; --text-3:#5f665c;
-  --brand:#2c3a55; --brand-hover:#222e45; --brand-soft:#eef0f4; --on-brand:#fff;
-  --accent:#b08430; --accent-text:#7c5a18;
-  --ok:#2f6d52; --ok-soft:#eaf2ed; --danger:#a84a44; --danger-soft:#f8ecea;
-  --shadow-lg:0 24px 60px rgba(31,35,40,.14);
-  --serif:"Iowan Old Style","Palatino Linotype","Source Han Serif SC","Noto Serif SC","Songti SC",Georgia,serif;
-  --sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
-  --ring:0 0 0 3px rgba(44,58,85,.28);
-}
-@media (prefers-color-scheme:dark){
-  :root{
-    --bg:#121412; --bg-soft:#151815; --panel:#1a1d1a; --panel-2:#212421;
-    --line:#2f342f; --line-strong:#424840;
-    --text:#eceee9; --text-2:#c1c6bf; --text-3:#969d95;
-    --brand:#b3bfd6; --brand-hover:#b4c3e0; --brand-soft:#242a36; --on-brand:#101620;
-    --accent:#c9a05a; --accent-text:#d8b874;
-    --ok:#79b397; --ok-soft:#1c2a23; --danger:#d0837c; --danger-soft:#2f1e1c;
-    --shadow-lg:0 24px 60px rgba(0,0,0,.5);
-    --ring:0 0 0 3px rgba(157,176,211,.4);
-  }
-}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 var(--sans);-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg-soft);color:var(--text);font:16px/1.7 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .wrap{width:min(1120px,100% - 40px);margin-inline:auto}
@@ -47,169 +33,211 @@ a{color:inherit}
 .skip:focus{left:12px}
 
 /* 顶栏 */
-.nav{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
-.logo{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;letter-spacing:.2px}
-.logo i{font-style:normal;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#2c3a55;color:#fff;font-size:13px;position:relative}
-.logo i::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:#b08430;border:2px solid var(--bg)}
-.nav nav{display:flex;align-items:center;gap:22px;font-size:14px;color:var(--text-2)}
-.nav nav a{text-decoration:none}
-.nav nav a:hover{color:var(--text)}
-@media (max-width:760px){.nav nav a.hide-m{display:none}}
+.nav{position:sticky;top:0;z-index:50;background:var(--bg-soft);background:color-mix(in srgb,var(--bg-soft) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px;height:60px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;letter-spacing:.2px;white-space:nowrap}
+.logo img{display:block;width:30px;height:30px}
+.nav nav{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--text-2)}
+.nav nav a{text-decoration:none;padding:7px 9px;border-radius:8px}
+.nav nav a:hover{color:var(--text);background:var(--panel-2)}
+.nav .nav-login{font-size:13px;color:var(--text-3);white-space:nowrap}
+@media (max-width:1080px){.nav nav a.hide-m{display:none}}
+@media (max-width:820px){.nav .nav-login{display:none}}
 
 /* 按钮 */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 26px;border-radius:12px;font:600 16px/1 var(--sans);text-decoration:none;border:1.5px solid transparent;cursor:pointer;transition:transform .18s,background .18s,box-shadow .18s}
-.btn-primary{background:var(--brand);color:var(--on-brand);box-shadow:0 8px 22px rgba(44,58,85,.28)}
-.btn-primary:hover{background:var(--brand-hover);transform:translateY(-2px)}
-.btn-ghost{background:transparent;color:var(--text);border-color:var(--line-strong)}
-.btn-ghost:hover{background:var(--panel);border-color:var(--brand)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 26px;border-radius:12px;font:600 16px/1 var(--sans);text-decoration:none;border:1.5px solid transparent;cursor:pointer;transition:transform .18s,background .18s,box-shadow .18s,color .18s}
+.btn-gold{background:var(--accent);color:#1f2328;box-shadow:0 10px 26px rgba(176,132,48,.32)}
+.btn-gold:hover{background:#c09640;transform:translateY(-2px)}
+.btn-outline{background:transparent;color:var(--brand);border-color:var(--brand)}
+.btn-outline:hover{background:var(--brand-soft);transform:translateY(-2px)}
+.btn-outline-light{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+.btn-outline-light:hover{background:rgba(255,255,255,.08);transform:translateY(-2px)}
 .btn-sm{min-height:40px;padding:0 18px;font-size:14px;border-radius:10px}
 
 /* 英雄区 */
-.hero{padding:clamp(40px,7vw,88px) 0 clamp(36px,5vw,64px);position:relative;overflow:hidden}
+.hero{padding:clamp(34px,6vw,76px) 0 clamp(34px,5vw,64px);background:var(--bg-soft);position:relative;overflow:hidden}
+.hero-grid{display:grid;grid-template-columns:1.06fr .94fr;gap:clamp(26px,4.5vw,60px);align-items:center;position:relative}
+@media (max-width:940px){.hero-grid{grid-template-columns:1fr;align-items:start}}
+h1{font:700 clamp(38px,5.8vw,60px)/1.14 var(--serif);letter-spacing:-.01em;margin:0 0 10px;color:var(--text)}
+.hero-hook{font:600 clamp(18px,2.2vw,22px)/1.5 var(--sans);color:var(--accent-text);margin:0 0 12px}
+.hero-sub{font-size:clamp(16px,2vw,18px);color:var(--text-2);max-width:34em;margin:0 0 26px}
+.hero-ctas{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.hero-micro{margin:14px 0 0;font-size:13px;color:var(--text-3)}
 
-.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(28px,5vw,64px);align-items:center;position:relative}
-@media (max-width:900px){.hero-grid{grid-template-columns:1fr}}
-.eyebrow{display:inline-flex;gap:10px;align-items:center;font-size:13px;font-weight:600;color:var(--accent-text)}
-.eyebrow::before{content:"";width:28px;height:2px;background:var(--accent)}
-h1{font:700 clamp(38px,6.4vw,70px)/1.12 var(--serif);letter-spacing:-.01em;margin:16px 0 20px}
-h1 em{font-style:normal;background:linear-gradient(transparent 70%,color-mix(in srgb,var(--accent) 42%,transparent) 70%)}
-.lead{font-size:clamp(17px,2.2vw,20px);color:var(--text-2);max-width:34em;margin:0 0 30px}
-.cta-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.micro{margin:16px 0 0;font-size:13.5px;color:var(--text-3);display:flex;flex-wrap:wrap;gap:6px 18px}
-.micro span::before{content:"✓ ";color:var(--ok);font-weight:700}
+/* 首屏雷达卡（深藏青 95%） */
+.hero-radar-card{background:rgba(44,58,85,.95);color:#fff;border-radius:22px;padding:22px 22px 18px;box-shadow:0 30px 70px rgba(31,35,40,.3);position:relative;overflow:hidden;justify-self:end;width:min(480px,100%)}
+@media (max-width:940px){.hero-radar-card{justify-self:stretch}}
+.hero-radar-card::before{content:"";position:absolute;inset:0;background:radial-gradient(520px 260px at 82% -12%,rgba(224,185,95,.2),transparent 62%);pointer-events:none}
+.hrc-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;position:relative}
+.hrc-kicker{font-size:11.5px;letter-spacing:.5px;color:rgba(255,255,255,.58);font-weight:600}
+.hrc-caption{font-size:12.5px;color:#e0b95f;font-weight:600}
+.hrc-radar{max-width:360px;margin:4px auto 0;position:relative;aspect-ratio:320/268}
+.hrc-chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:2px}
+.hrc-chips span{font-size:11.5px;font-weight:600;padding:3px 11px;border-radius:99px;border:1px solid rgba(224,185,95,.45);color:#e0b95f;background:rgba(224,185,95,.08)}
+.hrc-chips span.warn{border-color:rgba(255,255,255,.28);color:rgba(255,255,255,.8);background:rgba(255,255,255,.06)}
+.hrc-note{font-size:11.5px;color:rgba(255,255,255,.5);text-align:center;margin:9px 0 0;position:relative}
+.hrc-link{display:block;text-align:center;margin-top:10px;color:#e0b95f;font-size:12.5px;font-weight:600;text-decoration:none;position:relative}
+.hrc-link:hover{text-decoration:underline;text-underline-offset:3px}
 
-/* 纠错演示卡 */
-.demo{background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-lg);padding:22px 22px 20px;position:relative}
-.demo-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
-.demo-head b{font-size:15px}
-.chip{font-size:12px;padding:3px 10px;border-radius:99px;background:var(--brand-soft);color:var(--brand);font-weight:600}
-.demo .q{font-size:13.5px;color:var(--text-3);margin:0 0 10px}
-.sent{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;font:600 clamp(19px,2.6vw,23px)/1.3 var(--serif)}
-.tok{font:inherit;background:var(--panel-2);color:var(--text);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px;cursor:pointer;transition:transform .15s,border-color .15s,background .15s}
-.tok:hover{border-color:var(--brand);transform:translateY(-2px)}
-.tok.bad{background:var(--danger-soft);border-color:var(--danger);text-decoration:line-through;text-decoration-thickness:2px}
-.tok.nope{animation:shake .32s}
-.tok[disabled]{cursor:default;transform:none}
-@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-.fb{min-height:112px;border-radius:12px;padding:14px 16px;background:var(--panel-2);border:1px dashed var(--line-strong);font-size:14.5px;color:var(--text-2)}
-.fb.good{background:var(--ok-soft);border:1px solid color-mix(in srgb,var(--ok) 40%,transparent);color:var(--text)}
-.fb .fixed{font:700 18px/1.4 var(--serif);color:var(--ok);margin:0 0 6px}
-.fb .why{margin:0}
-.demo-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
-.demo-foot small{color:var(--text-3);font-size:12px}
-.linkbtn{background:none;border:0;color:var(--brand);font:600 14px var(--sans);cursor:pointer;padding:8px 10px;min-height:40px;border-radius:8px}
-.linkbtn:hover{background:var(--brand-soft)}
-.linkbtn[hidden]{display:none}
+/* 深色雷达兜底：旧缓存 funnel.css 可能没有 .fr-dark 规则，这里内联一份同源样式 */
+.fr-dark .fr-grid{stroke:rgba(255,255,255,.14)}
+.fr-dark .fr-axis{stroke:rgba(255,255,255,.2)}
+.fr-dark .fr-label{fill:#e9edf4}
+.fr-dark .fr-label.untested{fill:rgba(255,255,255,.5)}
+.fr-dark .fr-val{fill:rgba(255,255,255,.6)}
+.fr-dark .fr-example{fill:rgba(255,255,255,.04);stroke:rgba(255,255,255,.3);stroke-width:1.2;stroke-dasharray:4 4}
+.fr-dark .fr-shape{fill:rgba(224,185,95,.16);stroke:#e0b95f;stroke-width:2;stroke-linejoin:round}
+.fr-dark .fr-dot{fill:#e0b95f}
+.fr-dark .fr-untested-dot{fill:none;stroke:rgba(255,255,255,.5);stroke-width:1.2;stroke-dasharray:2 3}
+
+/* 信任条 */
+.trust{background:var(--panel);border-bottom:1px solid var(--line)}
+.trust-item a{display:inline-block;padding-block:1px}
+.trust-row{display:flex;flex-wrap:wrap;justify-content:center;gap:7px 22px;padding:13px 0;font-size:12.5px;color:var(--text-2)}
+.trust-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;max-width:100%}
+@media (max-width:560px){.trust-item{white-space:normal}}
+.trust-item a{color:inherit;text-decoration:none;border-bottom:1px dashed var(--line-strong)}
+.trust-item a:hover{color:var(--brand);border-color:var(--brand)}
+.trust-ic{font-size:14px;line-height:1;filter:saturate(.9)}
 
 /* 数字条 */
-.stats{border-block:1px solid var(--line);background:var(--bg-soft)}
-.stats .wrap{display:grid;grid-template-columns:repeat(5,1fr);gap:0}
-.stat{padding:22px 12px;text-align:center;border-left:1px solid var(--line)}
-.stat:first-child{border-left:0}
-.stat b{display:block;font:700 clamp(26px,3.4vw,38px)/1.1 var(--serif);color:var(--brand)}
-.stat span{font-size:13px;color:var(--text-3)}
-@media (max-width:720px){.stats .wrap{grid-template-columns:repeat(2,1fr)}.stat{border-left:0;border-top:1px solid var(--line)}.stat:nth-child(-n+2){border-top:0}.stat:nth-child(even){border-left:1px solid var(--line)}.stat:last-child{grid-column:1/-1;border-left:0}}
+.stats{background:#2c3a55;padding:clamp(24px,4vw,38px) 0}
+.stats .wrap{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.stat{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:16px 10px;text-align:center}
+.stat b{display:block;font:700 clamp(30px,4.2vw,46px)/1.1 var(--serif);color:#e0b95f;font-variant-numeric:tabular-nums}
+.stat span{font-size:12.5px;color:rgba(255,255,255,.75);line-height:1.45;display:block;margin-top:2px}
+@media (max-width:760px){.stats .wrap{grid-template-columns:repeat(2,1fr)}.stat:last-child{grid-column:1/-1}}
+
+/* 写 / 说 / 拍：三种输入 */
+.inputs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media (max-width:820px){.inputs{grid-template-columns:1fr}}
+.inp{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;transition:transform .2s,box-shadow .2s,border-color .2s}
+.inp:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg);border-color:var(--line-strong)}
+.inp-k{position:absolute;top:15px;right:16px;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);font:700 17px var(--serif)}
+.inp h3{font-size:17px;margin:0 38px 8px 0}
+.inp p{margin:0;color:var(--text-2);font-size:14px;line-height:1.72}
+.inp-tag{display:inline-block;margin-top:12px;font-size:12px;color:var(--accent-text);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:99px;padding:2px 10px}
+.inp-note{margin:16px 0 0;font-size:12.5px;color:var(--text-3);max-width:52em}
+
+/* 算法沙盘 */
+.sbx{padding:20px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:900px){.sbx{grid-template-columns:1fr}}
+.sbx-fig{margin:0;min-width:0}
+.sbx-fig img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+.sbx-fig figcaption{margin-top:8px;font-size:11.5px;color:var(--text-3);line-height:1.65}
+.sbx-fig code{font-size:11px}
+.sbx-rows{display:grid;gap:8px}
+.sbx-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:9px 12px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line)}
+.sbx-row b{font-size:13px;display:inline-flex;align-items:center;gap:6px;min-width:76px}
+.sbx-row b i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.sbx-row span{font-size:12px;color:var(--text-2)}
+.sbx-note{margin:14px 0 0;font-size:12.5px;color:var(--text-3);max-width:52em}
+
+/* 社会价值 */
+.social{background:var(--bg-soft);padding:clamp(38px,5vw,56px) 0}
+.social-text{font:600 clamp(19px,2.5vw,26px)/1.65 var(--serif);max-width:46em;margin:0;color:var(--text)}
+.social-text em{font-style:normal;background:linear-gradient(transparent 68%,color-mix(in srgb,var(--accent) 36%,transparent) 68%)}
 
 /* 通用区块 */
-section.blk{padding:clamp(56px,8vw,104px) 0}
-.kicker{font-size:13px;font-weight:700;color:var(--accent-text);margin:0 0 12px}
-h2{font:700 clamp(28px,4.2vw,44px)/1.2 var(--serif);margin:0 0 16px;letter-spacing:-.005em;max-width:20em}
-.sub{font-size:17px;color:var(--text-2);max-width:38em;margin:0 0 36px}
+section.blk{padding:clamp(50px,7vw,92px) 0}
+.kicker{font-size:13px;font-weight:700;color:var(--accent-text);margin:0 0 12px;letter-spacing:.3px}
+h2{font:700 clamp(27px,4vw,42px)/1.2 var(--serif);margin:0 0 14px;letter-spacing:-.005em;max-width:22em;color:var(--text)}
+.sub{font-size:16.5px;color:var(--text-2);max-width:40em;margin:0 0 32px}
 
 /* 痛点 */
 .pains{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 @media (max-width:820px){.pains{grid-template-columns:1fr}}
-.pain{padding:26px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
-.pain .n{font:700 40px/1 var(--serif);color:var(--accent);opacity:.8}
-.pain h3{font-size:18px;margin:12px 0 6px}
-.pain p{margin:0;color:var(--text-2);font-size:15px}
+.pain{padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.pain .n{font:700 38px/1 var(--serif);color:var(--accent);opacity:.8}
+.pain h3{font-size:17.5px;margin:10px 0 6px}
+.pain p{margin:0;color:var(--text-2);font-size:14.5px}
 
-/* 遗忘曲线 */
-.curve-card{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(20px,4vw,48px);align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:clamp(20px,4vw,40px);box-shadow:var(--shadow-lg)}
-@media (max-width:860px){.curve-card{grid-template-columns:1fr}}
-.curve-card h2{font-size:clamp(24px,3.2vw,34px)}
-.range{margin:22px 0 8px}
-.range label{display:flex;justify-content:space-between;font-weight:600;font-size:15px;margin-bottom:10px}
-.range output{color:var(--brand);font:700 22px var(--serif)}
-input[type=range]{width:100%;height:44px;background:none;accent-color:var(--brand);cursor:pointer}
-.readout{display:flex;gap:12px;margin-top:6px}
-.readout div{flex:1;background:var(--panel-2);border-radius:12px;padding:12px 14px}
-.readout b{display:block;font:700 26px/1.1 var(--serif);color:var(--brand)}
-.readout span{font-size:12.5px;color:var(--text-3)}
-.curve-svg{width:100%;height:auto;display:block}
-.curve-svg text{font:12px var(--sans);fill:var(--text-3)}
-.note{font-size:12.5px;color:var(--text-3);margin:12px 0 0}
+/* 一条错题的旅程：横向管道 */
+.journey-sec{background:var(--bg-soft)}
+.jcard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,28px);box-shadow:0 12px 34px rgba(31,35,40,.08);max-width:860px}
+.jcard .tagline{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.4px;color:var(--danger);background:var(--danger-soft);border-radius:99px;padding:3px 10px;margin-bottom:12px}
+.bad-sent{font:600 clamp(19px,2.6vw,24px)/1.5 var(--serif);margin:0 0 6px}
+.bad-sent mark{background:var(--danger-soft);color:var(--danger);text-decoration:line-through;text-decoration-thickness:2px;border-radius:4px;padding:0 3px}
+.good-sent{font:700 clamp(18px,2.5vw,23px)/1.5 var(--serif);color:var(--ok);margin:0 0 10px}
+.good-sent b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.sent-why{font-size:13.5px;color:var(--text-2);margin:0;line-height:1.75}
+.pipeline{display:flex;align-items:stretch;gap:10px;margin-top:24px}
+.pipe-card{flex:1;min-width:0;background:#2c3a55;color:#fff;border-radius:16px;padding:18px 16px;position:relative;box-shadow:0 10px 24px rgba(44,58,85,.18)}
+.pipe-n{font:700 20px/1 var(--serif);color:#e0b95f;display:block;margin-bottom:8px}
+.pipe-card b{display:block;font-size:15px;margin-bottom:5px}
+.pipe-card p{margin:0;font-size:12.5px;color:rgba(255,255,255,.74);line-height:1.65}
+.pipe-chip{display:inline-block;margin-top:9px;font-size:12px;color:#e0b95f;border:1px solid rgba(224,185,95,.4);border-radius:99px;padding:1px 8px}
+.pipe-arrow{display:grid;place-items:center;color:var(--accent);font-size:22px;font-weight:700;flex:0 0 16px}
+@media (max-width:900px){.pipeline{flex-direction:column}.pipe-arrow{transform:rotate(90deg);flex-basis:12px}}
+.journey-mid{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:22px;padding:14px 18px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.journey-mid p{margin:0;font-size:13.5px;color:var(--text-2)}
+.steps-sec{background:#2c3a55;color:#fff}
+.steps-sec .kicker{color:#e0b95f}
+.steps-sec h2{color:#fff}
+.steps-sec .step::before{color:#e0b95f;opacity:.55}
+.steps-sec .step h3{color:#fff}
+.steps-sec .step p{color:rgba(255,255,255,.75)}
 
 /* 功能 */
 .bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;transition:transform .2s,box-shadow .2s,border-color .2s}
-.card:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg);border-color:var(--line-strong)}
-.card .ic{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);font:700 18px var(--serif);margin-bottom:14px}
-.card h3{margin:0 0 6px;font-size:18px}
-.card p{margin:0;color:var(--text-2);font-size:14.5px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;transition:transform .2s,box-shadow .2s,border-color .2s}
+.card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg);border-color:var(--line-strong)}
+.card .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);font:700 16px var(--serif);margin-bottom:12px}
+.card h3{margin:0 0 6px;font-size:17px}
+.card p{margin:0;color:var(--text-2);font-size:14px;line-height:1.7}
 .c-a{grid-column:span 4}.c-b{grid-column:span 2}.c-c,.c-d,.c-e{grid-column:span 2}.c-f{grid-column:span 3}.c-g{grid-column:span 3}
 @media (max-width:900px){.c-a,.c-b,.c-c,.c-d,.c-e,.c-f,.c-g{grid-column:span 6}}
-@media (min-width:901px) and (max-width:1060px){.c-c,.c-d,.c-e{grid-column:span 3}.c-e{grid-column:span 6}}
-.pairs{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.pair{display:flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel-2)}
-.pair button{font:600 17px var(--serif);border:0;background:none;color:var(--text);padding:10px 14px;min-height:44px;cursor:pointer}
-.pair button:hover{background:var(--brand-soft)}
-.pair button+button{border-left:1.5px solid var(--line)}
-.pair .bad-one{color:var(--danger)}
-.card .hint2{font-size:12.5px;color:var(--text-3);margin-top:14px}
+.flow-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.flow-chips span{font-size:11.5px;color:var(--text-2);background:var(--panel-2);border:1px solid var(--line);border-radius:99px;padding:2px 10px}
+.more-link{display:inline-flex;align-items:center;gap:6px;margin-top:16px;font-size:13.5px;font-weight:600;color:var(--brand);text-decoration:none}
+.more-link:hover{text-decoration:underline;text-underline-offset:3px}
 
-/* 流程 */
+/* 三步 */
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;counter-reset:s;position:relative}
 @media (max-width:820px){.steps{grid-template-columns:1fr}}
-.step{padding:8px 28px 8px 0;position:relative}
-.step::before{counter-increment:s;content:"0" counter(s);font:700 54px/1 var(--serif);color:var(--brand);opacity:.18;display:block;margin-bottom:6px}
-.step h3{margin:0 0 6px;font-size:19px}
-.step p{margin:0;color:var(--text-2);font-size:15px}
-
-/* 可信 */
-.proof{background:var(--brand);color:var(--on-brand);border-radius:26px;padding:clamp(28px,5vw,56px)}
-.proof .kicker{color:#e0b95f}
-.proof h2{color:inherit}
-.proof .sub{color:color-mix(in srgb,var(--on-brand) 82%,transparent)}
-.pf-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-@media (max-width:760px){.pf-grid{grid-template-columns:1fr}}
-.pf{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:18px 20px}
-.pf b{display:block;margin-bottom:4px;font-size:16px}
-.pf span{font-size:14px;opacity:.85}
-@media (prefers-color-scheme:dark){.proof{background:#1f2634;color:var(--text)}.pf{background:rgba(255,255,255,.04);border-color:var(--line)}.proof .sub{color:var(--text-2)}}
+.step{padding:8px 26px 8px 0;position:relative}
+.step::before{counter-increment:s;content:"0" counter(s);font:700 52px/1 var(--serif);color:var(--brand);opacity:.18;display:block;margin-bottom:6px}
+.step h3{margin:0 0 6px;font-size:18px}
+.step p{margin:0;color:var(--text-2);font-size:14.5px}
 
 /* FAQ */
 .faq{max-width:780px}
 details{border-bottom:1px solid var(--line)}
-summary{list-style:none;cursor:pointer;padding:20px 40px 20px 0;font-weight:600;font-size:17px;position:relative;min-height:44px}
+summary{list-style:none;cursor:pointer;padding:18px 40px 18px 0;font-weight:600;font-size:16px;position:relative;min-height:44px}
 summary::-webkit-details-marker{display:none}
-summary::after{content:"+";position:absolute;right:6px;top:50%;transform:translateY(-50%);font:400 26px var(--sans);color:var(--text-3);transition:transform .2s}
+summary::after{content:"+";position:absolute;right:6px;top:50%;transform:translateY(-50%);font:400 25px var(--sans);color:var(--text-3);transition:transform .2s}
 details[open] summary::after{transform:translateY(-50%) rotate(45deg)}
-details p{margin:0 0 20px;color:var(--text-2);font-size:15.5px;max-width:42em}
+details p{margin:0 0 18px;color:var(--text-2);font-size:15px;max-width:42em}
 
-/* 终极 CTA */
-.final{text-align:center;padding:clamp(56px,8vw,96px) 20px;border:1px solid var(--line);border-radius:26px;background:var(--panel);position:relative;overflow:hidden}
+/* 最终 CTA（深藏青） */
+.final-navy{background:#2c3a55;color:#fff;padding:clamp(56px,8vw,96px) 0;position:relative;overflow:hidden}
+.final-navy::before{content:"";position:absolute;inset:0;background:radial-gradient(700px 340px at 50% -20%,rgba(224,185,95,.16),transparent 60%);pointer-events:none}
+.final-inner{text-align:center;max-width:780px;margin-inline:auto;position:relative}
+.final-navy h2{color:#fff;margin-inline:auto;text-align:center}
+.final-navy .sub{color:rgba(255,255,255,.82);margin-inline:auto;text-align:center}
+.beta-pill{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#e0b95f;background:rgba(224,185,95,.12);border:1px solid rgba(224,185,95,.35);border-radius:99px;padding:4px 13px;margin-bottom:18px}
+.final-navy .hero-ctas{justify-content:center}
+.final-micro{margin:14px 0 0;font-size:13px;color:rgba(255,255,255,.6)}
+.final-honest{max-width:36em;margin:18px auto 0;font-size:12px;color:rgba(255,255,255,.5);line-height:1.75}
 
-.final h2{margin-inline:auto;text-align:center}
-.final .sub{margin-inline:auto}
-.final .cta-row{justify-content:center}
-
-footer{padding:40px 0 100px;font-size:13px;color:var(--text-3)}
-footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 32px}
+footer{padding:34px 0 100px;font-size:12.5px;color:var(--text-3);background:var(--bg-soft)}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 30px}
 footer p{margin:0;max-width:46em}
 footer .icp{flex-basis:100%;margin-top:2px}
 footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 
 /* 移动端吸底 CTA */
-.sticky{position:fixed;inset:auto 0 0 0;z-index:60;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line);transform:translateY(110%);transition:transform .3s}
+.sticky{position:fixed;inset:auto 0 0 0;z-index:60;padding:9px 16px calc(9px + env(safe-area-inset-bottom));background:var(--bg-soft);background:color-mix(in srgb,var(--bg-soft) 92%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line);transform:translateY(110%);transition:transform .3s}
 .sticky.on{transform:none}
 .sticky .btn{width:100%}
+.sticky .t{display:block;text-align:center;font-size:11px;color:var(--text-3);margin-top:4px}
 @media (min-width:761px){.sticky{display:none}}
 
-/* 滚动显现：仅在 JS 可用时启用，无 JS 时内容始终可见 */
-.js .rv{opacity:0;transform:translateY(22px);transition:opacity .6s,transform .6s}
+/* 滚动显现 */
+.js .rv{opacity:0;transform:translateY(20px);transition:opacity .6s,transform .6s}
 .js .rv.in{opacity:1;transform:none}
+@media print{.js .rv{opacity:1;transform:none}}
+
 </style>
 </head>
 <body>
@@ -217,60 +245,94 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 
 <header class="nav">
   <div class="wrap">
-    <a class="logo" href="#top" aria-label="LinguaDE 首页"><i>DE</i>LinguaDE</a>
+    <a class="logo" href="#top" aria-label="灵光 Lingguang 首页"><img src="assets/logo.svg" alt="" width="30" height="30"><span>灵光 Lingguang</span></a>
     <nav aria-label="主导航">
       <a class="hide-m" href="#why">为什么记不住</a>
+      <a class="hide-m" href="#journey">一条错题的旅程</a>
       <a class="hide-m" href="#features">功能</a>
-      <a class="hide-m" href="#faq">常见问题</a>
-      <a class="btn btn-primary btn-sm" href="index.html">开始学习</a>
+      <a class="hide-m" href="methodology.html">方法与来源</a>
+      <a class="btn btn-gold btn-sm" href="diagnostic.html">立即开始摸底</a>
+      <a class="nav-login" data-auth-login href="index.html">已有账号</a>
     </nav>
   </div>
 </header>
 
 <main id="main">
-<!-- ① 英雄区 -->
+<!-- 首屏：四层文字 + 深藏青雷达焦点卡 -->
 <section class="hero" id="top">
   <div class="wrap hero-grid">
-    <div>
-      <span class="eyebrow">备考 TestDaF、DSH、Telc 与歌德学院考试</span>
-      <h1>德语考试，<br>别再<em>靠硬背</em>。</h1>
-      <p class="lead">在你快要忘记的那一刻，才安排你复习。听、说、读、写和纠错连成一个闭环，哪里弱就补哪里。离线能用，学习数据只留在你自己的设备上。</p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="index.html">做 10 题，看清我的水平</a>
-        <a class="btn btn-ghost" href="#demo-q">先试试纠错</a>
+    <div class="hero-copy">
+      <h1>15 题，<br>摸清你的德语起点</h1>
+      <p class="hero-hook">德语考试，别再靠硬背。</p>
+      <p class="hero-sub">写、说、拍照手写，都进同一套纠错与复习系统。备考 TestDaF / DSH / Telc / 歌德 · 免费<span data-guest> · 无需注册</span> · 约 4 分钟</p>
+      <div class="hero-ctas">
+        <a class="btn btn-gold" href="diagnostic.html">立即开始摸底 →</a>
+        <a class="btn btn-outline" href="index.html">探索完整应用 →</a>
       </div>
+      <p class="hero-micro">结果保存在本机，不上传，不追踪</p>
     </div>
-
-    <!-- 互动：找错 -->
-    <div class="demo" id="demo" aria-labelledby="demo-title">
-      <div class="demo-head"><b id="demo-title">5 秒找错：这句德语哪里不对？</b><span class="chip" id="demo-count">1 / 4</span></div>
-      <p class="q" id="demo-q">点一下你认为有错的那个词</p>
-      <div class="sent" id="sent" role="group" aria-label="待检查的德语句子"></div>
-      <div class="fb" id="fb" role="status" aria-live="polite">答案和原因会显示在这里。</div>
-      <div class="demo-foot">
-        <small>示意体验，真实批改在应用内（支持离线规则 + 可选大模型）</small>
-        <span>
-          <button class="linkbtn" id="speak" type="button" hidden>🔊 听一遍</button>
-          <button class="linkbtn" id="next" type="button">换一句</button>
-        </span>
+    <aside class="hero-radar-card" id="heroRadarCard" aria-label="六维能力雷达图示例">
+      <div class="hrc-head">
+        <span class="hrc-kicker">你的德语能力画像</span>
+        <span class="hrc-caption" id="hrcCaption">你的摸底结果示例</span>
       </div>
-    </div>
+      <div class="hrc-radar" id="heroRadar"></div>
+      <div class="hrc-chips" id="hrcChips">
+        <span>最强 · 阅读</span>
+        <span class="warn">建议优先 · 动词与时态</span>
+      </div>
+      <p class="hrc-note" id="hrcNote">示例数据 · 答完 15 题生成你的画像</p>
+    </aside>
   </div>
 </section>
 
-<!-- ② 数字条（均取自项目内置内容） -->
+<!-- 五项信任条 -->
+<section class="trust" aria-label="信任与规模">
+  <div class="wrap trust-row">
+    <span class="trust-item"><span class="trust-ic" aria-hidden="true">🔬</span><a href="methodology.html">算法来源公开 · HLR / FSRS / BKT</a></span>
+    <span class="trust-item"><span class="trust-ic" aria-hidden="true">🔒</span>数据归你 · 零追踪</span>
+    <span class="trust-item"><span class="trust-ic" aria-hidden="true">⚡</span>测试托底 · 660 项自动化测试</span>
+    <span class="trust-item"><span class="trust-ic" aria-hidden="true">📄</span>语料授权清楚 · 6,423 词条 · 80 段真人录音（CC BY / CC BY-NC，逐条署名）</span>
+    <span class="trust-item"><span class="trust-ic" aria-hidden="true">🆓</span>免费开放 · 摸底随时可做，不需要账号</span>
+  </div>
+</section>
+
+<!-- 数字条（视口触发递增） -->
 <div class="stats" aria-label="内容规模">
   <div class="wrap">
     <div class="stat"><b data-n="21">21</b><span>个学习模块</span></div>
     <div class="stat"><b data-n="6423">6,423</b><span>个词条（A1–C2）</span></div>
-    <div class="stat"><b data-n="86">86</b><span>篇分级阅读</span></div>
-    <div class="stat"><b data-n="80">80</b><span>条授权真人录音</span></div>
+    <div class="stat"><b data-n="80">80</b><span>段真人录音（逐条署名与许可）</span></div>
+    <div class="stat"><b data-n="660">660</b><span>项自动化测试</span></div>
     <div class="stat"><b>0</b><span>追踪脚本与外部请求</span></div>
   </div>
 </div>
 
-<!-- ③ 问题 -->
-<section class="blk" id="why">
+<!-- 写 / 说 / 拍：三种输入，一套闭环 -->
+<section class="blk input-sec" id="input">
+  <div class="wrap">
+    <p class="kicker rv">写 / 说 / 拍</p>
+    <h2 class="rv">写错的句子、念错的音、纸上的练习，都回到同一套复习里。</h2>
+    <p class="sub rv">三种输入共用同一套错误归因与复习调度，不用在三个工具之间搬来搬去。</p>
+    <div class="inputs">
+      <article class="inp rv"><span class="inp-k" aria-hidden="true">写</span><h3>句子错在哪条规则</h3><p>输入德语句子后逐成分拆解：动词在第几位、名词是第几格、完成时用 sein 还是 haben。错误落到「完成时助动词」「第三格介词」这类具体规则上，而不是笼统的“语法错误”。</p><span class="inp-tag">规则归因 · 句法透视</span></article>
+      <article class="inp rv"><span class="inp-k" aria-hidden="true">说</span><h3>哪个音发错了</h3><p>跟读录音转写成文本后做音素对齐：参考音素序列与识别结果逐音比对，指出读错的具体是哪个音（ü / u、ch 的两种读法、长短元音），再给最小对立对练习。属于转写文本上的近似定位，不作官方判分。</p><span class="inp-tag">音素级定位 · 辅助反馈</span></article>
+      <article class="inp rv"><span class="inp-k" aria-hidden="true">拍</span><h3>纸上练习也能进系统</h3><p>手写或打印的德语照片先识别转录成文本，再做语法纠错 / 练习批改 / 作文批改；改错的条目一键加入错题本，按遗忘曲线排进复习。</p><span class="inp-tag">拍照转录 · 错题本</span></article>
+    </div>
+    <p class="inp-note rv">说与拍需要后端模型（语音转写 / 视觉识别）；离线或没有后端时会明确提示不可用，写与复习不受影响。</p>
+  </div>
+</section>
+
+<!-- 社会与教育价值 -->
+<section class="social" id="value">
+  <div class="wrap">
+    <p class="kicker rv">社会与教育价值</p>
+    <p class="social-text rv">备考 TestDaF / DSH / Telc 或歌德考试，德语水平必须达标才能申请签证或入学。大多数学习者用的方法不是不努力，而是方向不对：在已经会的地方重复，<em>真正的弱点没人告诉你</em>。灵光从起点摸底开始。</p>
+  </div>
+</section>
+
+<!-- 痛点 -->
+<section class="blk" id="why" style="background:var(--panel-2)">
   <div class="wrap">
     <p class="kicker rv">为什么你总是记不住</p>
     <h2 class="rv">不是你不努力，是复习的时间点不对。</h2>
@@ -283,286 +345,225 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
   </div>
 </section>
 
-<!-- ④ 解决方案：互动遗忘曲线 -->
-<section class="blk" style="padding-top:0">
+<!-- 一条错题的完整旅程：横向 4 步管道 -->
+<section class="blk journey-sec" id="journey">
   <div class="wrap">
-    <div class="curve-card rv">
-      <div>
-        <p class="kicker">自适应复习</p>
-        <h2>你来决定，记得多牢。</h2>
-        <p class="sub" style="margin-bottom:0">拖动滑杆设定目标记忆保持率。保持率越高，复习越密；越低，越省时间。你随时可以按考试日期调整。</p>
-        <div class="range">
-          <label for="ret">目标保持率 <output id="retOut" for="ret">90%</output></label>
-          <input id="ret" type="range" min="70" max="97" value="90" step="1" aria-describedby="retNote">
-        </div>
-        <div class="readout">
-          <div><b id="nRev">3</b><span>30 天内复习次数</span></div>
-          <div><b id="firstGap">2.0</b><span>首次复习间隔（天）</span></div>
-        </div>
-      </div>
-      <div>
-        <svg class="curve-svg" id="curve" viewBox="0 0 600 270" role="img" aria-label="记忆保持率随时间下降，每次复习后回升到 100%，且间隔越来越长"></svg>
-        <p class="note" id="retNote">示意曲线：采用 FSRS 公式，稳定度每次复习按固定倍数增长，不代表你的真实数据。应用里的曲线来自你自己的答题记录。</p>
-      </div>
+    <p class="kicker rv">一条错题的完整旅程</p>
+    <h2 class="rv">写错一句，系统记住的是一整条线索。</h2>
+    <p class="sub rv">不是改对就结束：错误会被归因、写进画像、生成练习，并在你快忘的时候回来找你。对留德申请者，一次考试决定申请季——所以每条错题都值得被追踪。</p>
+    <div class="jcard rv">
+      <span class="tagline">你写的句子</span>
+      <p class="bad-sent">Ich <mark>habe</mark> nach Berlin gefahren.</p>
+      <p class="good-sent">✓ Ich <b>bin</b> nach Berlin gefahren.</p>
+      <p class="sent-why">这不是拼写错误，而是完成时助动词选错了：fahren 表示位置移动，助动词用 <b>sein</b>。系统会把错误归到「完成时助动词」这条规则，而不是笼统的“语法错误”。</p>
+    </div>
+    <div class="pipeline rv" role="list" aria-label="错题处理流程">
+      <div class="pipe-card" role="listitem"><span class="pipe-n">01</span><b>识别错误类型</b><p>完成时助动词：habe → bin，对应一条可讲解的规则。</p><span class="pipe-chip">规则归因</span></div>
+      <div class="pipe-arrow" aria-hidden="true">→</div>
+      <div class="pipe-card" role="listitem"><span class="pipe-n">02</span><b>写入能力画像</b><p>动词与时态维度记一笔；词汇、语序、听力不受影响，六维画像随之更新。</p><span class="pipe-chip">画像更新</span></div>
+      <div class="pipe-arrow" aria-hidden="true">→</div>
+      <div class="pipe-card" role="listitem"><span class="pipe-n">03</span><b>自动生成强化练习</b><p>3 道 sein / haben 选择 + 1 道改错，专打这条规则。</p><span class="pipe-chip">针对性组卷</span></div>
+      <div class="pipe-arrow" aria-hidden="true">→</div>
+      <div class="pipe-card" role="listitem"><span class="pipe-n">04</span><b>排入复习日历</b><p>按遗忘曲线排在 D+1 / D+3 / D+7；设定考试日期后向考试日压缩。</p><span class="pipe-chip">考试倒排</span></div>
+    </div>
+    <div class="journey-mid rv">
+      <p>摸底的第 1 题就是这类句子。做完 15 题，你能看到自己的画像怎么变。</p>
+      <a class="btn btn-gold btn-sm" href="diagnostic.html">立即开始摸底 →</a>
     </div>
   </div>
 </section>
 
-<!-- ⑤ 功能 -->
-<section class="blk" id="features" style="padding-top:0">
+<!-- 功能 -->
+<section class="blk" id="features" style="background:var(--panel-2)">
   <div class="wrap">
     <p class="kicker rv">一个闭环，不是十个零散工具</p>
     <h2 class="rv">从“学”到“发现问题”再到“补上”，自动衔接。</h2>
     <p class="sub rv">错题和生词会自动沉淀，并反过来调整你的学习计划。</p>
     <div class="bento">
       <article class="card c-a rv">
-        <div class="ic">Ü</div>
-        <h3>口语：告诉你“哪个音”错了</h3>
-        <p>把转写文本拆成音素再和标准发音对齐，指出具体差异，比如 ü 读成了 u。内容分和发音分分开计算，不会把“识别对了”当成“发音准了”。</p>
-        <div class="pairs" role="group" aria-label="点击听最小对立对">
-          <div class="pair"><button type="button" data-say="Bühne"><span>Bühne</span></button><button type="button" data-say="Buhne" class="bad-one">Buhne</button></div>
-          <div class="pair"><button type="button" data-say="schön">schön</button><button type="button" data-say="Sehne" class="bad-one">Sehne</button></div>
-          <div class="pair"><button type="button" data-say="Mütter">Mütter</button><button type="button" data-say="Mutter" class="bad-one">Mutter</button></div>
-        </div>
-        <p class="hint2">点按单词，用你设备上的德语语音朗读，对比差异。需要系统安装德语语音包。</p>
+        <div class="ic">◎</div>
+        <h3>六维画像与每日计划</h3>
+        <p>先摸底，再排今天最该练的 3 件事：弱项优先、到期优先、考试日倒排。不用自己规划。</p>
+        <div class="flow-chips"><span>起点摸底</span><span>六维画像</span><span>今日任务</span><span>复盘</span></div>
       </article>
       <article class="card c-b rv"><div class="ic">✎</div><h3>句法纠错</h3><p>动词位置、变格、完成时助动词。每个错误都给出规则，而不只是改对。</p></article>
-      <article class="card c-c rv"><div class="ic">W</div><h3>单词与复习</h3><p>快忘的词优先出现。算法沙盘里 HLR、SM-2、Leitner、FSRS 四套调度可同场对照。</p></article>
+      <article class="card c-c rv"><div class="ic">W</div><h3>单词与复习</h3><p>快忘的词优先出现；目标保持率可调，考前自动加密。</p></article>
       <article class="card c-d rv"><div class="ic">Hö</div><h3>听力</h3><p>整句听写与双人对话，内置授权明确的真人录音，逐条标注来源与许可。</p></article>
-      <article class="card c-e rv"><div class="ic">Sch</div><h3>写作批改</h3><p>对照真实学习者的 CEFR 人工评级范文（MERLIN 语料）自查篇章表现。</p></article>
+      <article class="card c-e rv"><div class="ic">Sch</div><h3>写作批改</h3><p>四维评分 + 真实学习者的 CEFR 人工评级范文（MERLIN 语料）对照。</p></article>
       <article class="card c-f rv"><div class="ic">▨</div><h3>拍照批改</h3><p>手写德语拍照上传，识别转录后再批改，纸上练习也能进入同一个闭环。</p></article>
       <article class="card c-g rv"><div class="ic">T</div><h3>全真模考与考试倒排</h3><p>TestDaF 全真模考；设定考试日期后，复习间隔自动向考试日压缩。</p></article>
     </div>
+    <a class="more-link rv" href="methodology.html">看算法细节与语料许可（HLR / FSRS / BKT）→</a>
   </div>
 </section>
 
-<!-- ⑥ 流程 -->
-<section class="blk" style="padding-top:0">
+<!-- 算法沙盘：四套调度器同一段学习史 -->
+<section class="blk sandbox-sec" id="sandbox">
+  <div class="wrap">
+    <p class="kicker rv">算法是看得见的</p>
+    <h2 class="rv">四套复习算法，同一段学习史，一起跑 60 天。</h2>
+    <p class="sub rv">算法沙盘用同一个虚拟学生、同一批词条、同一条随机序列，同时驱动 HLR / SM-2 / Leitner / DSR 四套调度器，比的是“记住了多少”和“每天要复习多少”。下面是沙盘默认参数的真实输出，不是示意图。</p>
+    <div class="card sbx rv">
+      <figure class="sbx-fig">
+        <img src="assets/sandbox-curves.svg" width="720" height="300" alt="四套调度算法的 60 天每日记忆保持率曲线：HLR 稳定在 95–96%，Leitner 五盒 87–90%，DSR 简化实现 76–81%，SM-2 中段最低跌到 46%、平均 62%。" loading="lazy" decoding="async">
+        <figcaption>60 天每日全库平均记忆保持率 · 种子 42 · 每天 5 个新词 · 普通学习者 · DSR 目标保持率 90%。曲线由 <code>tools/sandbox_curves.mjs</code> 直接调用 <code>src/engine.js</code> 的 <code>sandboxSim</code> 生成；构建校验会重算核对，曲线过期就报错。</figcaption>
+      </figure>
+      <div class="sbx-rows">
+        <div class="sbx-row"><b><i style="background:#2c3a55"></i>HLR</b><span>保持率 96%</span><span>遗忘事故 4%</span><span>复习 1,430 次</span></div>
+        <div class="sbx-row"><b><i style="background:#b08430"></i>SM-2</b><span>保持率 62%</span><span>遗忘事故 75%</span><span>复习 1,232 次</span></div>
+        <div class="sbx-row"><b><i style="background:#a84a44"></i>Leitner</b><span>保持率 90%</span><span>遗忘事故 43%</span><span>复习 1,425 次</span></div>
+        <div class="sbx-row"><b><i style="background:#2f6d52"></i>DSR（简化）</b><span>保持率 81%</span><span>遗忘事故 93%</span><span>复习 1,499 次</span></div>
+      </div>
+    </div>
+    <p class="sbx-note rv">四套算法的复习量都在 1,232–1,499 次之间：差别不在“练得多不多”，而在“练的时机对不对”。DSR 是教学演示的简化实现，不代表 Anki 2023 默认 FSRS 的性能；换一组参数结论就会变，欢迎进应用自己跑一遍。</p>
+    <a class="more-link rv" href="index.html#sandbox">打开“算法沙盘”，自己拖参数 →</a>
+  </div>
+</section>
+
+<!-- 流程 -->
+<section class="blk steps-sec" id="how">
   <div class="wrap">
     <p class="kicker rv">怎么开始</p>
     <h2 class="rv">三步，今天就能上手。</h2>
-    <div class="steps" style="margin-top:36px">
-      <div class="step rv"><h3>做 10 题诊断</h3><p>几分钟得到词汇、语法、听说读写六维能力画像，作为起点。</p></div>
-      <div class="step rv"><h3>按每日任务练</h3><p>系统根据遗忘程度和你的弱项排今天要做什么，不用自己规划。</p></div>
-      <div class="step rv"><h3>看复盘，补弱项</h3><p>学情分析指出反复出错的点，一键组卷专攻。</p></div>
+    <div class="steps" style="margin-top:32px">
+      <div class="step rv"><h3>做 15 题起点摸底（约 4 分钟）</h3><p>覆盖词汇、格与冠词、动词与时态、语序、阅读、听力。每题答完立即给解释，不用等到最后；完成后得到德语能力画像与 7 天弱项计划入口。</p></div>
+      <div class="step rv"><h3>按每日任务练</h3><p>系统根据遗忘程度和你的弱项，自动排今天最该练的内容：弱项优先、到期优先、考试日倒排。诊断后先生成你的 7 天计划。</p></div>
+      <div class="step rv"><h3>复盘，找到反复错的点</h3><p>学情分析指出哪些规则在反复出错，一键组卷专攻，不做无效刷题。</p></div>
     </div>
   </div>
 </section>
 
-<!-- ⑦ 可信证据（只写可核实的事实） -->
-<section class="blk" style="padding-top:0">
-  <div class="wrap">
-    <div class="proof rv">
-      <p class="kicker">凭什么相信它</p>
-      <h2>算法公开，数据归你，来源可查。</h2>
-      <p class="sub">没有黑箱评分。每一项能力背后的方法和语料出处都写得清楚。</p>
-      <div class="pf-grid">
-        <div class="pf"><b>公开可审计的算法</b><span>HLR（Settles &amp; Meeder, ACL 2016）、FSRS、BKT 知识追踪，算法沙盘里可以让四套调度器同场对比。</span></div>
-        <div class="pf"><b>离线优先，零追踪</b><span>单文件版双击即可使用。学习档案默认保存在浏览器本地，不上传，不含任何第三方脚本。</span></div>
-        <div class="pf"><b>语料授权清楚</b><span>Tatoeba 录音只收授权明确且非 NC/ND 的条目；MERLIN 写作样本为 CC BY-SA 4.0，逐条保留署名和来源链接。</span></div>
-        <div class="pf"><b>有测试托底</b><span>近 200 项自动化测试，覆盖后端接口与浏览器端到端流程。</span></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ⑧ FAQ -->
-<section class="blk" id="faq" style="padding-top:0">
+<!-- FAQ -->
+<section class="blk" id="faq" style="background:var(--panel-2)">
   <div class="wrap">
     <p class="kicker">常见问题</p>
     <h2>开始之前，你可能想知道。</h2>
-    <div class="faq" style="margin-top:28px">
-      <details><summary>需要联网或注册吗？</summary><p>单文件版不需要。直接用浏览器打开就能学，所有核心功能离线可用。联网和后端只用于大模型对话、语音转写、拍照批改和多端同步这些可选增强。</p></details>
-      <details><summary>我的学习数据存在哪里？</summary><p>默认保存在你浏览器本地。建议定期导出 JSON 备份，清理浏览器站点数据时快照也可能被清掉。想换设备续学，可以配置后端同步。</p></details>
-      <details><summary>AI 功能要自己配置吗？没配置会怎样？</summary><p>不配置也完整可用。AI 采用三层降级：后端，然后直连大模型，最后本地规则。离线时会明确告诉你当前走的是本地规则，不会假装是 AI 结果。AI 生成的内容会标注“未人工审校”。</p></details>
-      <details><summary>适合什么水平？</summary><p>词库和阅读覆盖 A1 到 C2。入学诊断会先判断你的起点，再给出对应难度的内容。</p></details>
-      <details><summary>写作批改给的是 TestDaF 官方分数吗？</summary><p>不是。内置的范文来自 MERLIN 语料，是人工 CEFR 等级，用来对照参考，不能当作官方考试分数。</p></details>
+    <div class="faq" style="margin-top:24px">
+      <details data-guest><summary>做摸底需要注册吗？</summary><p>不需要。摸底和能力报告都不需要账号，结果只保存在你本机的浏览器里。进入应用需要账号（当前邀请制），开放前可以在结果页加入等待名单；首次注册时，本机摸底结果会被第一个账号继承。</p></details>
+      <details><summary>我的学习数据存在哪里？</summary><p>摸底结果只保存在你的浏览器本地，不上传、不追踪。进入应用后，学习快照（进度、错题、调度）会自动同步到云端以便跨设备续学；对话全文与作文正文默认不上云，除非你在设置里开启「同步学习内容」。建议定期导出 JSON 备份，清理浏览器站点数据时本地快照也可能被清掉。</p></details>
+      <details><summary>口语和写作怎么测？</summary><p>摸底的六个维度都是客观题能判对错的能力点，不包含口语和写作——这两项需要开口和动笔。进入应用后可以加测：口语用录音 + 音素对齐指出具体音素差异，写作用四维批改并对照 MERLIN 人工评级范文。我们不做假分数。</p></details>
+      <details><summary>这个摸底有多准？</summary><p>它只给起点估计，最高估到 B1，不是官方考试分数。已有 B2/C1 基础可以在应用里直接调整起点；想更准可以用应用内的分级测评（20 道词汇 + 30 道语法，约 8–10 分钟）。</p></details>
+      <details><summary>「算法沙盘」的结论能信吗？</summary><p>能复现，但要按实验结论读：沙盘用固定随机种子驱动同一个虚拟学生，参数一变结论就会变，所以我们不把它写成“我们的算法永远更好”。落地页那张四曲线图就是引擎在种子 42 / 60 天 / 每天 5 个新词下的实测输出，应用里可以改参数自己重跑；其中 DSR 是教学演示的简化实现，不代表 Anki 2023 默认 FSRS 的性能。</p></details>
+      <details><summary>AI 功能要自己配置吗？没配置会怎样？</summary><p>不配置也完整可用。AI 采用三层降级：后端 → 直连大模型 → 本地规则。离线时会明确告诉你当前走的是本地规则，不会假装是 AI 结果；AI 生成的内容会标注“待校对”。</p></details>
     </div>
   </div>
 </section>
 
-<!-- ⑨ 终极 CTA -->
-<section class="blk" style="padding-top:0">
-  <div class="wrap">
-    <div class="final rv">
-      <h2>今天花几分钟，<br>知道自己离目标还差多远。</h2>
-      <p class="sub">不用注册，不用装任何东西。打开，做 10 题，你就有了第一份能力画像。</p>
-      <div class="cta-row"><a class="btn btn-primary" href="index.html">开始 10 题诊断</a></div>
+<!-- 最终 CTA（唯一深藏青大区块） -->
+<section class="final-navy" id="start">
+  <div class="wrap final-inner">
+    <span class="beta-pill">Beta 阶段 · 开放体验</span>
+    <h2><span data-guest>不用先注册，</span>不用先选课。<br>先用 15 题知道自己真正弱在哪。</h2>
+    <p class="sub">做完摸底，系统会告诉你今天该练什么。</p>
+    <div class="hero-ctas">
+      <a class="btn btn-gold" href="diagnostic.html">立即开始摸底 →</a>
+      <a class="btn btn-outline-light" href="index.html">探索完整应用 →</a>
     </div>
+    <p class="final-micro">约 4 分钟 · 结果保存在本机 · 摸底随时可做</p>
+    <p class="final-honest">本站不写虚构好评与使用人数：所有规模数字来自项目内置内容与自动化测试，算法与语料出处见「方法与来源」。</p>
   </div>
 </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <p>LinguaDE（AI 多模态双语留学自适应学习陪伴系统）专为留德备考者打造。</p>
-    <p>语料来源：Tatoeba（CC BY 2.0 FR / 录音逐条 CC BY）、MERLIN 学习者语料（CC BY-SA 4.0）、维基百科（CC BY-SA 4.0）。详见应用内“关于”。</p>
+    <p>灵光 Lingguang 目前处于 Beta 阶段，面向备考 TestDaF / DSH / Telc / 歌德的学习者开放使用。</p>
+    <p>deutschweg · 德语之路。灵光 Lingguang 是这条路上的备考系统。</p>
+    <p>语料来源：Tatoeba（CC BY 2.0 FR / 录音逐条 CC BY）、MERLIN 学习者语料（CC BY-SA 4.0）、维基百科（CC BY-SA 4.0）。<a href="methodology.html">详见方法与来源</a>。</p>
+    <p><a data-auth-login href="index.html">已有账号？登录进入应用</a></p>
     <p class="icp"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">豫ICP备2026058691号</a></p>
   </div>
 </footer>
 
-<div class="sticky" id="sticky"><a class="btn btn-primary" href="index.html">开始 10 题诊断</a></div>
+<div class="sticky" id="sticky">
+  <a class="btn btn-gold" href="diagnostic.html">立即开始摸底 →</a>
+  <span class="t">约 4 分钟<span data-guest> · 无需注册</span> · 结果保存在本机</span>
+</div>
 
+<script src="funnel.js"></script>
 <script>
-(function(){
+(function () {
   "use strict";
   document.documentElement.classList.add("js");
-  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /* ---------- 找错演示 ---------- */
-  var ITEMS = [
-    { words:["Gestern","ich","habe","einen","Test","geschrieben."], bad:[1,2],
-      fix:"Gestern habe ich einen Test geschrieben.",
-      why:"德语陈述句里，变位动词必须排在第二位。句首已经有 Gestern，所以 habe 要提到 ich 前面。" },
-    { words:["Ich","warte","auf","der","Bus."], bad:[3],
-      fix:"Ich warte auf den Bus.",
-      why:"warten auf 后面接第四格（Akkusativ），所以 der Bus 要变成 den Bus。" },
-    { words:["Er","hat","gestern","ins","Kino","gegangen."], bad:[1],
-      fix:"Er ist gestern ins Kino gegangen.",
-      why:"gehen 表示位置移动，完成时用 sein 作助动词，所以是 ist，不是 hat。" },
-    { words:["Ich","lerne","Deutsch,","weil","ich","will","in","Berlin","studieren."], bad:[5],
-      fix:"Ich lerne Deutsch, weil ich in Berlin studieren will.",
-      why:"weil 引导的从句，变位动词要放到句末，所以 will 应该排在最后。" }
-  ];
-  var idx = 0, solved = false;
-  var sent = document.getElementById("sent"), fb = document.getElementById("fb"),
-      speakBtn = document.getElementById("speak"), nextBtn = document.getElementById("next"),
-      count = document.getElementById("demo-count");
-
-  function esc(s){return s.replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-
-  function render(){
-    var it = ITEMS[idx]; solved = false;
-    count.textContent = (idx+1) + " / " + ITEMS.length;
-    sent.innerHTML = it.words.map(function(w,i){
-      return '<button type="button" class="tok" data-i="'+i+'">'+esc(w)+'</button>';
-    }).join("");
-    fb.className = "fb"; fb.textContent = "答案和原因会显示在这里。";
-    speakBtn.hidden = true;
-  }
-  sent.addEventListener("click", function(e){
-    var b = e.target.closest(".tok"); if(!b || solved) return;
-    var it = ITEMS[idx], i = +b.dataset.i;
-    if(it.bad.indexOf(i) > -1){
-      solved = true;
-      it.bad.forEach(function(k){ sent.children[k].classList.add("bad"); });
-      Array.prototype.forEach.call(sent.children, function(c){ c.disabled = true; });
-      fb.className = "fb good";
-      fb.innerHTML = '<p class="fixed">✓ '+esc(it.fix)+'</p><p class="why">'+esc(it.why)+'</p>';
-      speakBtn.hidden = !("speechSynthesis" in window);
-    } else {
-      b.classList.remove("nope"); void b.offsetWidth; b.classList.add("nope");
-      fb.className = "fb"; fb.textContent = "这个词没问题，再看看动词、冠词或词序。";
-    }
-  });
-  nextBtn.addEventListener("click", function(){ idx = (idx+1) % ITEMS.length; render(); });
-
-  function say(text){
-    if(!("speechSynthesis" in window)) return;
-    speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(text); u.lang = "de-DE"; u.rate = .9;
-    var v = speechSynthesis.getVoices().filter(function(x){return /^de/i.test(x.lang)})[0];
-    if(v) u.voice = v;
-    speechSynthesis.speak(u);
-  }
-  speakBtn.addEventListener("click", function(){ say(ITEMS[idx].fix); });
-  document.querySelectorAll("[data-say]").forEach(function(b){
-    b.addEventListener("click", function(){ say(b.dataset.say); });
-  });
-  render();
-
-  /* ---------- 遗忘曲线（FSRS：R(t)=(1+F·t/S)^D，D=-0.5，F=0.9^(1/D)-1） ---------- */
-  var D = -0.5, F = Math.pow(0.9, 1/D) - 1, DAYS = 30, S0 = 2, GROW = 2.3;
-  var ret = document.getElementById("ret"), retOut = document.getElementById("retOut"),
-      nRev = document.getElementById("nRev"), firstGap = document.getElementById("firstGap"),
-      svg = document.getElementById("curve");
-  var W = 600, H = 270, L = 44, R = 12, T = 14, B = 36;
-  function X(d){return L + (W-L-R) * d / DAYS}
-  var YMIN = 0.65;
-    function Y(r){return T + (H-T-B) * (1 - (Math.max(YMIN, r)-YMIN)/(1-YMIN))}
-  function simulate(target){
-    var S = S0, t = 0, reviews = [], pts = [], first = null;
-    while(true){
-      var gap = S / F * (Math.pow(target, 1/D) - 1);
-      if(first === null) first = gap;
-      var end = Math.min(t + gap, DAYS);
-      for(var x = t; x <= end + 1e-9; x += 0.1){
-        pts.push([x, Math.pow(1 + F * (x - t) / S, D)]);
-      }
-      if(t + gap > DAYS) break;
-      pts.push([t+gap, target]); pts.push([t+gap, 1]);
-      reviews.push(t+gap);
-      t += gap; S *= GROW;
-    }
-    return { pts: pts, reviews: reviews, first: first };
-  }
-  function drawCurve(){
-    var target = ret.value / 100, sim = simulate(target), g = "";
-    [0.7,0.8,0.9,1].forEach(function(r){
-      g += '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(r)+'" y2="'+Y(r)+'" stroke="currentColor" opacity=".12"/>'+
-           '<text x="'+(L-8)+'" y="'+(Y(r)+4)+'" text-anchor="end">'+Math.round(r*100)+'%</text>';
+  /* ---------- 首屏雷达：新访客显示示例；回访显示上次画像 ---------- */
+  var DIM_LABEL = { vocab: "词汇", kasus: "格与冠词", verb: "动词与时态", order: "语序", reading: "阅读", listening: "听力" };
+  var SAMPLE = { vocab: 72, kasus: 52, verb: 44, order: 58, reading: 76, listening: 48 };
+  var radarHost = document.getElementById("heroRadar");
+  var saved = window.LD_FUNNEL.load();
+  var ctl = window.LD_FUNNEL.createRadar(radarHost, { dark: true, example: false });
+  var radarSvg = radarHost.querySelector(".fr");
+  if (radarSvg) radarSvg.classList.add("fr-dark");
+  if (saved && saved.legacy) {
+    document.getElementById("hrcCaption").textContent = "画像已升级为六维";
+    document.getElementById("hrcNote").innerHTML = '重新做一遍 15 题摸底（约 4 分钟）就能看到新画像。<a class="hrc-link" href="diagnostic.html" style="display:inline">去摸底 →</a>';
+    setTimeout(function () { ctl.update(SAMPLE, Object.keys(SAMPLE), { final: true }); }, 260);
+  } else if (saved) {
+    var cap = document.getElementById("hrcCaption");
+    var note = document.getElementById("hrcNote");
+    var chips = document.getElementById("hrcChips");
+    cap.textContent = "你上次的摸底";
+    note.textContent = "本机保存 · 可随时重新摸底";
+    var parts = [];
+    if (saved.strongest) parts.push('<span>最强 · ' + DIM_LABEL[saved.strongest] + " 约 " + Math.round(saved.ability[saved.strongest]) + "</span>");
+    (saved.focus || []).forEach(function (k) {
+      if (k === saved.strongest) return;
+      var keep = saved.focusKind && saved.focusKind[k] === "keep";
+      parts.push('<span class="' + (keep ? "warn" : "warn") + '">' + (keep ? "建议巩固" : "优先补") + " · " + DIM_LABEL[k] + " 约 " + Math.round(saved.ability[k]) + "</span>");
     });
-    [0,10,20,30].forEach(function(d){
-      g += '<text x="'+X(d)+'" y="'+(H-12)+'" text-anchor="'+(d === DAYS ? 'end' : 'middle')+'">'+d+' 天</text>';
-    });
-    g += '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(target)+'" y2="'+Y(target)+'" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="5 5"/>';
-    var d = sim.pts.map(function(p,i){return (i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[1]).toFixed(1)}).join("");
-    g += '<path d="'+d+'" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linejoin="round"/>';
-    sim.reviews.forEach(function(t){
-      g += '<circle cx="'+X(t)+'" cy="'+Y(1)+'" r="5.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/>';
-    });
-    svg.innerHTML = g;
-    retOut.textContent = ret.value + "%";
-    nRev.textContent = sim.reviews.length;
-    firstGap.textContent = sim.first.toFixed(1);
+    chips.innerHTML = parts.join("");
+    var link = document.createElement("a");
+    link.className = "hrc-link";
+    link.href = "result.html";
+    link.textContent = "查看上次报告 →";
+    document.getElementById("heroRadarCard").appendChild(link);
+    setTimeout(function () { ctl.update(saved.ability, saved.measured, { final: true }); }, 220);
+  } else {
+    setTimeout(function () {
+      ctl.update(SAMPLE, Object.keys(SAMPLE), { final: true });
+    }, 260);
   }
-  ret.addEventListener("input", drawCurve);
-  drawCurve();
 
-  /* ---------- 数字滚动 + 滚动显现 + 吸底 CTA ---------- */
-  function countUp(el){
+  /* ---------- 数字滚动 ---------- */
+  function countUp(el) {
     var to = +el.dataset.n, t0 = null, dur = 1200;
-    function step(ts){
-      if(t0 === null) t0 = ts;
+    function step(ts) {
+      if (t0 === null) t0 = ts;
       var p = Math.min(1, (ts - t0) / dur), e = 1 - Math.pow(1 - p, 3);
       el.textContent = Math.round(to * e).toLocaleString("en-US");
-      if(p < 1) requestAnimationFrame(step);
+      if (p < 1) requestAnimationFrame(step);
     }
     requestAnimationFrame(step);
   }
-  if("IntersectionObserver" in window){
-    var io = new IntersectionObserver(function(es){
-      es.forEach(function(e){
-        if(!e.isIntersecting) return;
-        e.target.classList.add("in"); io.unobserve(e.target);
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        e.target.classList.add("in");
+        io.unobserve(e.target);
       });
     }, { threshold: .12 });
-    document.querySelectorAll(".rv").forEach(function(el){ io.observe(el); });
-    if(!reduce){
-      var so = new IntersectionObserver(function(es){
-        es.forEach(function(e){
-          if(!e.isIntersecting) return;
-          e.target.querySelectorAll("[data-n]").forEach(countUp); so.unobserve(e.target);
-        });
-      }, { threshold: .4 });
-      so.observe(document.querySelector(".stats"));
-    }
-  } else {
-    document.querySelectorAll(".rv").forEach(function(el){ el.classList.add("in"); });
-  }
-  /* 回访用户（已完成入学诊断）直接看到“继续学习”：只读本地存储，不发任何请求 */
-  try {
-    var saved = JSON.parse(localStorage.getItem("linguade.v1") || "null");
-    if(saved && saved.diagnosed){
-      document.querySelectorAll('a.btn-primary[href="index.html"]').forEach(function(a){
-        a.firstChild.textContent = "继续学习";
+    document.querySelectorAll(".rv").forEach(function (el) { io.observe(el); });
+    var so = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        e.target.querySelectorAll("[data-n]").forEach(countUp);
+        so.unobserve(e.target);
       });
-    }
-  } catch(e) { /* 存储不可用或内容损坏：保持默认文案 */ }
+    }, { threshold: .4 });
+    so.observe(document.querySelector(".stats"));
+  } else {
+    document.querySelectorAll(".rv").forEach(function (el) { el.classList.add("in"); });
+  }
 
+  window.LD_FUNNEL.applyAuthState(document);
+
+  /* ---------- 移动端吸底 CTA ---------- */
   var sticky = document.getElementById("sticky"), hero = document.querySelector(".hero");
-  function onScroll(){ sticky.classList.toggle("on", hero.getBoundingClientRect().bottom < 0); }
-  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+  function onScroll() { sticky.classList.toggle("on", hero.getBoundingClientRect().bottom < 0); }
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
 })();
 </script>
 </body>

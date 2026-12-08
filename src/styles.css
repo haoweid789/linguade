@@ -1,4 +1,4 @@
-/* LinguaDE · 设计系统 v4
+/* Lingguang · 设计系统 v4
    纸色底、发丝线、单一主色；层级靠结构而不是阴影。 */
 
 :root{
@@ -110,15 +110,12 @@ button,input,select,textarea{font-family:inherit;font-size:14px;color:inherit}
 }
 .brand{display:flex;align-items:center;gap:10px;cursor:pointer;border-radius:8px;padding:4px 8px 4px 4px;margin-left:-4px;transition:background var(--dur-1)}
 .brand:hover{background:var(--panel-2)}
-.brand-logo{
-  position:relative;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;
-  background:var(--brand-fill);color:#fff;font-weight:700;font-size:12px;letter-spacing:.6px;
-  box-shadow:none;flex-shrink:0;
-}
-.brand-logo::after{
-  content:"";position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;
-  background:var(--accent);border:2px solid var(--panel);
-}
+/* Logo 只引用唯一真源文件（深色主题换浅色描边版），不在页面里手写图形；规范见 README「品牌与 Logo 规范」 */
+.brand-logo{display:block;width:32px;height:32px;flex-shrink:0;line-height:0}
+.brand-logo img{display:block;width:100%;height:100%}
+.brand-logo .logo-dark{display:none}
+:root.dark .brand-logo .logo-light{display:none}
+:root.dark .brand-logo .logo-dark{display:block}
 .brand-text{display:flex;flex-direction:column;line-height:1.25}
 .brand-text strong{font-size:15px;font-weight:650;letter-spacing:-.2px}
 .brand-text span{font-size:12px;color:var(--text-3);letter-spacing:.01em}
@@ -252,7 +249,7 @@ button:active,.btn:active,.icon-btn:active{transform:scale(.985)}
 .tag{display:inline-block;padding:2px 8px;border-radius:5px;font-size:12px;background:var(--panel-2);border:1px solid var(--line);color:var(--text-2);line-height:1.6}
 .tag-blue{background:var(--brand-soft);color:var(--brand);border-color:transparent}
 .tag-ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
-.tag-warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.tag-warn{background:var(--warn-soft);color:var(--accent-text);border-color:transparent}
 .tag-danger{background:var(--danger-soft);color:var(--danger);border-color:transparent}
 :root.dark .tag-warn{background:var(--warn-soft);color:var(--accent-text)}
 
@@ -657,6 +654,11 @@ table.tbl tr:hover td{background:var(--panel-2)}
 .auth-card .btn-row{display:flex;gap:8px;margin-top:14px}
 .auth-card .btn{flex:1}
 .auth-brand{display:flex;align-items:center;gap:10px;margin-bottom:4px;font-size:17px}
+.auth-tagline{margin:0 0 10px;font-size:13px;color:var(--text-2)}
+.auth-invite{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);font-size:13.5px;line-height:1.7}
+.auth-invite strong{display:block;font-size:14px}
+.auth-invite p{margin:2px 0 10px;color:var(--text-2)}
+.auth-invite .btn{display:inline-flex;text-decoration:none}
 .acct-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
 /* ---------- 划词卡片 ---------- */
@@ -1155,3 +1157,7 @@ body.learn-sheet-open{overflow:hidden}
   color:var(--danger);border-bottom:1px solid var(--danger);font-size:13.5px}
 .save-fail-banner[hidden]{display:none}
 #exList .er-tbl .btn{white-space:nowrap}
+
+/* 窄屏顶栏：品牌名不换行，隐藏连续天数胶囊给品牌与图标让位（2026-12-08 审计） */
+.brand-text strong{white-space:nowrap}
+@media(max-width:430px){.streak-chip{display:none}}

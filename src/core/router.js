@@ -1,4 +1,4 @@
-/* LinguaDE · 路由层：路由分发 / 侧栏导航渲染 / 首页（总览）
+/* Lingguang · 路由层：路由分发 / 侧栏导航渲染 / 首页（总览）
  * 侧栏与首页的模块清单均来自 LD.modulesByGroup()（注册表 + 清单），不再手工维护。
  */
 (function () {
@@ -182,7 +182,7 @@
     const shortLicense = l => /Tatoeba/i.test(l) ? "Tatoeba CC BY 2.0 FR（音频逐条许可）" : l;
     const licenses = [...new Set(packs.map(p => shortLicense(p.license || "")).filter(Boolean))].join(" / ");
     /* 法务条款折叠到「来源与许可」里，不占学习者每天第一眼 */
-    const licDetails = licenses ? `<details class="banner-license"><summary>来源与许可</summary><div class="banner-license-body">${licenses} · 详见「关于 LinguaDE」。</div></details>` : "";
+    const licDetails = licenses ? `<details class="banner-license"><summary>来源与许可</summary><div class="banner-license-body">${licenses} · 详见「关于灵光」。</div></details>` : "";
     return homeBanner("packBanner", "pack", "info", LD.icon("pack"),
       `${single ? "单文件版已内置" : "发现"} ${packs.length} 个内容包${total ? ` · 共 ${total} 条` : ""}`,
       `<div>${summary}。${single ? "正文已随单文件打包，无需联网或配置后端。" : "导入后显示来源与许可。"}${optSummary ? `<div style="margin-top:6px;font-size:12.5px;color:var(--text-3)">可选包（按需下载，不进单文件体积）：${optSummary}</div>` : ""}</div>${licDetails}`,
@@ -276,7 +276,7 @@
     if (age < 7) return "";
     /* 云端同步豁免（3.21 起自动推送）：已同步且 7 天内，数据本就已在云端，不再提示「只存本机」 */
     let lastSyncAt = 0;
-    try { lastSyncAt = +(localStorage.getItem("linguade.lastSyncAt") || 0); } catch (e) { /* localStorage 不可用 */ }
+    try { lastSyncAt = +(localStorage.getItem("lingguang.lastSyncAt") || 0); } catch (e) { /* localStorage 不可用 */ }
     if (lastSyncAt && Date.now() - lastSyncAt < 7 * 86400000) return "";
     const message = `学习数据只存在这台设备的浏览器里${day ? `（最近一次本机快照 ${day}）` : ""}。`
       + (exportedAt
@@ -515,10 +515,10 @@
         </details>
 
         <details class="home-about card">
-          <summary>关于 LinguaDE · 赛事信息 · 内容来源</summary>
+          <summary>关于灵光 Lingguang · 赛事信息 · 内容来源</summary>
           <div class="home-about-body">
-            <h2>AI 多模态双语留学自适应学习陪伴系统</h2>
-            <p class="hint" style="margin-top:6px">LinguaDE · 面向留德备考群体的多模态自适应学习陪伴系统 · 第十一届华为 ICT 大赛创新赛 · 赛题一</p>
+            <h2>多模态双语德语备考学习系统</h2>
+            <p class="hint" style="margin-top:6px">灵光 Lingguang · 面向留德备考群体的多模态自适应学习系统 · 第十一届华为 ICT 大赛创新赛 · 赛题一</p>
             <div class="cover-tags" style="margin-top:12px">
               <span class="tag tag-blue">${(window.LD_LEX || []).length} 词条词库</span>
               <span class="tag">${(window.LD_GRAMMAR_LIBRARY || []).length} 句纠错句库</span>
@@ -590,7 +590,7 @@
         const blob = new Blob([LD.Store.exportData()], { type: "application/json" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "linguade-export-" + new Date().toISOString().slice(0, 10) + ".json";
+        a.download = "lingguang-export-" + new Date().toISOString().slice(0, 10) + ".json";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         LD.UI.toast("学习数据已导出到下载目录", "ok");

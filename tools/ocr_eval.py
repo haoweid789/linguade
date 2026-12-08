@@ -1,4 +1,4 @@
-"""LinguaDE · OCR / HTR 评测脚本（CER · WER 基线）
+"""Lingguang · OCR / HTR 评测脚本（CER · WER 基线）
 
 配套 docs/ocr-research.md 第 7.3 节的评测方案：把「识别质量」量化成可写进验收文档的数字。
 
@@ -125,7 +125,7 @@ def _mime_of(path):
 
 def backend_transcribe(image_path, backend, mode="grammar", timeout=120):
     """调本地后端 /api/ocr/grade（标准库 multipart，零依赖）"""
-    boundary = "----linguade" + uuid.uuid4().hex
+    boundary = "----lingguang" + uuid.uuid4().hex
     with open(image_path, "rb") as f:
         img = f.read()
     mime = _mime_of(image_path)
@@ -303,7 +303,7 @@ def report_md(rows, channel, args):
     exact = sum(1 for r in rows if r["cer"] == 0)
     conf = [r["confidence"] for r in rows if r["confidence"] is not None]
     lines = []
-    lines.append("# LinguaDE · OCR / HTR 评测报告\n")
+    lines.append("# Lingguang · OCR / HTR 评测报告\n")
     lines.append("> 由 `tools/ocr_eval.py` 生成 · 指标：CER（字符错误率）、WER（词错误率）\n")
     lines.append("## 一、配置\n")
     lines.append("| 项 | 值 |")
@@ -376,7 +376,7 @@ def selftest():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="LinguaDE OCR/HTR 评测（CER/WER 基线）")
+    ap = argparse.ArgumentParser(description="Lingguang OCR/HTR 评测（CER/WER 基线）")
     ap.add_argument("--selftest", action="store_true", help="零依赖自检（验证评测脚本本身）")
     ap.add_argument("--make-samples", action="store_true", help="用 PIL 合成德语样本并生成 manifest")
     ap.add_argument("--manifest", help="样本清单 jsonl（每行 {image, ref}）")

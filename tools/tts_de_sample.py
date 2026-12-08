@@ -11,9 +11,9 @@
   零凭证自测（mock 通道跑结构完整性）：
       python tools/tts_de_sample.py --selftest
   真实通道抽检（voxcpm backend 自建 / siliconflow key）：
-      LINGUADE_TTS_CHANNEL=voxcpm LINGUADE_VOXCPM_BASE_URL=http://127.0.0.1:8000 \\
+      LINGUANG_TTS_CHANNEL=voxcpm LINGUANG_VOXCPM_BASE_URL=http://127.0.0.1:8000 \\
           python tools/tts_de_sample.py --real
-      LINGUADE_SILICONFLOW_API_KEY=sk-xxx python tools/tts_de_sample.py --real
+      LINGUANG_SILICONFLOW_API_KEY=sk-xxx python tools/tts_de_sample.py --real
   输出 report：docs/tts-de-eval-<日期>.md + 抽检音频落盘 tools/tts-de-samples/
 """
 import argparse
@@ -101,7 +101,7 @@ def main():
     args = ap.parse_args()
 
     use_real = args.real
-    channel = os.environ.get("LINGUADE_TTS_CHANNEL", "off")
+    channel = os.environ.get("LINGUANG_TTS_CHANNEL", "off")
     samples_dir = os.path.join(ROOT, "tools", "tts-de-samples")
     os.makedirs(samples_dir, exist_ok=True)
 

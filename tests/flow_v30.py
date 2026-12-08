@@ -1,4 +1,4 @@
-"""LinguaDE · flow_v30：阅读 / 听力 / 口语接入计划任务闭环
+"""Lingguang · flow_v30：阅读 / 听力 / 口语接入计划任务闭环
 
 覆盖：
   1. 阅读：计划任务提示 → 完成一篇 → 结果页确认 → 首页标记
@@ -8,7 +8,7 @@
 def _set_task(page, route, text, task_id):
     page.evaluate("""({route, text, taskId}) => {
       const day = window.LD.Engine.todayPlan().entry;
-      sessionStorage.setItem('linguade.taskContext', JSON.stringify({
+      sessionStorage.setItem('lingguang.taskContext', JSON.stringify({
         taskId, date: day.date, route, text, min: 10, returnTo: 'home'
       }));
       window.LD.router.go(route);

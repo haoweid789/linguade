@@ -1,4 +1,4 @@
-/* LinguaDE · 内容包发现
+/* Lingguang · 内容包发现
    dist 构建时由 tools/build.py 注入 window.LD_CONTENT_PACKS（清单）与
    window.LD_CONTENT_PACKS_INLINE（正文）。单文件版 file:// 也能一键导入，零外部请求。
    导入仍走 Store.importData("json")，与手动导入同一条路径。 */

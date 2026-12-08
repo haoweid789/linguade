@@ -152,7 +152,7 @@ async def synthesize(text: str, fmt: str = "mp3") -> dict:
     """文本 → {audio: bytes, format, model, cached}。同句同配置结果走缓存（音频 base64 存储）。"""
     ch = settings.tts_channel
     if ch not in MAX_CHARS:
-        raise RuntimeError("TTS 未启用：请设置 LINGUADE_TTS_CHANNEL=siliconflow / hwcloud / voxcpm")
+        raise RuntimeError("TTS 未启用：请设置 LINGUANG_TTS_CHANNEL=siliconflow / hwcloud / voxcpm")
     fmt = fmt if fmt in FORMATS[ch] else ("mp3" if ch == "siliconflow" else "wav")
     if len(text) > MAX_CHARS[ch]:
         raise RuntimeError("文本超过 %s 通道 %d 字符上限（当前 %d）" % (ch, MAX_CHARS[ch], len(text)))

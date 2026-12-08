@@ -61,7 +61,7 @@ def test_content_pack_discovery_and_import(page):
 
 
 def test_reading_paragraph_parse_offline_and_cache(page):
-    page.evaluate("() => localStorage.removeItem('linguade.paraParse.v1')")
+    page.evaluate("() => localStorage.removeItem('lingguang.paraParse.v1')")
     goto(page, "reading")
     page.locator("[data-p]").first.click()
     page.wait_for_timeout(250)
@@ -86,7 +86,7 @@ def test_reading_paragraph_parse_offline_and_cache(page):
                 sentences: [{ de: 'Test.', zh: '测试。', structure: '主谓' }], grammar: []
             });
         };
-        localStorage.removeItem('linguade.paraParse.v1');
+        localStorage.removeItem('lingguang.paraParse.v1');
     }""")
     page.locator("[data-parse]").first.click()
     page.wait_for_timeout(200)

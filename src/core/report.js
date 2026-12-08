@@ -1,4 +1,4 @@
-/* LinguaDE · C2 阶段成效报告（src/core/report.js）
+/* Lingguang · C2 阶段成效报告（src/core/report.js）
  * 指标全部取自已落盘数据（log / daily / fsrs / bkt / wrong / placement / profile），不新增采集。
  * 设计意图：report-v1 口径固定（掌握 ≥21 天 / 初步 ≥7 天 / 最近 4000 条），只统计已落盘数据不新增采集。
  * 口径 report-v1：掌握词 = FSRS 稳定性 ≥ 21 天；初步掌握 = ≥ 7 天；正确率基于最近 4000 条作答。
@@ -112,7 +112,7 @@
     const d = new Date(snap.at);
     const date = d.toISOString().slice(0, 10);
     const L = [];
-    L.push("# LinguaDE 学习报告 · " + date);
+    L.push("# 灵光 Lingguang 学习报告 · " + date);
     L.push("");
     L.push("> 过程数据，非考试分数；调度参数为默认档案，待真实数据校准。");
     L.push("> 口径（report-v1）：「掌握词」= FSRS 稳定性 ≥ " + WORD_MASTER_DAYS + " 天；「初步掌握」= ≥ " + WORD_SEEN_DAYS +
