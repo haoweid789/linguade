@@ -31,7 +31,7 @@ def test_sandbox_seed_changes_result(page):
 
 
 def test_sandbox_compares_four_schedulers(page):
-    """沙盘应同时输出 HLR / SM-2 / Leitner / FSRS 四套调度器结果"""
+    """沙盘应同时输出 HLR / SM-2 / Leitner / DSR（教学简化，内部键 fsrs）四套调度器结果"""
     keys = page.evaluate("() => Object.keys(window.LD.Engine.sandboxSim({ seed: 7, days: 10 }).worlds)")
     assert keys == ["hlr", "sm2", "leitner", "fsrs"]
 

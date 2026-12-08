@@ -50,7 +50,7 @@ lingguang/
 ├── src/
 │   ├── core/               # bus.js（事件总线）/ registry.js（注册表）/ ui.js / router.js
 │   ├── adapters/           # backend.js（FastAPI 客户端）/ asr.js（语音三通道）
-│   ├── engine.js           # 算法引擎（HLR / BKT / SM-2 / FSRS 目标保持率 / fitToExam / 沙盘 / 发音评分）
+│   ├── engine.js           # 算法引擎（HLR / BKT / SM-2 / fitToExam / 沙盘 / 发音评分）
 │   ├── phonetics.js        # 德语音素引擎（规则式 G2P + 音素级对齐，口语定位「哪个音发错」）
 │   ├── store.js            # 数据层（XP / 任务 / 徽章 / 冻结 / 导出）
 │   ├── llm.js              # AI 适配层（三层降级：后端 → 直连 → 本地规则；含视觉批改）
@@ -130,11 +130,13 @@ LD.define("ocrgrade", Object.assign({
 | **BKT 贝叶斯知识追踪** | 四参数模型，输出知识点掌握概率与预测正确率 | 弱点识别、组卷依据 |
 | **SM-2 间隔重复** | 简化变体（EF∈[1.3,2.5]），沙盘中复现标准规则作对照 | 单词卡基础调度 |
 | **fitToExam 考试倒排** | 以考试日为锚压缩复习间隔 | 冲刺期调度 |
-| **算法沙盘模拟器** | 确定性虚拟学生（seeded PRNG）同场驱动 **HLR / SM-2 / Leitner / FSRS** 四套调度器 | 算法优势的可验证证据 |
+| **算法沙盘模拟器** | 确定性虚拟学生（seeded PRNG）同场驱动 **HLR / SM-2 / Leitner / DSR（教学简化）** 四套调度器 | 算法优势的可验证证据 |
 | **内容分 / 发音分分离** | 内容分 = WER（Levenshtein）+ 语速流利度；发音分 = 转写文本 → 规则音素序列对比（PER 近似）；手动输入不评发音，报告带置信度 | 跟读与复述评分，避免把「识别对了」当成「发音准了」 |
 | **音素级发音定位** | 规则式 G2P（德语特例：ch 双音位 [ç]/[x]、词尾弱化、词首浊化）+ 音素序列 Levenshtein 对齐 + 最小对立对库（GOP 思路：Witt et al. 2000 / Hu et al. 2015） | 指出「**哪个音发错**」（如 ü→u） |
 | **FSRS 目标保持率调度** | `interval = S / FACTOR × (R^(1/DECAY) − 1)`（Anki / FSRS-rs 同式；`DECAY = −0.5`），R 可在 70–97% 调节 | 保持率 ↔ 复习量的用户可控权衡 |
 | **指数平滑能力值** | 对/错 ±1.2/1.6 在线更新六维能力 | 难度自适应 |
+
+> **调度口径**：生产默认是 FSRS-5（`src/core/srs.js`，19 参数默认档，目标保持率 70–97% 可调），HLR 做濒危兜底，SM-2 旧卡只读兼容；BKT 只做知识追踪、不决定间隔。沙盘里的第四套是 DSR 教学简化实现，不是 FSRS。
 
 ---
 

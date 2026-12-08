@@ -24442,7 +24442,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       lastSim = E().sandboxSim(cfg);
       host.innerHTML = `
         <div class="page-head"><h1>算法沙盘 · 调度算法对比实验台</h1>
-          <p>把「我们的调度算法更好」变成你可以亲自验证的结论：同一个虚拟学生、同一批词条、同一条随机序列，同时跑四套调度器（HLR / SM-2 / Leitner / DSR），比较记忆保持与复习负担。</p><p class="hint" style="margin:8px 0 0;color:var(--text-3)">注意：DSR 是教学演示的简化实现，不是 Anki 2023 默认的真 FSRS；结论仅供理解算法差异，不作为选型依据。</p></div>
+          <p>把「我们的调度算法更好」变成你可以亲自验证的结论：同一个虚拟学生、同一批词条、同一条随机序列，同时跑四套调度器（HLR / SM-2 / Leitner / DSR），比较记忆保持与复习负担。</p><p class="hint" style="margin:8px 0 0;color:var(--text-3)">口径：生产默认调度是 FSRS-5（<code>src/core/srs.js</code>）；本沙盘里的 DSR 是它的<strong>教学简化对照</strong>，HLR 在本项目里做濒危兜底；BKT 只做知识追踪，不参与间隔计算。</p><p class="hint" style="margin:8px 0 0;color:var(--text-3)">注意：DSR 是教学演示的简化实现，不是 Anki 2023 默认的真 FSRS；结论仅供理解算法差异，不作为选型依据。</p></div>
 
         <div class="card card-pad" style="margin-bottom:14px">
           <h3 style="margin:0 0 10px;font-size:15px">实验参数</h3>
@@ -24515,7 +24515,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           <div class="card card-pad" style="${a.ours ? "border-color:var(--brand)" : ""}">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
               <b style="font-size:14px;color:${a.color}">${a.nm}</b>
-              ${a.ours ? '<span class="tag tag-blue">本项目</span>' : ""}
+              ${a.ours ? '<span class="tag tag-blue">本项目 · 濒危兜底</span>' : ""}
             </div>
             <div class="grid g2" style="gap:8px">
               ${[["总复习量", w[a.k].total + " 次", "全程累计"],
