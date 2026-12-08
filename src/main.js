@@ -122,7 +122,8 @@
         LD.UI.toast(`已同步云端进度（新增 ${parts[0]} 条 · 更新 ${parts[1]} 条）`, "ok");
       }
     } catch (e) { /* sessionStorage 不可用时静默 */ }
-    if (LD.Store.s.cfg.theme === "dark") document.documentElement.classList.add("dark");
+    const autoDark = (() => { try { return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); } catch (e) { return false; } })();
+    if (LD.Store.s.cfg.theme === "dark" || (LD.Store.s.cfg.theme === "auto" && autoDark)) document.documentElement.classList.add("dark");
 
     /* 后端就绪探测：后台跑一次并缓存；失败不影响任何功能（上层按离线口径展示） */
     try {

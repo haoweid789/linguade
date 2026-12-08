@@ -359,7 +359,7 @@
         <div class="hint" style="margin:-6px 0 14px">想听简明新闻？<a href="https://www.nachrichtenleicht.de/" target="_blank" rel="noopener noreferrer">前往 Nachrichtenleicht 官网收听</a>。网站音频在原站播放。</div>
         <div id="voiceWarn" style="display:none;margin-bottom:14px;padding:12px 14px;border-radius:10px;background:var(--danger-soft);border:1px solid var(--danger);font-size:13px;line-height:1.8">
           <b>⚠ 当前系统没有安装德语语音包 —— 本模块音频无法发声。</b><br>
-          Windows：设置 → 时间和语言 → 语音 → 添加语音 → Deutsch（德语），装完刷新页面；
+          在系统设置里安装德语语音（Windows：设置 → 时间和语言 → 语音；macOS/iOS：辅助功能 → 朗读内容；Android：语言和输入法 → 文字转语音），装好后刷新页面；
           或改用桌面版 Edge / Chrome（通常自带德语语音）。口语测评与单词发音同样依赖该语音包。
         </div>
         <div class="card card-pad" style="margin-bottom:14px">
