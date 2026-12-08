@@ -338,12 +338,14 @@
     svg.appendChild(examplePoly);
     const shape = svgEl("polygon", { class: "fr-shape" });
     svg.appendChild(shape);
-    const weakTags = svgEl("g");
-    svg.appendChild(weakTags);
     const dots = svgEl("g");
     svg.appendChild(dots);
     host.innerHTML = "";
     host.appendChild(svg);
+    // 焦点标注改为图例（HTML，放雷达下方）：SVG 里画文字会和坐标轴标签 / 计数重叠（2026-12-08 巡检）
+    const legend = document.createElement("div");
+    legend.className = "fr-focus-legend";
+    host.appendChild(legend);
 
     let cur = Object.assign({}, EXAMPLE);
     let measured = new Set();
@@ -368,11 +370,12 @@
     function apply() {
       shape.setAttribute("points", shapePoints(cur));
       dots.innerHTML = "";
-      weakTags.innerHTML = "";
+      legend.innerHTML = "";
       DIMS.forEach((d, i) => {
         const isOn = measured.has(d.key);
         axisEls[d.key].setAttribute("class", "fr-axis" + (isOn ? "" : " untested"));
         labelEls[d.key].setAttribute("class", "fr-label" + (isOn ? "" : " untested"));
+        labelEls[d.key].classList.toggle("fr-focus", false);
         const cell = rots && rots.by ? rots.by[d.key] : null;
         countEls[d.key].textContent = cell && cell.n ? cell.ok + "/" + cell.n : "";
         if (isOn) {
@@ -384,10 +387,16 @@
         rots.focus.forEach(k => {
           const i = DIMS.findIndex(d => d.key === k);
           if (i < 0) return;
-          const p = pt(i, R + 22);
-          const t = svgEl("text", { x: p[0], y: p[1] - 15, "text-anchor": "middle", class: "fr-weak" });
-          t.textContent = rots.focusKind && rots.focusKind[k] === "keep" ? "建议巩固" : "建议优先";
-          weakTags.appendChild(t);
+          if (labelEls[k]) labelEls[k].classList.add("fr-focus");
+          const kind = rots.focusKind && rots.focusKind[k] === "keep" ? "建议巩固" : "建议优先";
+          const item = document.createElement("span");
+          item.className = "fr-focus-item";
+          const b = document.createElement("b");
+          b.className = "fr-weak";
+          b.textContent = kind;
+          item.appendChild(b);
+          item.appendChild(document.createTextNode(" " + DIM_LABEL[k]));
+          legend.appendChild(item);
         });
       }
     }
@@ -676,6 +685,7 @@
       '  <div class="fs-acts">' +
       '    <a class="fbtn primary sm" href="' + esc(href) + '">查看完整画像报告</a>' +
       '    <a class="fbtn ghost sm" href="' + esc(href) + '#plan">7 天弱项计划</a>' +
+      '    <a class="fbtn ghost sm" href="' + esc(href) + '#waitlist" data-guest>加入等待名单</a>' +
       '    <button type="button" class="fq-replay" data-fq-redo>重新摸底</button>' +
       "  </div>" +
       '  <p class="fs-note">六个维度都由本次 15 道客观题实测得出。口语和写作需要开口和动笔，摸底里不测——进入应用后可以单独加测。</p>' +
@@ -801,7 +811,7 @@
       }).join("") +
       "    </div>" +
       '    <div class="rp-dims">' + dims + "</div>" +
-      '    <p class="fmuted" style="margin-top:10px">15 道客观题最高只能估到 B1；已有 B2/C1 基础可进入应用直接调整起点，无需重做。</p>' +
+      '    <p class="fmuted" style="margin-top:10px">15 道客观题最高只能估到 B1；已有 B2/C1 基础可在应用内直接调整起点，无需重做。</p>' +
       '    <div class="frow" style="margin-top:14px">' +
       '      <a class="fbtn primary" href="#plan">查看 7 天弱项计划 →</a>' +
       '      <a class="fbtn ghost" href="index.html" data-authed>在应用里继续</a>' +
