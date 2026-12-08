@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Lingguang · 阅读池管线（3.5.0-d）：Wikipedia(CC BY-SA) → 分级短文集 → src/data/reading.js
+"""Lingguang · 阅读池管线（3.5.0-d）：Wikipedia(CC BY-SA) → 分级短文集 → dist/content-pack-reading.json
 
 依据 docs/content-scaling-plan.md §3.2 的「L1 开放语料打底 + L3 模板出题」：
   · 数据源：de.wikipedia.org REST/action API（**CC BY-SA 4.0，授权干净**；gutenberg 在本环境不可达）
@@ -15,6 +15,9 @@
   python tools/reading_pipeline.py --limit 40     # 控制篇数
   python tools/reading_pipeline.py --refresh      # 忽略缓存重新抓取
   python tools/reading_pipeline.py --report docs/reading-pipeline-report.md
+
+产出是独立内容包 `dist/content-pack-reading.json`（应用经「导入内容包」加载，见 src/store.js
+的 pack === "reading" 分支），不内联进主包；早期内联产物 src/data/reading.js 会被删除。
 """
 import argparse
 import io
