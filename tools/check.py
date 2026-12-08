@@ -12,6 +12,7 @@ import os
 import re
 import sys
 import io
+import json
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MOD_DIR = os.path.join(ROOT, "src", "modules")
@@ -54,6 +55,65 @@ def external_refs(html):
 
 
 SITE_PAGES = ("landing.html", "diagnostic.html", "result.html", "methodology.html")
+
+
+SANDBOX_ALGO_LABELS = (("hlr", "HLR"), ("sm2", "SM-2"), ("leitner", "Leitner"), ("fsrs", "DSR"))
+
+
+def _pairs(errs):
+    site = os.path.join(ROOT, "site", "assets", "sandbox-curves.json")
+    if not os.path.exists(site):
+        errs.append("缺少 site/assets/sandbox-curves.json（先跑 node tools/sandbox_curves.mjs）")
+        return {}
+    try:
+        return json.loads(read(site))["metrics"]
+    except (ValueError, KeyError):
+        errs.append("site/assets/sandbox-curves.json 结构不对（应有 metrics）")
+        return {}
+
+
+def check_landing(errs):
+    """第八节之外的两处增补（2026-12-08）：写/说/拍区块、算法沙盘区块 + 曲线图。"""
+    html = read(os.path.join(ROOT, "site", "landing.html"))
+    for anchor, needs in (('id="input"', ("写", "说", "拍", "音素", "错题本")),
+                          ('id="sandbox"', ("assets/sandbox-curves.svg", "sandboxSim"))):
+        if anchor not in html:
+            errs.append("site/landing.html 缺少 %s 区块" % anchor)
+            continue
+        block = html[html.index(anchor):]
+        nxt = block.find("<section", 10)
+        if nxt > 0:
+            block = block[:nxt]
+        for need in needs:
+            if need not in block:
+                errs.append("site/landing.html 的 %s 区块缺少「%s」" % (anchor, need))
+
+    metrics = _pairs(errs)
+    rows = re.findall(r'<div class="sbx-row">(.*?)</div>', html, re.S)
+    for key, label in SANDBOX_ALGO_LABELS:
+        m = metrics.get(key)
+        row = next((r for r in rows if label in re.sub(r"<[^>]+>", " ", r)), None)
+        if m is None or row is None:
+            errs.append("落地页沙盘缺少 %s 的一行实测数字" % label)
+            continue
+        text = re.sub(r"<[^>]+>", " ", row)
+        for want in ("保持率 %d%%" % m["avgRetention"], "遗忘事故 %d%%" % m["lapseRate"],
+                     "复习 {:,} 次".format(m["total"])):
+            if want not in text:
+                errs.append("落地页沙盘 %s 行与实测不符，应含「%s」" % (label, want))
+
+    for rel in ("assets/sandbox-curves.svg", "assets/sandbox-curves.json"):
+        a = os.path.join(ROOT, "site", *rel.split("/"))
+        if not os.path.exists(a):
+            errs.append("缺少 site/%s" % rel)
+            continue
+        if rel.endswith(".svg"):
+            b = os.path.join(ROOT, "dist", *rel.split("/"))
+            if not os.path.exists(b) or read(a) != read(b):
+                errs.append("dist/%s 与 site/%s 不一致（先跑 tools/build.py）" % (rel, rel))
+            svg = read(a)
+            if svg.count("<polyline") != 4:
+                errs.append("site/assets/sandbox-curves.svg 应有 4 条曲线，实际 %d" % svg.count("<polyline"))
 
 
 def check_logo(errs):
@@ -137,6 +197,9 @@ def check():
     # 4) Logo 单一真源
     check_logo(errs)
 
+    # 5) 落地页增补区块（写/说/拍、算法沙盘）
+    check_landing(errs)
+
     print("模块文件 %d 个 · index 模块脚本 %d 个 · 顺序%s" % (
         len(files), len(idx), "一致" if idx == want else "不一致"))
     if errs:
@@ -144,7 +207,7 @@ def check():
         for e in errs:
             print("  - " + e)
         return 1
-    print("校验通过：模块注册 / 元数据 / index 脚本 / 外链 / 闭合 / Logo 全部一致")
+    print("校验通过：模块注册 / 元数据 / index 脚本 / 外链 / 闭合 / Logo / 落地页增补 全部一致")
     return 0
 
 

@@ -1,0 +1,462 @@
+{
+ "note": "由 tools/sandbox_curves.mjs 从 src/engine.js 的 sandboxSim 生成，勿手改",
+ "cfg": {
+  "seed": 42,
+  "days": 60,
+  "newPerDay": 5,
+  "speed": "mid",
+  "retention": 0.9
+ },
+ "metrics": {
+  "hlr": {
+   "total": 1430,
+   "avgDaily": 23.8,
+   "peak": 40,
+   "avgRetention": 96,
+   "lapseRate": 4
+  },
+  "sm2": {
+   "total": 1232,
+   "avgDaily": 20.5,
+   "peak": 34,
+   "avgRetention": 62,
+   "lapseRate": 75
+  },
+  "leitner": {
+   "total": 1425,
+   "avgDaily": 23.8,
+   "peak": 40,
+   "avgRetention": 90,
+   "lapseRate": 43
+  },
+  "fsrs": {
+   "total": 1499,
+   "avgDaily": 25,
+   "peak": 37,
+   "avgRetention": 81,
+   "lapseRate": 93
+  }
+ },
+ "series": [
+  {
+   "day": 1,
+   "hlr": 100,
+   "sm2": 100,
+   "leitner": 100,
+   "fsrs": 100
+  },
+  {
+   "day": 2,
+   "hlr": 99,
+   "sm2": 93,
+   "leitner": 93,
+   "fsrs": 94
+  },
+  {
+   "day": 3,
+   "hlr": 98,
+   "sm2": 87,
+   "leitner": 95,
+   "fsrs": 90
+  },
+  {
+   "day": 4,
+   "hlr": 98,
+   "sm2": 80,
+   "leitner": 94,
+   "fsrs": 85
+  },
+  {
+   "day": 5,
+   "hlr": 99,
+   "sm2": 75,
+   "leitner": 93,
+   "fsrs": 83
+  },
+  {
+   "day": 6,
+   "hlr": 97,
+   "sm2": 69,
+   "leitner": 89,
+   "fsrs": 78
+  },
+  {
+   "day": 7,
+   "hlr": 98,
+   "sm2": 71,
+   "leitner": 92,
+   "fsrs": 80
+  },
+  {
+   "day": 8,
+   "hlr": 98,
+   "sm2": 73,
+   "leitner": 91,
+   "fsrs": 84
+  },
+  {
+   "day": 9,
+   "hlr": 97,
+   "sm2": 74,
+   "leitner": 91,
+   "fsrs": 81
+  },
+  {
+   "day": 10,
+   "hlr": 97,
+   "sm2": 75,
+   "leitner": 91,
+   "fsrs": 81
+  },
+  {
+   "day": 11,
+   "hlr": 97,
+   "sm2": 75,
+   "leitner": 92,
+   "fsrs": 83
+  },
+  {
+   "day": 12,
+   "hlr": 97,
+   "sm2": 76,
+   "leitner": 92,
+   "fsrs": 81
+  },
+  {
+   "day": 13,
+   "hlr": 97,
+   "sm2": 74,
+   "leitner": 89,
+   "fsrs": 80
+  },
+  {
+   "day": 14,
+   "hlr": 97,
+   "sm2": 73,
+   "leitner": 89,
+   "fsrs": 79
+  },
+  {
+   "day": 15,
+   "hlr": 96,
+   "sm2": 71,
+   "leitner": 90,
+   "fsrs": 81
+  },
+  {
+   "day": 16,
+   "hlr": 97,
+   "sm2": 71,
+   "leitner": 90,
+   "fsrs": 80
+  },
+  {
+   "day": 17,
+   "hlr": 97,
+   "sm2": 72,
+   "leitner": 90,
+   "fsrs": 81
+  },
+  {
+   "day": 18,
+   "hlr": 97,
+   "sm2": 71,
+   "leitner": 91,
+   "fsrs": 82
+  },
+  {
+   "day": 19,
+   "hlr": 97,
+   "sm2": 73,
+   "leitner": 92,
+   "fsrs": 84
+  },
+  {
+   "day": 20,
+   "hlr": 96,
+   "sm2": 68,
+   "leitner": 91,
+   "fsrs": 82
+  },
+  {
+   "day": 21,
+   "hlr": 96,
+   "sm2": 66,
+   "leitner": 92,
+   "fsrs": 81
+  },
+  {
+   "day": 22,
+   "hlr": 96,
+   "sm2": 64,
+   "leitner": 93,
+   "fsrs": 78
+  },
+  {
+   "day": 23,
+   "hlr": 96,
+   "sm2": 64,
+   "leitner": 92,
+   "fsrs": 78
+  },
+  {
+   "day": 24,
+   "hlr": 95,
+   "sm2": 64,
+   "leitner": 90,
+   "fsrs": 77
+  },
+  {
+   "day": 25,
+   "hlr": 96,
+   "sm2": 67,
+   "leitner": 89,
+   "fsrs": 79
+  },
+  {
+   "day": 26,
+   "hlr": 96,
+   "sm2": 68,
+   "leitner": 94,
+   "fsrs": 80
+  },
+  {
+   "day": 27,
+   "hlr": 96,
+   "sm2": 64,
+   "leitner": 91,
+   "fsrs": 78
+  },
+  {
+   "day": 28,
+   "hlr": 96,
+   "sm2": 65,
+   "leitner": 89,
+   "fsrs": 79
+  },
+  {
+   "day": 29,
+   "hlr": 96,
+   "sm2": 62,
+   "leitner": 88,
+   "fsrs": 78
+  },
+  {
+   "day": 30,
+   "hlr": 96,
+   "sm2": 60,
+   "leitner": 89,
+   "fsrs": 81
+  },
+  {
+   "day": 31,
+   "hlr": 96,
+   "sm2": 55,
+   "leitner": 89,
+   "fsrs": 78
+  },
+  {
+   "day": 32,
+   "hlr": 96,
+   "sm2": 56,
+   "leitner": 90,
+   "fsrs": 80
+  },
+  {
+   "day": 33,
+   "hlr": 96,
+   "sm2": 59,
+   "leitner": 89,
+   "fsrs": 80
+  },
+  {
+   "day": 34,
+   "hlr": 95,
+   "sm2": 57,
+   "leitner": 90,
+   "fsrs": 79
+  },
+  {
+   "day": 35,
+   "hlr": 96,
+   "sm2": 58,
+   "leitner": 90,
+   "fsrs": 83
+  },
+  {
+   "day": 36,
+   "hlr": 96,
+   "sm2": 54,
+   "leitner": 89,
+   "fsrs": 81
+  },
+  {
+   "day": 37,
+   "hlr": 95,
+   "sm2": 48,
+   "leitner": 90,
+   "fsrs": 80
+  },
+  {
+   "day": 38,
+   "hlr": 95,
+   "sm2": 43,
+   "leitner": 91,
+   "fsrs": 79
+  },
+  {
+   "day": 39,
+   "hlr": 95,
+   "sm2": 43,
+   "leitner": 88,
+   "fsrs": 81
+  },
+  {
+   "day": 40,
+   "hlr": 96,
+   "sm2": 44,
+   "leitner": 87,
+   "fsrs": 82
+  },
+  {
+   "day": 41,
+   "hlr": 96,
+   "sm2": 43,
+   "leitner": 89,
+   "fsrs": 81
+  },
+  {
+   "day": 42,
+   "hlr": 95,
+   "sm2": 46,
+   "leitner": 88,
+   "fsrs": 79
+  },
+  {
+   "day": 43,
+   "hlr": 96,
+   "sm2": 47,
+   "leitner": 87,
+   "fsrs": 80
+  },
+  {
+   "day": 44,
+   "hlr": 96,
+   "sm2": 45,
+   "leitner": 86,
+   "fsrs": 81
+  },
+  {
+   "day": 45,
+   "hlr": 95,
+   "sm2": 46,
+   "leitner": 87,
+   "fsrs": 77
+  },
+  {
+   "day": 46,
+   "hlr": 95,
+   "sm2": 47,
+   "leitner": 87,
+   "fsrs": 79
+  },
+  {
+   "day": 47,
+   "hlr": 96,
+   "sm2": 48,
+   "leitner": 88,
+   "fsrs": 80
+  },
+  {
+   "day": 48,
+   "hlr": 96,
+   "sm2": 50,
+   "leitner": 87,
+   "fsrs": 79
+  },
+  {
+   "day": 49,
+   "hlr": 96,
+   "sm2": 51,
+   "leitner": 88,
+   "fsrs": 80
+  },
+  {
+   "day": 50,
+   "hlr": 96,
+   "sm2": 51,
+   "leitner": 89,
+   "fsrs": 81
+  },
+  {
+   "day": 51,
+   "hlr": 95,
+   "sm2": 53,
+   "leitner": 88,
+   "fsrs": 78
+  },
+  {
+   "day": 52,
+   "hlr": 95,
+   "sm2": 53,
+   "leitner": 88,
+   "fsrs": 82
+  },
+  {
+   "day": 53,
+   "hlr": 95,
+   "sm2": 55,
+   "leitner": 89,
+   "fsrs": 82
+  },
+  {
+   "day": 54,
+   "hlr": 95,
+   "sm2": 55,
+   "leitner": 89,
+   "fsrs": 80
+  },
+  {
+   "day": 55,
+   "hlr": 96,
+   "sm2": 58,
+   "leitner": 89,
+   "fsrs": 79
+  },
+  {
+   "day": 56,
+   "hlr": 96,
+   "sm2": 61,
+   "leitner": 90,
+   "fsrs": 79
+  },
+  {
+   "day": 57,
+   "hlr": 95,
+   "sm2": 61,
+   "leitner": 90,
+   "fsrs": 81
+  },
+  {
+   "day": 58,
+   "hlr": 95,
+   "sm2": 59,
+   "leitner": 88,
+   "fsrs": 79
+  },
+  {
+   "day": 59,
+   "hlr": 95,
+   "sm2": 64,
+   "leitner": 87,
+   "fsrs": 79
+  },
+  {
+   "day": 60,
+   "hlr": 96,
+   "sm2": 68,
+   "leitner": 88,
+   "fsrs": 76
+  }
+ ]
+}
