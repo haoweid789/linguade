@@ -90,15 +90,17 @@ def test_translate_sentence_both_directions(page):
     # 中→德
     page.locator('[data-sub="zh_de"]').click()
     page.wait_for_timeout(350)
-    zh2 = page.evaluate("""() => {
+    # 题面是从词库里随机取的：直接把卡片文字与词库做「包含」匹配，
+    # 不再依赖按换行切出的那一行（空白/换行在不同环境下不稳定，曾导致偶发失败）
+    hit2 = page.evaluate("""() => {
       const card = document.querySelector('#subBody .card');
-      return card.innerText.split('\\n').find(l => l.length > 4 && !l.includes('句子') && !l.includes('把整句'));
+      const text = (card ? card.innerText : '').replace(/\\s+/g, '');
+      const lex = window.LD_LEX || [];
+      const h = lex.find(x => x[6] && text.includes(String(x[6]).replace(/\\s+/g, '')));
+      return h ? [h[5], h[6]] : null;
     }""")
-    de2 = page.evaluate("""zh => {
-      const hit = (window.LD_LEX || []).find(x => x[6] === zh);
-      return hit ? hit[5] : '';
-    }""", (zh2 or "").strip())
-    assert de2, "中→德题面应能在词库找到参考译文"
+    assert hit2, "中→德题面应能在词库找到参考译文"
+    de2, zh2 = hit2[0], hit2[1]
     page.fill("#tIn", de2)
     page.locator("#tCheck").click()
     page.wait_for_timeout(300)
