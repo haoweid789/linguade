@@ -57,7 +57,17 @@ a{color:inherit}
 /* 英雄区 */
 .hero{padding:clamp(34px,6vw,76px) 0 clamp(34px,5vw,64px);background:var(--bg-soft);position:relative;overflow:hidden}
 .hero-grid{display:grid;grid-template-columns:1.06fr .94fr;gap:clamp(26px,4.5vw,60px);align-items:center;position:relative}
-@media (max-width:940px){.hero-grid{grid-template-columns:1fr;align-items:start}}
+@media (max-width:940px){
+  .hero-grid{display:flex;flex-direction:column;gap:20px;align-items:stretch}
+  .hero-copy{display:contents}
+  .hero h1{order:1}
+  .hero-hook{order:2}
+  .hero-sub{order:3}
+  .hero-ctas{order:4}
+  .hero .mainline{order:5;margin-top:2px}
+  .hero-radar-card{order:6;justify-self:stretch}
+  .hero-micro{order:7;margin-top:0}
+}
 h1{font:700 clamp(38px,5.8vw,60px)/1.14 var(--serif);letter-spacing:-.01em;margin:0 0 10px;color:var(--text)}
 .hero-hook{font:600 clamp(18px,2.2vw,22px)/1.5 var(--sans);color:var(--accent-text);margin:0 0 12px}
 .hero-sub{font-size:clamp(16px,2vw,18px);color:var(--text-2);max-width:34em;margin:0 0 26px}
@@ -71,6 +81,7 @@ h1{font:700 clamp(38px,5.8vw,60px)/1.14 var(--serif);letter-spacing:-.01em;margi
 .hrc-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;position:relative}
 .hrc-kicker{font-size:11.5px;letter-spacing:.5px;color:rgba(255,255,255,.58);font-weight:600}
 .hrc-caption{font-size:12.5px;color:#e0b95f;font-weight:600}
+.hrc-badge{font-size:11px;font-weight:700;letter-spacing:.4px;color:#e0b95f;border:1px solid rgba(224,185,95,.45);background:rgba(224,185,95,.12);border-radius:99px;padding:2px 9px}
 .hrc-radar{max-width:360px;margin:4px auto 0;position:relative;aspect-ratio:320/268}
 .hrc-chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:2px}
 .hrc-chips span{font-size:11.5px;font-weight:600;padding:3px 11px;border-radius:99px;border:1px solid rgba(224,185,95,.45);color:#e0b95f;background:rgba(224,185,95,.08)}
@@ -118,6 +129,22 @@ h1{font:700 clamp(38px,5.8vw,60px)/1.14 var(--serif);letter-spacing:-.01em;margi
 .inp p{margin:0;color:var(--text-2);font-size:14px;line-height:1.72}
 .inp-tag{display:inline-block;margin-top:12px;font-size:12px;color:var(--accent-text);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:99px;padding:2px 10px}
 .inp-note{margin:16px 0 0;font-size:12.5px;color:var(--text-3);max-width:52em}
+.cmp-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.cmp{width:100%;border-collapse:collapse;min-width:640px;font-size:14px}
+.cmp th,.cmp td{text-align:left;padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.7}
+.cmp thead th{font-size:12px;letter-spacing:.4px;color:var(--text-3);background:var(--panel-2);border-bottom:1px solid var(--line-strong)}
+.cmp tbody tr:last-child th,.cmp tbody tr:last-child td{border-bottom:0}
+.cmp tbody th{width:150px;background:var(--panel-2);font-weight:600}
+.cmp tbody th b{display:block;font:700 17px/1.3 var(--serif);color:var(--brand)}
+.cmp tbody th span{display:block;font-size:12px;color:var(--text-3);margin-top:2px}
+.cmp tbody td:nth-child(2){color:var(--text-3)}
+.cmp tbody td:nth-child(3){color:var(--text)}
+.cmp tbody td b{color:var(--brand)}
+@media (max-width:820px){.cmp{min-width:0}.cmp thead{display:none}.cmp tbody th,.cmp tbody td{display:block;width:auto}
+  .cmp tbody tr{border-bottom:1px solid var(--line);padding:4px 0}
+  .cmp tbody tr:last-child{border-bottom:0}
+  .cmp tbody td:nth-child(2)::before{content:"普通工具：";font-weight:600;color:var(--text-3)}
+  .cmp tbody td:nth-child(3)::before{content:"灵光：";font-weight:600;color:var(--brand)}}
 
 /* 算法沙盘 */
 .sbx{padding:20px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
@@ -209,6 +236,12 @@ summary::after{content:"+";position:absolute;right:6px;top:50%;transform:transla
 details[open] summary::after{transform:translateY(-50%) rotate(45deg)}
 details p{margin:0 0 18px;color:var(--text-2);font-size:15px;max-width:42em}
 
+/* 完成度证明条 */
+.proof{background:#fbfbf8;padding:26px 0 6px}
+.proof-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;font-size:12.5px;color:var(--text-2)}
+.proof-chip{font-size:11.5px;font-weight:700;color:var(--brand);background:var(--brand-soft);border-radius:99px;padding:3px 10px}
+.proof-item b{color:var(--text);font-weight:700}
+
 /* 最终 CTA（深藏青） */
 .final-navy{background:#2c3a55;color:#fff;padding:clamp(56px,8vw,96px) 0;position:relative;overflow:hidden}
 .final-navy::before{content:"";position:absolute;inset:0;background:radial-gradient(700px 340px at 50% -20%,rgba(224,185,95,.16),transparent 60%);pointer-events:none}
@@ -269,19 +302,20 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
         <a class="btn btn-gold" href="diagnostic.html">立即开始摸底 →</a>
         <a class="btn btn-outline" href="index.html">探索完整应用 →</a>
       </div>
+      <!-- mainline:compact --><ol class="mainline" aria-label="灵光的主线"><li><b>先摸底</b><span>15 题找到德语弱项</span></li><li><b>再归因</b><span>错题落到具体规则，不只是给答案</span></li><li><b>后复习</b><span>系统按遗忘曲线安排今天该练什么</span></li></ol><!-- /mainline:compact -->
       <p class="hero-micro">结果保存在本机，不上传，不追踪</p>
     </div>
     <aside class="hero-radar-card" id="heroRadarCard" aria-label="六维能力雷达图示例">
       <div class="hrc-head">
         <span class="hrc-kicker">你的德语能力画像</span>
-        <span class="hrc-caption" id="hrcCaption">你的摸底结果示例</span>
+        <span class="hrc-badge" id="hrcCaption">示例结果</span>
       </div>
       <div class="hrc-radar" id="heroRadar"></div>
       <div class="hrc-chips" id="hrcChips">
         <span>最强 · 阅读</span>
         <span class="warn">建议优先 · 动词与时态</span>
       </div>
-      <p class="hrc-note" id="hrcNote">示例数据 · 答完 15 题生成你的画像</p>
+      <p class="hrc-note" id="hrcNote">示例数据 · 答完 <span id="quizQuestions">15</span> 题生成你的画像</p>
     </aside>
   </div>
 </section>
@@ -289,9 +323,9 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 <!-- 五项信任条 -->
 <section class="trust" aria-label="信任与规模">
   <div class="wrap trust-row">
-    <span class="trust-item"><span class="trust-ic" aria-hidden="true">🔬</span><a href="methodology.html">算法来源公开 · HLR / FSRS / BKT</a></span>
+    <span class="trust-item"><span class="trust-ic" aria-hidden="true">🔬</span><a href="methodology.html">算法来源公开 · FSRS-5 / HLR / BKT</a></span>
     <span class="trust-item"><span class="trust-ic" aria-hidden="true">🔒</span>数据归你 · 零追踪</span>
-    <span class="trust-item"><span class="trust-ic" aria-hidden="true">⚡</span>测试托底 · 660 项自动化测试</span>
+    <span class="trust-item"><span class="trust-ic" aria-hidden="true">⚡</span>测试托底 · 687 项自动化测试</span>
     <span class="trust-item"><span class="trust-ic" aria-hidden="true">📄</span>语料授权清楚 · 6,423 词条 · 80 段真人录音（CC BY / CC BY-NC，逐条署名）</span>
     <span class="trust-item"><span class="trust-ic" aria-hidden="true">🆓</span>免费开放 · 摸底随时可做，不需要账号</span>
   </div>
@@ -303,7 +337,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
     <div class="stat"><b data-n="21">21</b><span>个学习模块</span></div>
     <div class="stat"><b data-n="6423">6,423</b><span>个词条（A1–C2）</span></div>
     <div class="stat"><b data-n="80">80</b><span>段真人录音（逐条署名与许可）</span></div>
-    <div class="stat"><b data-n="660">660</b><span>项自动化测试</span></div>
+    <div class="stat"><b data-n="687">687</b><span>项自动化测试</span></div>
     <div class="stat"><b>0</b><span>追踪脚本与外部请求</span></div>
   </div>
 </div>
@@ -314,10 +348,21 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
     <p class="kicker rv">写 / 说 / 拍</p>
     <h2 class="rv">写错的句子、念错的音、纸上的练习，都回到同一套复习里。</h2>
     <p class="sub rv">三种输入共用同一套错误归因与复习调度，不用在三个工具之间搬来搬去。</p>
-    <div class="inputs">
-      <article class="inp rv"><span class="inp-k" aria-hidden="true">写</span><h3>句子错在哪条规则</h3><p>输入德语句子后逐成分拆解：动词在第几位、名词是第几格、完成时用 sein 还是 haben。错误落到「完成时助动词」「第三格介词」这类具体规则上，而不是笼统的“语法错误”。</p><span class="inp-tag">规则归因 · 句法透视</span></article>
-      <article class="inp rv"><span class="inp-k" aria-hidden="true">说</span><h3>哪个音发错了</h3><p>跟读录音转写成文本后做音素对齐：参考音素序列与识别结果逐音比对，指出读错的具体是哪个音（ü / u、ch 的两种读法、长短元音），再给最小对立对练习。属于转写文本上的近似定位，不作官方判分。</p><span class="inp-tag">音素级定位 · 辅助反馈</span></article>
-      <article class="inp rv"><span class="inp-k" aria-hidden="true">拍</span><h3>纸上练习也能进系统</h3><p>手写或打印的德语照片先识别转录成文本，再做语法纠错 / 练习批改 / 作文批改；改错的条目一键加入错题本，按遗忘曲线排进复习。</p><span class="inp-tag">拍照转录 · 错题本</span></article>
+    <div class="cmp-wrap rv">
+      <table class="cmp">
+        <thead><tr><th scope="col">你的输入</th><th scope="col">普通工具</th><th scope="col">灵光</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><b>写</b><span>写错一句</span></th>
+            <td>标红“语法错误”，改对就结束</td>
+            <td>归到「完成时助动词」「第三格介词」这类<b>具体规则</b>，写进六维画像，再生成同类练习</td></tr>
+          <tr><th scope="row"><b>说</b><span>念错一个音</span></th>
+            <td>给一个笼统的发音分</td>
+            <td><b>音素对齐</b>指出哪个音错了（ü / u、ch、长短元音），再给最小对立对练习</td></tr>
+          <tr><th scope="row"><b>拍</b><span>纸上的练习</span></th>
+            <td>拍完看完就散，纸上和系统是两套账</td>
+            <td>识别转录后批改，错句<b>一键进错题本</b>，和线上练习走同一条复习日历</td></tr>
+        </tbody>
+      </table>
     </div>
     <p class="inp-note rv">说与拍需要后端模型（语音转写 / 视觉识别）；离线或没有后端时会明确提示不可用，写与复习不受影响。</p>
   </div>
@@ -393,7 +438,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
       <article class="card c-f rv"><div class="ic">▨</div><h3>拍照批改</h3><p>手写德语拍照上传，识别转录后再批改，纸上练习也能进入同一个闭环。</p></article>
       <article class="card c-g rv"><div class="ic">T</div><h3>全真模考与考试倒排</h3><p>TestDaF 全真模考；设定考试日期后，复习间隔自动向考试日压缩。</p></article>
     </div>
-    <a class="more-link rv" href="methodology.html">看算法细节与语料许可（HLR / FSRS / BKT）→</a>
+    <a class="more-link rv" href="methodology.html">看算法细节与语料许可（FSRS-5 / HLR / BKT）→</a>
   </div>
 </section>
 
@@ -425,11 +470,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
   <div class="wrap">
     <p class="kicker rv">怎么开始</p>
     <h2 class="rv">三步，今天就能上手。</h2>
-    <div class="steps" style="margin-top:32px">
-      <div class="step rv"><h3>做 15 题起点摸底（约 4 分钟）</h3><p>覆盖词汇、格与冠词、动词与时态、语序、阅读、听力。每题答完立即给解释，不用等到最后；完成后得到德语能力画像与 7 天弱项计划入口。</p></div>
-      <div class="step rv"><h3>按每日任务练</h3><p>系统根据遗忘程度和你的弱项，自动排今天最该练的内容：弱项优先、到期优先、考试日倒排。诊断后先生成你的 7 天计划。</p></div>
-      <div class="step rv"><h3>复盘，找到反复错的点</h3><p>学情分析指出哪些规则在反复出错，一键组卷专攻，不做无效刷题。</p></div>
-    </div>
+    <div class="steps" style="margin-top:32px"><!-- mainline:steps --><div class="step rv"><h3>先摸底 · 15 题找到德语弱项</h3><p>覆盖词汇、格与冠词、动词与时态、语序、阅读、听力。每题答完立即给解释，不用等到最后；完成后得到德语能力画像与 7 天弱项计划入口。</p></div><div class="step rv"><h3>再归因 · 错题落到具体规则，不只是给答案</h3><p>每道错题都指到具体规则（例如完成时助动词），给出改法与原因；同类错题按规则聚合，一眼看出反复错在哪。</p></div><div class="step rv"><h3>后复习 · 系统按遗忘曲线安排今天该练什么</h3><p>按 FSRS-5 排间隔：弱项优先、到期优先、考试日倒排，诊断后先生成你的 7 天计划。</p></div><!-- /mainline:steps --></div>
   </div>
 </section>
 
@@ -446,6 +487,17 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
       <details><summary>「算法沙盘」的结论能信吗？</summary><p>能复现，但要按实验结论读：沙盘用固定随机种子驱动同一个虚拟学生，参数一变结论就会变，所以我们不把它写成“我们的算法永远更好”。落地页那张四曲线图就是引擎在种子 42 / 60 天 / 每天 5 个新词下的实测输出，应用里可以改参数自己重跑；其中 DSR 是教学演示的简化实现，不代表 Anki 2023 默认 FSRS 的性能。</p></details>
       <details><summary>AI 功能要自己配置吗？没配置会怎样？</summary><p>不配置也完整可用。AI 采用三层降级：后端 → 直连大模型 → 本地规则。离线时会明确告诉你当前走的是本地规则，不会假装是 AI 结果；AI 生成的内容会标注“待校对”。</p></details>
     </div>
+  </div>
+</section>
+
+<!-- 完成度证明条（数字来自 tools/stats.json） -->
+<section class="proof" aria-label="完成度">
+  <div class="wrap proof-row">
+    <span class="proof-chip" id="proofVersion">v0.9 Beta</span>
+    <span class="proof-item"><b id="proofTests">687</b> 项自动化测试</span>
+    <span class="proof-item"><b id="proofPool">56</b> 题摸底题池</span>
+    <span class="proof-item"><b id="proofTracking">0</b> 追踪脚本与外部请求</span>
+    <span class="proof-item">最后更新 <b id="proofUpdated">2026-12-08</b></span>
   </div>
 </section>
 

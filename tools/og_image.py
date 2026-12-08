@@ -12,10 +12,14 @@
 import io
 import math
 import os
+import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOGO = os.path.join(ROOT, "site", "assets", "logo-on-dark.svg")
 OUT = os.path.join(ROOT, "site", "og-image.png")
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mainline  # noqa: E402  主线三句话的唯一真源（tools/mainline.json）
 
 BRAND = "灵光 Lingguang"
 TAGLINE = "德语备考自适应学习系统"
@@ -48,6 +52,13 @@ def radar_svg():
     return "".join(out)
 
 
+def mainline_lines():
+    """分享图上的三句主线：与页面同一份真源（tools/mainline.json）。"""
+    return "".join(
+        '<p class="ml"><b>%s</b>%s</p>' % (s["tag"], s["text"]) for s in mainline.load()["steps"]
+    )
+
+
 def html():
     logo = io.open(LOGO, encoding="utf-8").read()
     return """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><style>
@@ -60,13 +71,15 @@ body{width:1200px;height:630px;background:#2C3A55;color:#fff;overflow:hidden;
 .brand svg{width:92px;height:92px;display:block}
 .brand b{font-size:58px;font-weight:700;letter-spacing:1px}
 .tag{margin-top:26px;font-size:34px;color:#E9EDF4}
-.hook{margin-top:44px;font-size:30px;color:#C9A05A;font-weight:700}
+.hook{margin-top:34px;font-size:30px;color:#C9A05A;font-weight:700}
+.ml{margin-top:12px;font-size:22px;color:#E9EDF4}
+.ml b{color:#C9A05A;margin-right:12px;font-weight:700}
 .exams{margin-top:18px;font-size:24px;color:rgba(255,255,255,.66)}
 .right{flex:none;margin-right:-6px}
 </style></head><body><div class="wrap">
-<div><div class="brand">%s<b>%s</b></div><p class="tag">%s</p><p class="hook">%s</p><p class="exams">%s</p></div>
+<div><div class="brand">%s<b>%s</b></div><p class="tag">%s</p><p class="hook">%s</p>%s<p class="exams">%s</p></div>
 <div class="right">%s</div>
-</div></body></html>""" % (logo, BRAND, TAGLINE, HOOK, EXAMS, radar_svg())
+</div></body></html>""" % (logo, BRAND, TAGLINE, HOOK, mainline_lines(), EXAMS, radar_svg())
 
 
 def main():
@@ -77,6 +90,9 @@ def main():
         page = browser.new_page(viewport={"width": 1200, "height": 630}, device_scale_factor=1)
         page.set_content(html())
         page.wait_for_timeout(200)
+        box = page.evaluate("() => ({ w: document.body.scrollWidth, h: document.body.scrollHeight })")
+        if box["w"] > 1200 or box["h"] > 630:
+            raise SystemExit("分享图内容溢出 1200x630：%s" % box)
         page.screenshot(path=OUT, clip={"x": 0, "y": 0, "width": 1200, "height": 630})
         browser.close()
     print("已生成", OUT, "%d KB" % (os.path.getsize(OUT) // 1024))

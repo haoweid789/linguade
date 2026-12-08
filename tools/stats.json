@@ -1,0 +1,12 @@
+{
+ "_note": "站点规模数字的唯一真源。改数字只改这里，再跑 python tools/build.py；tools/check.py 会核对页面与 tests 收集数。",
+ "modules": 21,
+ "words": 6423,
+ "audio": 80,
+ "tests": 687,
+ "tracking": 0,
+ "updated": "2026-12-08",
+ "version": "v0.9 Beta",
+ "pool": 56,
+ "quiz_questions": 15
+}

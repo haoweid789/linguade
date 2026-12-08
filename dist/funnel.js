@@ -432,6 +432,15 @@
   /* ---------- 交互式摸底 ---------- */
   function mountQuiz(host, opts) {
     opts = opts || {};
+    if (!POOL.length) {
+      host.dataset.fqState = "fail";
+      host.innerHTML =
+        '<div class="fcard" role="alert">' +
+        '  <b>题库没有加载成功</b>' +
+        '  <p class="fmuted" style="margin:6px 0 0">请刷新重试；离线打开时请确认 funnel-pool.js 与页面在同一目录、文件完整。</p>' +
+        "</div>";
+      return null;
+    }
     const compact = !!opts.compact;
     if (!opts.session && !opts.fresh && !readSession()) {
       let justDone = false;
@@ -458,6 +467,7 @@
     };
     const resultHref = opts.resultHref || "result.html";
 
+    host.dataset.fqState = "ready";
     host.innerHTML =
       '<div class="fq">' +
       '  <div class="fq-head"><span class="fq-step"></span><span class="fq-meta">约 4 分钟 · 15 题</span></div>' +
@@ -466,6 +476,13 @@
       '  <div class="fq-fb" role="status" aria-live="polite"></div>' +
       '  <div class="fq-foot"><span class="fq-hint"></span><button type="button" class="fq-next" hidden></button></div>' +
       "</div>";
+    if (navigator.onLine === false) {
+      const off = document.createElement("p");
+      off.className = "fnote";
+      off.id = "fqOffline";
+      off.textContent = "当前离线：题目本身可用，听力题录音需要联网播放。";
+      host.insertBefore(off, host.firstChild);
+    }
     let radarCtl = null;
     if (opts.radarHost) {
       radarCtl = createRadar(opts.radarHost, { example: true });
@@ -768,6 +785,85 @@
       "</div>").join("");
   }
 
+  /* ---------- 结果页转化区块（2026-12-08）：按规则聚合错题 → 今日 3 件事 ---------- */
+  function ruleStats(result) {
+    const byId = {};
+    POOL.forEach(q => { byId[q.id] = q; });
+    const map = {};
+    (result.answers || []).forEach(a => {
+      const q = byId[a.id];
+      if (!q || !q.rule) return;
+      const k = q.dim + "|" + q.rule;
+      if (!map[k]) map[k] = { rule: q.rule, dim: q.dim, wrong: 0, total: 0, sample: null };
+      map[k].total += 1;
+      if (!a.ok) { map[k].wrong += 1; if (!map[k].sample) map[k].sample = q; }
+    });
+    return Object.keys(map).map(k => map[k]).filter(x => x.wrong > 0)
+      .sort((a, b) => (b.wrong - a.wrong) || (b.total - a.total) || (a.rule < b.rule ? -1 : 1));
+  }
+
+  function summaryHTML(result) {
+    const focus = (result.focus || []).slice(0, 2);
+    const stats = ruleStats(result);
+    const first = stats[0];
+    const today = first ? "「" + first.rule + "」· " + (TASK[first.dim] || "")
+      : (focus[0] ? TASK[focus[0]] : TASK.vocab);
+    return '<div class="rp-summary">' +
+      '<div class="box"><b>起点倾向</b><span>' + esc(result.level) + " · 正确率 " +
+      (result.acc == null ? "—" : result.acc + "%") + "</span></div>" +
+      '<div class="box"><b>最需优先</b><span>' +
+      focus.map(k => DIM_LABEL[k] + " · 约 " + Math.round(result.ability[k])).join(" / ") + "</span></div>" +
+      '<div class="box"><b>今天先练</b><span>' + esc(today) + "</span></div>" +
+      "</div>";
+  }
+
+  function attributionHTML(result) {
+    const stats = ruleStats(result);
+    if (!stats.length) {
+      return '<section class="rp-sec" id="attribution">' +
+        '<p class="fkicker">错题归因</p>' +
+        '<h2 class="fh2">这次没有错题，规则层面没有要补的洞</h2>' +
+        '<p class="fsub">应用里仍会把每次练习的错句按规则归因，反复错的规则会自己浮出来。</p>' +
+        "</section>";
+    }
+    const rows = stats.slice(0, 4).map(s => {
+      const why = s.sample ? s.sample.why : "";
+      return '<div class="row">' +
+        '<div class="head"><b>' + esc(s.rule) + "</b>" +
+        '<span class="cnt">' + s.wrong + " / " + s.total + " 题错 · " + DIM_LABEL[s.dim] + "</span></div>" +
+        '<p class="why">' + esc(why) + "</p>" +
+        "</div>";
+    }).join("");
+    const more = stats.length > 4 ? '<p class="fnote">另有 ' + (stats.length - 4) + " 条规则也错了 1 题，进入应用后会一起进错题本。</p>" : "";
+    return '<section class="rp-sec" id="attribution">' +
+      '<p class="fkicker">错题归因</p>' +
+      '<h2 class="fh2">错的不只是这几道题，是这几条规则</h2>' +
+      '<p class="fsub">按规则聚合本次答错的题：同一规则错得越多，越该先补。句子里错在哪、为什么错，下面逐条写清楚。</p>' +
+      '<div class="rp-rules">' + rows + "</div>" + more +
+      "</section>";
+  }
+
+  function todayHTML(result) {
+    const stats = ruleStats(result);
+    const focus = (result.focus || [])[0];
+    const items = [];
+    if (stats[0]) items.push({ act: "「" + stats[0].rule + "」· " + (TASK[stats[0].dim] || ""),
+      why: "本次 " + stats[0].wrong + " / " + stats[0].total + " 题错", min: 10 });
+    if (stats[1]) items.push({ act: "「" + stats[1].rule + "」· " + (TASK[stats[1].dim] || ""),
+      why: "本次 " + stats[1].wrong + " / " + stats[1].total + " 题错", min: 8 });
+    else if (focus) items.push({ act: TASK[focus], why: "本次最弱维度", min: 10 });
+    items.push({ act: "把这两类错句抄进错题本，按 D+1 / D+3 / D+7 复习", why: "应用内自动排期", min: 5 });
+    const cards = items.slice(0, 3).map((it, i) =>
+      '<div class="rp-today-card"><span class="n">0' + (i + 1) + "</span><b>" + esc(it.act) + "</b>" +
+      '<span class="why">' + esc(it.why) + " · 约 " + it.min + " 分钟</span></div>").join("");
+    return '<section class="rp-sec" id="today">' +
+      '<p class="fkicker">今天先练什么</p>' +
+      '<h2 class="fh2">三件事，按你刚才的错题排的</h2>' +
+      '<p class="fsub">不是笼统的「练语法」：每条都对着本次答错的具体规则，进入应用后按同一套画像继续。</p>' +
+      '<div class="rp-today">' + cards + "</div>" +
+      "</section>";
+  }
+
   /* ---------- 完整报告（result.html） ---------- */
   function describeAnswer(q, picked) {
     if (!q) return { q: "", right: "", picked: "" };
@@ -813,8 +909,8 @@
   function renderReport(host, result) {
     if (!result || result.legacy) { host.innerHTML = legacyNoticeHTML(result); return; }
     const dims = result.measured.map(k => {
-      const cell = result.by && result.by[k] ? result.by[k] : null;
       const v = Math.round(result.ability[k] || 0);
+      const cell = result.by && result.by[k] ? result.by[k] : null;
       const detail = cell ? cell.ok + "/" + cell.n + " 题 · 约 " + v : "约 " + v;
       return '<div class="rp-dim"><span class="name">' + DIM_LABEL[k] + '</span><div class="bar"><i style="width:' + v + '%"></i></div><span class="val">' + detail + "</span></div>";
     }).join("");
@@ -824,6 +920,7 @@
       '<h1 class="fh1">' + esc(result.level) + " 起点 · 正确率 " + (result.acc == null ? "—" : result.acc + "%") + "</h1>" +
       '<p class="fsub">基于 ' + fmtDate(result.at) + " 的起点摸底" + (result.durationMs ? "（用时 " + fmtDur(result.durationMs) + "）" : "") +
       "。六个维度全部实测；结果只保存在本机浏览器。</p>" +
+      summaryHTML(result) +
       '<div class="rp-hero">' +
       '  <div class="fcard"><div class="rp-radar"></div><p class="fmuted" style="text-align:center">六个维度都由本次 15 道客观题实测得出。口语和写作需要开口和动笔，摸底里不测——进入应用后可以单独加测。</p></div>' +
       "  <div>" +
@@ -837,7 +934,7 @@
       '    <div class="rp-dims">' + dims + "</div>" +
       '    <p class="fmuted" style="margin-top:10px">15 道客观题最高只能估到 B1；已有 B2/C1 基础可在应用内直接调整起点，无需重做。</p>' +
       '    <div class="frow" style="margin-top:14px">' +
-      '      <a class="fbtn primary" href="#plan">查看 7 天弱项计划 →</a>' +
+      '      <a class="fbtn primary" href="#today">今天先练什么 →</a>' +
       '      <a class="fbtn ghost" href="index.html" data-authed>在应用里继续</a>' +
       '      <a class="fbtn ghost" href="#waitlist" data-guest>加入等待名单</a>' +
       '      <a class="fbtn ghost" href="diagnostic.html">重新摸底</a>' +
@@ -846,7 +943,8 @@
       '    <p class="fnote" data-authed>摸底结果只保存在本机；进入应用后会同步到你的账号。</p>' +
       "  </div>" +
       "</div>" +
-      waitlistHTML() +
+      attributionHTML(result) +
+      todayHTML(result) +
       '<section class="rp-sec" id="plan">' +
       '  <p class="fkicker">未来 7 天</p>' +
       '  <h2 class="fh2">按你的实测画像排好的预览计划</h2>' +
@@ -859,12 +957,6 @@
       "  </div>" +
       "</section>" +
       '<section class="rp-sec">' +
-      '  <p class="fkicker">一条错题的完整旅程</p>' +
-      '  <h2 class="fh2">你这次答错的题，会这样被处理</h2>' +
-      '  <p class="fsub">不用记 7 个零散功能，这条闭环只需要一个场景：识别 → 解释 → 写画像 → 生成练习 → 排复习。</p>' +
-      wrongJourneyHTML(result) +
-      "</section>" +
-      '<section class="rp-sec">' +
       '  <div class="fcard">' +
       '    <p class="fkicker" style="margin-bottom:6px">Beta 说明</p>' +
       '    <p style="margin:0;font-size:14px;line-height:1.85">灵光 Lingguang 目前处于 Beta 阶段，起点摸底与核心学习模块开放使用。' +
@@ -875,7 +967,8 @@
       '      <a class="fbtn ghost sm" href="landing.html">返回首页</a>' +
       "    </div>" +
       "  </div>" +
-      "</section>";
+      "</section>" +
+      waitlistHTML();
 
     const radarHost = host.querySelector(".rp-radar");
     const ctl = createRadar(radarHost, { example: false });
@@ -931,6 +1024,8 @@
       host.dataset.wlState = "off";
       host.innerHTML = '<p class="wl-off">' + esc(WL_TEXT.off) + "</p>";
     }
+
+    if (online && navigator.onLine === false) { showOff(); return null; }
 
     function showJoined(saved) {
       host.dataset.wlState = "joined";

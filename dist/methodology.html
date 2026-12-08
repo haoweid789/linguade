@@ -37,6 +37,7 @@
     <p class="fkicker">方法与来源</p>
     <h1 class="fh1">没有黑箱评分。</h1>
     <p class="fsub">这一页写给愿意点开验证的人：诊断怎么算、复习怎么排、语料从哪来、数据归谁、哪些事我们做不到。</p>
+    <!-- mainline:compact --><ol class="mainline" aria-label="灵光的主线"><li><b>先摸底</b><span>15 题找到德语弱项</span></li><li><b>再归因</b><span>错题落到具体规则，不只是给答案</span></li><li><b>后复习</b><span>系统按遗忘曲线安排今天该练什么</span></li></ol><!-- /mainline:compact -->
 
     <section class="mth-sec">
       <h2 class="fh2">一、15 题起点摸底的口径</h2>
@@ -62,17 +63,18 @@
 
     <section class="mth-sec">
       <h2 class="fh2">二、复习调度：四套算法同场对照</h2>
-      <p class="fsub" style="margin-bottom:0">应用里的算法沙盘可以让四套调度器在同样数据上对比；默认生产调度用 FSRS，并由 BKT 做知识追踪。</p>
+      <p class="fsub" style="margin-bottom:0">应用里的算法沙盘可以让四套调度器在同样数据上对比；**生产默认调度是 FSRS-5**（`src/core/srs.js`，19 参数默认档，目标保持率 70–97% 可调），HLR 做濒危兜底、SM-2 旧卡只读兼容；**BKT 是知识追踪，只决定「练什么」，不决定复习间隔**。</p>
       <table class="mth-table">
         <thead><tr><th>算法</th><th>做什么</th><th>出处 / 口径</th></tr></thead>
         <tbody>
-          <tr><td><b>FSRS</b></td><td>按稳定度与难度安排下一次复习；支持设定目标保持率（70–97%），越接近考试排得越密。</td><td>Free Spaced Repetition Scheduler；应用内实现 <code>src/core/srs.js</code>，公式可在沙盘复核。</td></tr>
+          <tr><td><b>FSRS-5</b></td><td>按稳定度与难度安排下一次复习；支持设定目标保持率（70–97%），越接近考试排得越密。</td><td>Free Spaced Repetition Scheduler（FSRS-5，19 参数默认档）；应用内实现 <code>src/core/srs.js</code>，间隔按 <code>interval = S / FACTOR × (R^(1/DECAY) − 1)</code> 反推。</td></tr>
           <tr><td><b>HLR</b></td><td>半衰期回归：用每个词的答题历史估计“还能记多久”。</td><td>Settles &amp; Meeder, <i>Half-Life Regression</i>, ACL 2016；应用内 <code>engine.hlrUpdate</code>。</td></tr>
           <tr><td><b>BKT</b></td><td>知识追踪：估计每个语法点的掌握概率，决定讲不讲、练不练。</td><td>Bayesian Knowledge Tracing；应用内 <code>engine.bktUpdate</code>，可切换外部通道。</td></tr>
-          <tr><td><b>SM-2 / Leitner</b></td><td>经典间隔重复与分盒法，仅作对照基线，不参与默认调度。</td><td>SuperMemo SM-2；Leitner 分盒。</td></tr>
+          <tr><td><b>SM-2 / Leitner</b></td><td>经典间隔重复与分盒法：沙盘里作对照；SM-2 的旧卡片只读兼容，不参与新调度。</td><td>SuperMemo SM-2；Leitner 分盒。</td></tr>
+          <tr><td><b>DSR（沙盘对照）</b></td><td>稳定性 S / 难度 D / 可提取性 R 三参数的<strong>教学简化</strong>实现，用来和 HLR 对照复习负担。</td><td>不是本项目的 FSRS-5，也不代表 Anki 2023 默认 FSRS 的性能。</td></tr>
         </tbody>
       </table>
-      <p class="fnote">说明：HLR 公式、FSRS 参数与沙盘结果都能在应用「算法沙盘」里用同一批作答记录复现；落地页那张四曲线图是引擎在种子 42 下的实测输出（由构建校验守住，不是示意图），但不代表你的个人数据。</p>
+      <p class="fnote">说明：HLR 公式、FSRS-5 参数与沙盘结果都能复核（沙盘的四个是 HLR / SM-2 / Leitner / DSR 教学简化实现，FSRS-5 是生产调度，两者不是同一个东西）；落地页那张四曲线图是引擎在种子 42 下的实测输出（由构建校验守住，不是示意图），但不代表你的个人数据。</p>
     </section>
 
     <section class="mth-sec">
@@ -107,7 +109,7 @@
           <tr><td>分级阅读</td><td><b>86</b></td><td>内置阅读包篇目。</td></tr>
           <tr><td>真人录音</td><td><b>80</b></td><td>Tatoeba，逐条署名朗读者与录音许可；CC BY-NC 录音仅限非商业使用。</td></tr>
           <tr><td>德中双语句对</td><td><b>824</b></td><td>Tatoeba CC BY 2.0 FR，可增量刷新。</td></tr>
-          <tr><td>自动化测试</td><td><b>660</b></td><td>pytest 收集项（2026-12），含浏览器端到端流程与后端接口。</td></tr>
+          <tr><td>自动化测试</td><td><b>687</b></td><td>pytest 收集项（2026-12），含浏览器端到端流程与后端接口。</td></tr>
           <tr><td>追踪脚本 / 外部请求</td><td><b>0</b></td><td>单文件版与部署版均无第三方脚本、无统计埋点。</td></tr>
         </tbody>
       </table>
@@ -127,6 +129,22 @@
     </section>
 
     <section class="mth-sec">
+          <h2 class="fh2">六、系统实现：分层，而不是一个网页</h2>
+      <p class="fsub">灵光不是“网页套壳”：前端是离线优先的本地应用，所有外部能力都按层降级，缺一层不会把整页拖死。</p>
+      <table class="mth-table">
+        <thead><tr><th>能力</th><th>主路径</th><th>降级路径</th><th>代码位置</th></tr></thead>
+        <tbody>
+          <tr><td><b>图像识别</b></td><td>华为云 OCR（手写识别，后端可配 AK/SK 与区域）</td><td>视觉模型直连 → 手动转录后照样批改</td><td><code>backend/app/</code>（OCR 配置）· <code>src/modules/ocrgrade.js</code> · <code>src/llm.js</code></td></tr>
+          <tr><td><b>语音输入</b></td><td>浏览器语音识别 / 后端 Whisper（昇腾推理服务）</td><td>手动输入文本，音素对齐照样工作</td><td><code>src/adapters/asr.js</code> · <code>backend/app/asr.py</code></td></tr>
+          <tr><td><b>文本批改</b></td><td>大模型（后端或直连）</td><td>本地规则批改，并明确标注“本地规则”</td><td><code>src/llm.js</code> · <code>src/modules/writing.js</code></td></tr>
+          <tr><td><b>本地存储</b></td><td>localStorage 学习档案（可导出 JSON）</td><td>IndexedDB 快照（换设备 / 清理浏览器数据前可恢复）</td><td><code>src/store.js</code></td></tr>
+          <tr><td><b>复习调度</b></td><td>FSRS-5 排间隔 + BKT 知识追踪决定练什么</td><td>HLR 濒危兜底；SM-2 旧卡只读兼容</td><td><code>src/core/srs.js</code> · <code>src/engine.js</code></td></tr>
+        </tbody>
+      </table>
+      <p class="fnote">离线时所有 AI 能力都会明确提示“当前走本地规则”，不假装是模型结果；生成内容标注“待校对”。图像仅在用户主动提交时上传，服务端不落盘。</p>
+    </section>
+
+<section class="mth-sec">
       <div class="fcard">
         <div class="fspread">
           <div>

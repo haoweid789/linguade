@@ -307,11 +307,12 @@ def test_waitlist_block_copy_and_privacy_rules(browser, site_url):
     assert "其他产品信息" not in text
     assert block.locator("input[type=checkbox]").count() == 0, "不得有任何（预勾选的）复选框"
     assert block.locator("input").count() == 1 and block.locator("button[type=submit]").inner_text() == "加入等待名单"
+    # 2026-12-08 P1-4：等待名单改为结果页最后一个区块（此前在雷达下方）
     order = pg.evaluate("""() => {
       const y = sel => document.querySelector(sel).getBoundingClientRect().top;
-      return { radar: y('.rp-radar'), waitlist: y('#waitlist'), plan: y('#plan') };
+      return { radar: y('.rp-radar'), attr: y('#attribution'), today: y('#today'), plan: y('#plan'), waitlist: y('#waitlist') };
     }""")
-    assert order["radar"] < order["waitlist"] < order["plan"], order
+    assert order["radar"] < order["attr"] < order["today"] < order["plan"] < order["waitlist"], order
     # 可跳过：不填邮箱，画像 / 计划 / 错题旅程都在
     report = pg.locator("#report").inner_text()
     assert pg.locator(".rp-radar svg").count() == 1 and "第 1 天" in report and "方法与来源" in report
