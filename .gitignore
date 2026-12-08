@@ -27,6 +27,8 @@ venv/
 *.sqlite3
 # 学习语料库是内置的只读产物（1.8MB，含许可元数据），测试与运行都要用，单独放行
 !backend/data/learning_content.sqlite
+*.sqlite-shm
+*.sqlite-wal
 
 # 测试
 .pytest_cache/
