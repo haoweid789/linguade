@@ -42,9 +42,9 @@ def test_hero_mobile_order_h1_sub_cta_card(page, site_url):
     tops = page.evaluate("""() => {
         const y = s => Math.round(document.querySelector(s).getBoundingClientRect().top);
         return { h1: y(".hero h1"), sub: y(".hero-sub"), cta: y(".hero-ctas"),
-                 card: y("#heroRadarCard"), micro: y(".hero-micro") };
+                 line: y(".hero .mainline"), card: y("#heroRadarCard"), micro: y(".hero-micro") };
     }""")
-    assert tops["h1"] < tops["sub"] < tops["cta"] < tops["card"] < tops["micro"], tops
+    assert tops["h1"] < tops["sub"] < tops["cta"] < tops["line"] < tops["card"] < tops["micro"], tops
     w = page.evaluate("""() => Math.round(document.querySelector('#heroRadarCard').getBoundingClientRect().width)""")
     assert 0 < w <= 390, w
 

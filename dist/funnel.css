@@ -178,6 +178,12 @@ html:not(.is-authed) [data-authed]{display:none!important}
 .fbtn.sm{min-height:40px;padding:0 16px;font-size:13.5px;border-radius:9px}
 .flink{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
 .fnote{font-size:12px;color:var(--text-3);margin:8px 0 0}
+.mainline{list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin:16px 0 0;padding:0;font-size:14px;line-height:1.65}
+.mainline li{display:flex;align-items:baseline;gap:6px;color:var(--text-2)}
+.mainline li+li::before{content:"→";color:var(--text-3)}
+.mainline b{color:var(--text);font-weight:700;white-space:nowrap}
+.mainline span{color:var(--text-2)}
+@media (max-width:820px){.mainline{flex-direction:column;gap:6px}.mainline li+li::before{content:"↓"}}
 .fpill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--brand-soft);color:var(--brand)}
 .fpill.warn{background:var(--danger-soft);color:var(--danger)}
 .fpill.mute{background:var(--panel-2);color:var(--text-3);border:1px dashed var(--line-strong)}

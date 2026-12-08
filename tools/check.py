@@ -206,6 +206,10 @@ def check():
     errs.extend(stats.verify_pages())
     errs.extend(stats.verify_tests())
 
+    # 7) 主线三句话：四处标记块与真源逐字一致，og 分享图文案同源
+    import mainline
+    errs.extend(mainline.verify())
+
     print("模块文件 %d 个 · index 模块脚本 %d 个 · 顺序%s" % (
         len(files), len(idx), "一致" if idx == want else "不一致"))
     if errs:

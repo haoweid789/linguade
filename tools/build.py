@@ -254,9 +254,18 @@ def sync_stats():
     print("规模数字已按 tools/stats.json 同步：%s" % (", ".join(changed) if changed else "无变化"))
 
 
+def sync_mainline():
+    """主线三句话的单一真源：tools/mainline.json → 四处页面标记块。"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import mainline
+    changed = mainline.sync()
+    print("主线三句话已按 tools/mainline.json 同步：%s" % (", ".join(changed) if changed else "无变化"))
+
+
 def main():
     sync_logo()
     sync_stats()
+    sync_mainline()
     copy_site()
     html = read(INDEX)
     html = sync_module_scripts(html)

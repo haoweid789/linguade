@@ -61,8 +61,9 @@ a{color:inherit}
   .hero-hook{order:2}
   .hero-sub{order:3}
   .hero-ctas{order:4}
-  .hero-radar-card{order:5;justify-self:stretch}
-  .hero-micro{order:6;margin-top:0}
+  .hero .mainline{order:5;margin-top:2px}
+  .hero-radar-card{order:6;justify-self:stretch}
+  .hero-micro{order:7;margin-top:0}
 }
 h1{font:700 clamp(38px,5.8vw,60px)/1.14 var(--serif);letter-spacing:-.01em;margin:0 0 10px;color:#222e45}
 .hero-hook{font:600 clamp(18px,2.2vw,22px)/1.5 var(--sans);color:var(--accent-text);margin:0 0 12px}
@@ -297,6 +298,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
         <a class="btn btn-gold" href="diagnostic.html">立即开始摸底 →</a>
         <a class="btn btn-outline" href="index.html">探索完整应用 →</a>
       </div>
+      <!-- mainline:compact --><ol class="mainline" aria-label="灵光的主线"><li><b>先摸底</b><span>15 题找到德语弱项</span></li><li><b>再归因</b><span>错题落到具体规则，不只是给答案</span></li><li><b>后复习</b><span>系统按遗忘曲线安排今天该练什么</span></li></ol><!-- /mainline:compact -->
       <p class="hero-micro">结果保存在本机，不上传，不追踪</p>
     </div>
     <aside class="hero-radar-card" id="heroRadarCard" aria-label="六维能力雷达图示例">
@@ -319,7 +321,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
   <div class="wrap trust-row">
     <span class="trust-item"><span class="trust-ic" aria-hidden="true">🔬</span><a href="methodology.html">算法来源公开 · FSRS-5 / HLR / BKT</a></span>
     <span class="trust-item"><span class="trust-ic" aria-hidden="true">🔒</span>数据归你 · 零追踪</span>
-    <span class="trust-item"><span class="trust-ic" aria-hidden="true">⚡</span>测试托底 · 682 项自动化测试</span>
+    <span class="trust-item"><span class="trust-ic" aria-hidden="true">⚡</span>测试托底 · 687 项自动化测试</span>
     <span class="trust-item"><span class="trust-ic" aria-hidden="true">📄</span>语料授权清楚 · 6,423 词条 · 80 段真人录音（CC BY / CC BY-NC，逐条署名）</span>
     <span class="trust-item"><span class="trust-ic" aria-hidden="true">🆓</span>免费开放 · 摸底随时可做，不需要账号</span>
   </div>
@@ -331,7 +333,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
     <div class="stat"><b data-n="21">21</b><span>个学习模块</span></div>
     <div class="stat"><b data-n="6423">6,423</b><span>个词条（A1–C2）</span></div>
     <div class="stat"><b data-n="80">80</b><span>段真人录音（逐条署名与许可）</span></div>
-    <div class="stat"><b data-n="682">682</b><span>项自动化测试</span></div>
+    <div class="stat"><b data-n="687">687</b><span>项自动化测试</span></div>
     <div class="stat"><b>0</b><span>追踪脚本与外部请求</span></div>
   </div>
 </div>
@@ -464,11 +466,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
   <div class="wrap">
     <p class="kicker rv">怎么开始</p>
     <h2 class="rv">三步，今天就能上手。</h2>
-    <div class="steps" style="margin-top:32px">
-      <div class="step rv"><h3>做 15 题起点摸底（约 4 分钟）</h3><p>覆盖词汇、格与冠词、动词与时态、语序、阅读、听力。每题答完立即给解释，不用等到最后；完成后得到德语能力画像与 7 天弱项计划入口。</p></div>
-      <div class="step rv"><h3>按每日任务练</h3><p>系统根据遗忘程度和你的弱项，自动排今天最该练的内容：弱项优先、到期优先、考试日倒排。诊断后先生成你的 7 天计划。</p></div>
-      <div class="step rv"><h3>复盘，找到反复错的点</h3><p>学情分析指出哪些规则在反复出错，一键组卷专攻，不做无效刷题。</p></div>
-    </div>
+    <div class="steps" style="margin-top:32px"><!-- mainline:steps --><div class="step rv"><h3>先摸底 · 15 题找到德语弱项</h3><p>覆盖词汇、格与冠词、动词与时态、语序、阅读、听力。每题答完立即给解释，不用等到最后；完成后得到德语能力画像与 7 天弱项计划入口。</p></div><div class="step rv"><h3>再归因 · 错题落到具体规则，不只是给答案</h3><p>每道错题都指到具体规则（例如完成时助动词），给出改法与原因；同类错题按规则聚合，一眼看出反复错在哪。</p></div><div class="step rv"><h3>后复习 · 系统按遗忘曲线安排今天该练什么</h3><p>按 FSRS-5 排间隔：弱项优先、到期优先、考试日倒排，诊断后先生成你的 7 天计划。</p></div><!-- /mainline:steps --></div>
   </div>
 </section>
 
@@ -492,7 +490,7 @@ footer a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 <section class="proof" aria-label="完成度">
   <div class="wrap proof-row">
     <span class="proof-chip" id="proofVersion">v0.9 Beta</span>
-    <span class="proof-item"><b id="proofTests">682</b> 项自动化测试</span>
+    <span class="proof-item"><b id="proofTests">687</b> 项自动化测试</span>
     <span class="proof-item"><b id="proofPool">56</b> 题摸底题池</span>
     <span class="proof-item"><b id="proofTracking">0</b> 追踪脚本与外部请求</span>
     <span class="proof-item">最后更新 <b id="proofUpdated">2026-12-08</b></span>
