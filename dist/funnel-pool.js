@@ -80,7 +80,7 @@
     "gehen 表位移，完成时用 sein：Gestern bin ich ins Kino gegangen.", "placement A1 PERFEKT");
   A("vb-a1-2", "verb", "A1", "Du ___ jeden Tag Deutsch.",
     ["lernst", "lernen", "lern", "lernte"], 0,
-    "第二人称单数 du 的词尾是 -st：du lernst。（测试兼回顾变位，属 A1 基础）", "placement A1 PRAESENS");
+    "第二人称单数 du 的词尾是 -st：du lernst。（顺带复习变位，属 A1 基础）", "placement A1 PRAESENS");
   A("vb-a1-3", "verb", "A1", "Wir ___ Hunger.",
     ["haben", "habt", "habe", "hat"], 0,
     "主语 wir 对应 haben；habt 是 ihr 的变位。", "新写");
@@ -111,7 +111,7 @@
   A("vb-b1-1", "verb", "B1", "Das Haus wird gerade ___.",
     ["renoviert", "renovieren", "renovierend", "renovierte"], 0,
     "werden + 第二分词构成被动语态现在时：wird renoviert。", "placement B1 PASSIV");
-  A("vb-b1-2", "verb", "B1", "___ Sie mir bitte helfen?",
+  A("vb-b1-2", "verb", "B1", "「（委婉地）您能帮我一下吗？」用第二虚拟式：___ Sie mir bitte helfen?",
     ["Könnten", "Können", "Könnt", "Kannst"], 0,
     "第二虚拟式 Könnten 表委婉请求；直陈式 Können 语气生硬。", "placement B1 KONJUNKTIV II");
   A("vb-b1-3", "verb", "B1", "Ich trinke ___ Kaffee.",
@@ -174,22 +174,22 @@
   L("1446818", "A1", "audio/1446818.mp3", "MisterTrouser", "听录音，选出你听到的问题",
     ["Wo ist mein Bruder?", "Wer ist mein Bruder?", "Wie ist mein Bruder?", "Wo war mein Bruder?"], 0,
     "录音问的是 Wo ist mein Bruder?（我弟弟在哪儿？）。Wo 问地点；Wer 问人，Wie 问状态，war 是过去时。");
-  L("800186", "A1", "audio/800186.mp3", "yeti", "听录音，Tom 在做什么？",
+  L("800186", "A1", "audio/800186.mp3", "Miguel Burghardt", "听录音，Tom 在做什么？",
     ["打高尔夫", "打网球", "踢足球", "打牌"], 0,
     "录音是 Er spielt Golf.（他打高尔夫）。spielen 与运动名词的搭配要注意。");
   L("343522", "A1", "audio/343522.mp3", "MisterTrouser", "听录音，说话人在吃什么？",
     ["米饭", "鱼", "面包", "奶酪"], 0,
     "录音是 Ich esse Reis.（我吃米饭）。Reis 与 Fisch / Brot / Käse 发音完全不同。");
-  L("3019951", "A1", "audio/3019951.mp3", "yeti", "听录音，Tom 在哪里？",
+  L("3019951", "A1", "audio/3019951.mp3", "Miguel Burghardt", "听录音，Tom 在哪里？",
     ["楼上", "楼下", "外面", "家里"], 0,
     "录音是 Tom ist oben.（Tom 在楼上）。oben 与 unten / draußen / zu Hause 相对。");
-  L("2999534", "A2", "audio/2999534.mp3", "yeti", "听录音，说话人必须做什么？",
+  L("2999534", "A2", "audio/2999534.mp3", "Miguel Burghardt", "听录音，说话人必须做什么？",
     ["吃饭", "睡觉", "出发", "付钱"], 0,
     "录音是 Wir müssen essen.（我们必须吃饭）。müssen 表必须，essen 是吃。");
-  L("1906966", "A2", "audio/1906966.mp3", "yeti", "听录音，这个问题在问什么？",
+  L("1906966", "A2", "audio/1906966.mp3", "Miguel Burghardt", "听录音，这个问题在问什么？",
     ["Tom 来自哪里", "Tom 要去哪里", "Tom 是谁", "Tom 什么时候来"], 0,
     "录音问的是 Woher kommt Tom?（Tom 来自哪里）。woher 问来源，wohin 才问去向。");
-  L("3769865", "A2", "audio/3769865.mp3", "yeti", "听录音，Tom 当时怎么了？",
+  L("3769865", "A2", "audio/3769865.mp3", "Miguel Burghardt", "听录音，Tom 当时怎么了？",
     ["想家", "感冒了", "迟到了", "生气了"], 0,
     "录音是 Tom hatte Heimweh.（Tom 当时很想家）。Heimweh = 乡愁、想家；hatte 是 haben 的过去时。");
   L("7277211", "A2", "audio/7277211.mp3", "MisterTrouser", "听录音，说话人将要做什么？",
