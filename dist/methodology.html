@@ -99,7 +99,7 @@
           <tr><td>分级阅读</td><td><b>86</b></td><td>内置阅读包篇目。</td></tr>
           <tr><td>真人录音</td><td><b>80</b></td><td>Tatoeba，逐条署名朗读者与录音许可；CC BY-NC 录音仅限非商业使用。</td></tr>
           <tr><td>德中双语句对</td><td><b>824</b></td><td>Tatoeba CC BY 2.0 FR，可增量刷新。</td></tr>
-          <tr><td>自动化测试</td><td><b>672</b></td><td>pytest 收集项（2026-12），含浏览器端到端流程与后端接口。</td></tr>
+          <tr><td>自动化测试</td><td><b>676</b></td><td>pytest 收集项（2026-12），含浏览器端到端流程与后端接口。</td></tr>
           <tr><td>追踪脚本 / 外部请求</td><td><b>0</b></td><td>单文件版与部署版均无第三方脚本、无统计埋点。</td></tr>
         </tbody>
       </table>
@@ -119,6 +119,22 @@
     </section>
 
     <section class="mth-sec">
+          <h2 class="fh2">六、系统实现：分层，而不是一个网页</h2>
+      <p class="fsub">灵光不是“网页套壳”：前端是离线优先的本地应用，所有外部能力都按层降级，缺一层不会把整页拖死。</p>
+      <table class="mth-table">
+        <thead><tr><th>能力</th><th>主路径</th><th>降级路径</th><th>代码位置</th></tr></thead>
+        <tbody>
+          <tr><td><b>图像识别</b></td><td>华为云 OCR（手写识别，后端可配 AK/SK 与区域）</td><td>视觉模型直连 → 手动转录后照样批改</td><td><code>backend/app/</code>（OCR 配置）· <code>src/modules/ocrgrade.js</code> · <code>src/llm.js</code></td></tr>
+          <tr><td><b>语音输入</b></td><td>浏览器语音识别 / 后端 Whisper（昇腾推理服务）</td><td>手动输入文本，音素对齐照样工作</td><td><code>src/adapters/asr.js</code> · <code>backend/app/asr.py</code></td></tr>
+          <tr><td><b>文本批改</b></td><td>大模型（后端或直连）</td><td>本地规则批改，并明确标注“本地规则”</td><td><code>src/llm.js</code> · <code>src/modules/writing.js</code></td></tr>
+          <tr><td><b>本地存储</b></td><td>localStorage 学习档案（可导出 JSON）</td><td>IndexedDB 快照（换设备 / 清理浏览器数据前可恢复）</td><td><code>src/store.js</code></td></tr>
+          <tr><td><b>复习调度</b></td><td>FSRS-5 排间隔 + BKT 知识追踪决定练什么</td><td>HLR 濒危兜底；SM-2 旧卡只读兼容</td><td><code>src/core/srs.js</code> · <code>src/engine.js</code></td></tr>
+        </tbody>
+      </table>
+      <p class="fnote">离线时所有 AI 能力都会明确提示“当前走本地规则”，不假装是模型结果；生成内容标注“待校对”。图像仅在用户主动提交时上传，服务端不落盘。</p>
+    </section>
+
+<section class="mth-sec">
       <div class="fcard">
         <div class="fspread">
           <div>

@@ -57,6 +57,59 @@ SLOTS = [
 ]
 
 
+# 按 id 的文本插槽（标签内只有纯文本）：
+#   首屏示例卡的题数、完成度证明条（版本 / 测试数 / 题池 / 追踪 / 最后更新）
+SPANS = [
+    ("quizQuestions", "quiz_questions", "plain"),
+    ("proofVersion", "version", "text"),
+    ("proofTests", "tests", "comma"),
+    ("proofPool", "pool", "plain"),
+    ("proofTracking", "tracking", "plain"),
+    ("proofUpdated", "updated", "text"),
+]
+SPAN_FILES = ("site/landing.html",)
+
+
+def _span_re(i):
+    return re.compile(r'(<(span|b)\b[^>]*\bid="%s"[^>]*>)([^<]*)(</\2>)' % re.escape(i))
+
+
+def _span_value(stats, key, fmt):
+    if fmt == "text":
+        return str(stats[key])
+    n = stats[key]
+    return thousands(n) if fmt == "comma" else str(n)
+
+
+def sync_spans(texts, stats):
+    changed = []
+    for rel in SPAN_FILES:
+        text = texts[rel]
+        new = text
+        for i, key, fmt in SPANS:
+            new = _span_re(i).sub(lambda m: m.group(1) + _span_value(stats, key, fmt) + m.group(4), new)
+        if new != text:
+            texts[rel] = new
+            changed.append(rel)
+    return changed
+
+
+def verify_spans(texts, stats):
+    bad = []
+    for rel in SPAN_FILES:
+        text = texts[rel]
+        for i, key, fmt in SPANS:
+            found = _span_re(i).findall(text)
+            if not found:
+                bad.append("%s 缺少 #%s 数字位" % (rel, i))
+                continue
+            want = _span_value(stats, key, fmt)
+            for _tag, _id, got, _end in found:
+                if got.strip() != want:
+                    bad.append("%s 的 #%s 写成 %s，真源是 %s" % (rel, i, got.strip(), want))
+    return bad
+
+
 def _value(stats, key, kind):
     if kind == "pair":
         return [thousands(stats["words"]), str(stats["audio"])]
@@ -67,9 +120,13 @@ def _value(stats, key, kind):
 def sync():
     stats = load()
     changed = []
-    for rel in sorted({x[0] for x in SLOTS}):
-        path = os.path.join(ROOT, *rel.split("/"))
-        text = io.open(path, encoding="utf-8", newline="").read()
+    files = sorted({x[0] for x in SLOTS} | set(SPAN_FILES))
+    texts = {}
+    for rel in files:
+        texts[rel] = io.open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8", newline="").read()
+    span_changed = set(sync_spans(texts, stats))
+    for rel in files:
+        text = texts[rel]
         new = text
         for f, shape, pattern, key, kind in SLOTS:
             if f != rel:
@@ -86,8 +143,11 @@ def sync():
                 else:
                     new = re.sub(pattern, lambda m: m.group(1) + want + m.group(3), new)
         if new != text:
-            io.open(path, "w", encoding="utf-8", newline="").write(new)
+            io.open(os.path.join(ROOT, *rel.split("/")), "w", encoding="utf-8", newline="").write(new)
             changed.append(rel)
+    for rel in sorted(span_changed - set(changed)):
+        io.open(os.path.join(ROOT, *rel.split("/")), "w", encoding="utf-8", newline="").write(texts[rel])
+        changed.append(rel)
     return changed
 
 
@@ -127,6 +187,12 @@ def verify_pages():
             bad.append("缺少文件 %s" % rel)
             continue
         bad += _mismatches(io.open(path, encoding="utf-8").read(), rel, stats)
+    texts = {}
+    for rel in SPAN_FILES:
+        path = os.path.join(ROOT, *rel.split("/"))
+        if os.path.exists(path):
+            texts[rel] = io.open(path, encoding="utf-8").read()
+    bad += verify_spans(texts, stats)
     return bad
 
 
