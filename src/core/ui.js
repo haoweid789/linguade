@@ -582,10 +582,25 @@
       S().cfg.theme = dark ? "dark" : "light";
       LD.Store.save();
     };
+    /* 手动同步：顶栏常驻按钮 + 侧栏按钮共用（拉取→字段级合并→推送，双向安全）。
+       顶栏按钮在所有断点可见（手机侧栏收成抽屉时也能同步），并显示上次同步时间。 */
     const syncBtn = document.getElementById("syncBtn");
-    if (syncBtn) syncBtn.onclick = () => {
+    const syncTopBtn = document.getElementById("syncTopBtn");
+    const syncBtns = [syncBtn, syncTopBtn].filter(Boolean);
+    const paintSyncHint = () => {
+      let at = 0;
+      try { at = +(localStorage.getItem("lingguang.lastSyncAt") || 0); } catch (e) { }
+      const label = at ? `同步到学习云（上次：${new Date(at).toLocaleString("zh-CN")}）` : "同步到学习云（尚未同步）";
+      if (syncTopBtn) {
+        syncTopBtn.title = label;
+        syncTopBtn.setAttribute("aria-label", label);
+        syncTopBtn.classList.toggle("sync-attn", !at);
+      }
+      if (syncBtn) syncBtn.title = at ? `上次同步：${new Date(at).toLocaleString("zh-CN")}` : "尚未云端同步";
+    };
+    const manualSync = () => {
       if (!LD.Backend || !LD.Backend.ready()) { toast("当前离线模式，未连到后端", "err"); return; }
-      syncBtn.disabled = true;
+      syncBtns.forEach(b => { b.disabled = true; b.classList.add("is-syncing"); b.setAttribute("aria-busy", "true"); });
       /* 同步已改为「先拉云端 → 字段级合并 → 推并集」：不再整档覆盖，也不需要冲突确认。
          手动点按属于明确意图，force 始终推送（启动自动合并才按增量省流量）。 */
       LD.Store.sync({ force: true }).then(r => {
@@ -593,8 +608,14 @@
         toast(`已同步：合并云端记录（新增 ${m.added} 条 · 更新 ${m.updated} 条）`, "ok");
         if (m.added || m.updated) setTimeout(() => location.reload(), 700);
       }).catch(e => toast("同步失败：" + netErr(e), "err"))
-        .finally(() => { syncBtn.disabled = false; });
+        .finally(() => {
+          syncBtns.forEach(b => { b.disabled = false; b.classList.remove("is-syncing"); b.removeAttribute("aria-busy"); });
+          paintSyncHint();
+        });
     };
+    syncBtns.forEach(b => { b.onclick = manualSync; });
+    document.addEventListener("lingguang:synced", paintSyncHint);
+    paintSyncHint();
 
     document.addEventListener("keydown", e => {
       if (/^(TEXTAREA|INPUT|SELECT|BUTTON|A)$/.test(e.target.tagName) || e.target.isContentEditable) return;

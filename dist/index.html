@@ -810,6 +810,11 @@ table.tbl tr:hover td{background:var(--panel-2)}
 @media(max-width:480px){
   .level-chip{display:none}
 }
+@media(max-width:430px){
+  /* 窄屏优先保住顶栏操作按钮（同步/主题/设置）：隐藏品牌文字，仅留 Logo */
+  .brand-text{display:none}
+  .topbar-right{gap:4px}
+}
 @media(max-width:420px){
   .streak-chip{padding:4px 7px}
 }
@@ -941,6 +946,11 @@ body{font-family:var(--font-ui)}
 .streak-chip .flame{display:inline-grid;place-items:center}
 .streak-chip .flame .ico{width:13px;height:13px}
 #syncBtn .ico{width:14px;height:14px;margin-right:2px}
+/* 顶栏手动同步：同步中图标旋转；从未同步时右上角提醒点 */
+@keyframes ld-spin{to{transform:rotate(360deg)}}
+.icon-btn.is-syncing .ico{animation:ld-spin .9s linear infinite}
+#syncTopBtn{position:relative}
+#syncTopBtn.sync-attn::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--panel)}
 .btn .ico,.btn-sm .ico{width:15px;height:15px;vertical-align:-2px}
 .fin-ico{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--panel-2);border:1px solid var(--line);color:var(--ok);margin:0 auto 6px}
 .fin-ico .ico{width:22px;height:22px}
@@ -1236,6 +1246,7 @@ body.learn-sheet-open{overflow:hidden}
         <span data-page-node-id="jkH5Woadi8kQB8y0ey1aDR" class="flame"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></span><span data-page-node-id="1oNi9NpPH5rtfewVquJgG4" id="streakVal"><!--pnid:n5P6DMrGcWcG7hpWOyYJKZ-->0</span><!--pnid:5aayb5iqKZ7KcJ4kjxyrwD--> 天
       </div>
       <div data-page-node-id="bxYejum2DWrCvPnTpWhvF9" class="level-chip" id="levelChip" title="当前目标等级"><!--pnid:CVxnv5jrZgPsU4tPs1SE7i-->目标 TestDaF</div>
+      <button class="icon-btn" id="syncTopBtn" title="同步到学习云" aria-label="同步到学习云"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
       <button data-page-node-id="mzNehi1RZ9bcZuDkhQSZLJ" class="icon-btn" id="themeBtn" title="切换主题" aria-label="切换浅色或深色主题"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
       <button data-page-node-id="cOB0NFFPHbihhGJtK4uLWi" class="icon-btn" id="settingsBtn" title="设置" aria-label="打开设置"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </div>
@@ -14574,10 +14585,25 @@ window.LD_PATH = [
       S().cfg.theme = dark ? "dark" : "light";
       LD.Store.save();
     };
+    /* 手动同步：顶栏常驻按钮 + 侧栏按钮共用（拉取→字段级合并→推送，双向安全）。
+       顶栏按钮在所有断点可见（手机侧栏收成抽屉时也能同步），并显示上次同步时间。 */
     const syncBtn = document.getElementById("syncBtn");
-    if (syncBtn) syncBtn.onclick = () => {
+    const syncTopBtn = document.getElementById("syncTopBtn");
+    const syncBtns = [syncBtn, syncTopBtn].filter(Boolean);
+    const paintSyncHint = () => {
+      let at = 0;
+      try { at = +(localStorage.getItem("lingguang.lastSyncAt") || 0); } catch (e) { }
+      const label = at ? `同步到学习云（上次：${new Date(at).toLocaleString("zh-CN")}）` : "同步到学习云（尚未同步）";
+      if (syncTopBtn) {
+        syncTopBtn.title = label;
+        syncTopBtn.setAttribute("aria-label", label);
+        syncTopBtn.classList.toggle("sync-attn", !at);
+      }
+      if (syncBtn) syncBtn.title = at ? `上次同步：${new Date(at).toLocaleString("zh-CN")}` : "尚未云端同步";
+    };
+    const manualSync = () => {
       if (!LD.Backend || !LD.Backend.ready()) { toast("当前离线模式，未连到后端", "err"); return; }
-      syncBtn.disabled = true;
+      syncBtns.forEach(b => { b.disabled = true; b.classList.add("is-syncing"); b.setAttribute("aria-busy", "true"); });
       /* 同步已改为「先拉云端 → 字段级合并 → 推并集」：不再整档覆盖，也不需要冲突确认。
          手动点按属于明确意图，force 始终推送（启动自动合并才按增量省流量）。 */
       LD.Store.sync({ force: true }).then(r => {
@@ -14585,8 +14611,14 @@ window.LD_PATH = [
         toast(`已同步：合并云端记录（新增 ${m.added} 条 · 更新 ${m.updated} 条）`, "ok");
         if (m.added || m.updated) setTimeout(() => location.reload(), 700);
       }).catch(e => toast("同步失败：" + netErr(e), "err"))
-        .finally(() => { syncBtn.disabled = false; });
+        .finally(() => {
+          syncBtns.forEach(b => { b.disabled = false; b.classList.remove("is-syncing"); b.removeAttribute("aria-busy"); });
+          paintSyncHint();
+        });
     };
+    syncBtns.forEach(b => { b.onclick = manualSync; });
+    document.addEventListener("lingguang:synced", paintSyncHint);
+    paintSyncHint();
 
     document.addEventListener("keydown", e => {
       if (/^(TEXTAREA|INPUT|SELECT|BUTTON|A)$/.test(e.target.tagName) || e.target.isContentEditable) return;

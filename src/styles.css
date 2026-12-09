@@ -797,6 +797,11 @@ table.tbl tr:hover td{background:var(--panel-2)}
 @media(max-width:480px){
   .level-chip{display:none}
 }
+@media(max-width:430px){
+  /* 窄屏优先保住顶栏操作按钮（同步/主题/设置）：隐藏品牌文字，仅留 Logo */
+  .brand-text{display:none}
+  .topbar-right{gap:4px}
+}
 @media(max-width:420px){
   .streak-chip{padding:4px 7px}
 }
@@ -928,6 +933,11 @@ body{font-family:var(--font-ui)}
 .streak-chip .flame{display:inline-grid;place-items:center}
 .streak-chip .flame .ico{width:13px;height:13px}
 #syncBtn .ico{width:14px;height:14px;margin-right:2px}
+/* 顶栏手动同步：同步中图标旋转；从未同步时右上角提醒点 */
+@keyframes ld-spin{to{transform:rotate(360deg)}}
+.icon-btn.is-syncing .ico{animation:ld-spin .9s linear infinite}
+#syncTopBtn{position:relative}
+#syncTopBtn.sync-attn::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--panel)}
 .btn .ico,.btn-sm .ico{width:15px;height:15px;vertical-align:-2px}
 .fin-ico{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--panel-2);border:1px solid var(--line);color:var(--ok);margin:0 auto 6px}
 .fin-ico .ico{width:22px;height:22px}
