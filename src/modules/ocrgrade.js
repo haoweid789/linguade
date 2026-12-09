@@ -187,8 +187,8 @@
     const wait = ocrWaitOverlay();
     window.LD.LLM.ocrGrade(imageDataUrl, mode, { level: S().profile.level })
       .then(r => { lastResult = r; wait.success(); paintResult(host, ctx, r, false); })
-      .catch(err => {
-        const aborted = /abort|timeout|Timeout/i.test(String(err && err.message || err));
+      .catch(ex => {
+        const aborted = /abort|timeout|Timeout/i.test(String(ex && ex.message || ex));
         wait.fail(aborted ? "等待超时（180 秒），请稍后重试或换一张更清晰的图片" : "识别失败：请检查网络或识别通道后重试");
         out.innerHTML = `<div class="card card-pad" style="background:var(--danger-soft)">${aborted ? "识别等待超时（180 秒）" : "批改没有完成"}：请检查识别通道配置或稍后重试；也可以按下方校正后的文本重新批改。</div>`;
       })

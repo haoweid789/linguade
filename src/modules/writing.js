@@ -117,9 +117,17 @@
       const visionLabel = (window.LD.Backend && LD.Backend.visionLabel)
         ? LD.Backend.visionLabel()
         : (window.LD.LLM.ready() ? "浏览器直连视觉模型已就绪" : "未配置识别通道");
+      /* 语义批改状态：后端（管理员统一配置）优先，其次浏览器直连本地配置 */
+      const beLlm = (window.LD.Backend && window.LD.Backend.llmReady) ? window.LD.Backend.llmReady() : null;
+      const backendUp = !!(window.LD.Backend && window.LD.Backend.ready && window.LD.Backend.ready());
+      const semanticOn = window.LD.LLM.ready() || beLlm === true || (beLlm === null && backendUp);
+      /* 直连配置入口仅管理员可用：后端部署下学员由管理员统一配置的通道提供服务；
+         离线/单文件（无登录态）仍允许本机单一用户自行配置 */
+      const authMe = (window.LD.Auth && window.LD.Auth.me) ? window.LD.Auth.me() : null;
+      const canLocalCfg = !authMe || !!(window.LD.Auth && window.LD.Auth.isAdmin && window.LD.Auth.isAdmin());
       host.innerHTML = `
         <div class="page-head"><h1>写作批改</h1>
-          <p>参照 Telc / TestDaF 写作维度提供练习反馈；本地规则或大模型评价均为参考分，不代表官方考试成绩。${window.LD.LLM.ready() ? ' <span class="tag tag-ok">语义批改已启用</span>' : ' <span class="tag">本地规则反馈</span>'}</p></div>
+          <p>参照 Telc / TestDaF 写作维度提供练习反馈；本地规则或大模型评价均为参考分，不代表官方考试成绩。${semanticOn ? ' <span class="tag tag-ok">语义批改已启用</span>' : ' <span class="tag">本地规则反馈</span>'}</p></div>
         ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("writing")) : ""}
         <div class="grid" style="grid-template-columns:1fr 300px">
           <div class="card card-pad">
@@ -137,7 +145,7 @@
               <div aria-hidden="true" style="width:42px;height:42px;border-radius:10px;background:var(--panel);display:grid;place-items:center;color:var(--brand);flex-shrink:0">${window.LD.icon("camera")}</div>
               <div style="flex:1;min-width:220px">
                 <div style="font-weight:600;font-size:14px;line-height:1.5">手写作文？拍照或上传图片，自动识别成文字</div>
-                <div class="hint" id="wImgState" role="status" aria-live="polite" style="margin:3px 0 0;font-size:12.5px">支持手写 / 打印照片；识别后先校对再提交。识别通道：${esc(visionLabel)}${/未配置/.test(visionLabel) ? ' · <button type="button" class="inline-link" id="wVisionCfg">去配置</button>' : ""}</div>
+                <div class="hint" id="wImgState" role="status" aria-live="polite" style="margin:3px 0 0;font-size:12.5px">支持手写 / 打印照片；识别后先校对再提交。识别通道：${esc(visionLabel)}${/未配置/.test(visionLabel) && canLocalCfg ? ' · <button type="button" class="inline-link" id="wVisionCfg">去配置</button>' : ""}</div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
                 <button class="btn btn-primary" id="wImg" type="button">拍照 / 上传图片</button>
@@ -151,7 +159,7 @@
               <button class="btn btn-primary" id="wSubmit">提交批改</button>
               <button class="btn" id="wSample">查看范文</button>
               <button class="btn" id="wHumanSample" type="button">真人评分样本</button>
-              <button class="btn" id="wAiCfg" title="配置直连大模型 API Key，启用语义级批改">${window.LD.LLM.ready() ? "语义批改已启用 ⚙" : "配置语义批改 ⚙"}</button>
+              ${canLocalCfg ? `<button class="btn" id="wAiCfg" title="配置直连大模型 API Key，启用语义级批改">${window.LD.LLM.ready() ? "语义批改已启用 ⚙" : "配置语义批改 ⚙"}</button>` : ""}
               <button class="btn" id="wClear">清空</button>
               <span style="margin-left:auto;font-size:12.5px;color:var(--text-3)" id="wCount">0 词</span>
             </div>
@@ -408,6 +416,26 @@
     if (statusEl) statusEl.textContent = value.trim() ? `草稿已保存到本机 · ${new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })}` : "草稿自动保存到本机";
   }
 
+  /* 语义批改提示词：与后端 /api/ai/writing/grade 用同一套，保证两条通道同口径 */
+  function buildGradeMessages(task, text) {
+    const sys = `你是 Telc/TestDaF 德语写作阅卷专家，做语义级批改（不是关键词计数）。严格按 JSON 输出，不要输出其它内容：
+{
+ "pointVerdicts":[{"point":"要点原文","verdict":"done|partial|missing","evidence":"支撑该判定的德语原句(没有则空)","reason":"中文理由(为何判定 done/partial/missing)"}],
+ "sentenceNotes":[{"sentence":"问题句原文","note":"中文语义/地道性/搭配/时态批注","better":"更地道的德语表达(可选)"}],
+ "argument":{"depth":"论证深度中文评","evidence":"例证是否相关中文评","logic":"逻辑是否连贯中文评"},
+ "cefr":"A1|A2|B1|B2|C1|C2","cefrReason":"中文：为何是这个语义等级",
+ "strengths":["中文短语"],"advice":["中文建议"],"rewrite":"针对最弱段落的德语改写示范"
+}
+要求：pointVerdicts 必须覆盖题目给出的每个评分要点；只判断语义是否完成，不要因出现某个词就判 done；否定/跑题/自相矛盾要判 partial 或 missing。`;
+    const body = `题目：${task.title}\n要求：${task.prompt}\n评分要点：${task.points.join("、")}\n\n学生作文：\n${text}`;
+    return [{ role: "system", content: sys }, { role: "user", content: body }];
+  }
+  /* 浏览器直连语义批改：返回解析后的语义 JSON（解析失败返回 null，由调用方回落本地规则） */
+  function directSemantic(task, text) {
+    return window.LD.LLM.chat(buildGradeMessages(task, text), { temperature: 0.3 })
+      .then(t => window.LD.LLM.safeJSON(t));
+  }
+
   function submit(host, ctx, button) {
     if (submitState !== "idle" || !button || !host.isConnected || !host.contains(button)) return;
     const token = ++submitToken;
@@ -423,27 +451,23 @@
     const complete = () => { submitState = "done"; button.disabled = false; };
     out.innerHTML = `<div class="hint">正在批改……</div>`;
     const local = localEvaluate(text, task);
-    if (!window.LD.LLM.ready()) {
+    const directReady = !!(window.LD.LLM && window.LD.LLM.ready && window.LD.LLM.ready());
+    const backendGrade = !!(window.LD.Backend && window.LD.Backend.ready && window.LD.Backend.ready() && window.LD.Backend.gradeWriting);
+    if (!directReady && !backendGrade) {
       out.innerHTML = reportHTML(local, text);
       bindReport(out, host, text);
       complete();
       return;
     }
-    const sys = `你是 Telc/TestDaF 德语写作阅卷专家，做语义级批改（不是关键词计数）。严格按 JSON 输出，不要输出其它内容：
-{
- "pointVerdicts":[{"point":"要点原文","verdict":"done|partial|missing","evidence":"支撑该判定的德语原句(没有则空)","reason":"中文理由(为何判定 done/partial/missing)"}],
- "sentenceNotes":[{"sentence":"问题句原文","note":"中文语义/地道性/搭配/时态批注","better":"更地道的德语表达(可选)"}],
- "argument":{"depth":"论证深度中文评","evidence":"例证是否相关中文评","logic":"逻辑是否连贯中文评"},
- "cefr":"A1|A2|B1|B2|C1|C2","cefrReason":"中文：为何是这个语义等级",
- "strengths":["中文短语"],"advice":["中文建议"],"rewrite":"针对最弱段落的德语改写示范"
-}
-要求：pointVerdicts 必须覆盖题目给出的每个评分要点；只判断语义是否完成，不要因出现某个词就判 done；否定/跑题/自相矛盾要判 partial 或 missing。`;
-    const body = `题目：${task.title}\n要求：${task.prompt}\n评分要点：${task.points.join("、")}\n\n学生作文：\n${text}`;
-    window.LD.LLM.chat([{ role: "system", content: sys }, { role: "user", content: body }], { temperature: 0.3 })
-      .then(t => {
+    /* 通道优先级：管理员服务端配置（后端）→ 浏览器直连本地配置 → 失败回落本地规则 */
+    const gradePromise = backendGrade
+      ? window.LD.Backend.gradeWriting(task, text)
+          .catch(() => directReady ? directSemantic(task, text) : Promise.resolve(null))
+      : directSemantic(task, text);
+    gradePromise
+      .then(j => {
         if (!current()) return;
-        const j = window.LD.LLM.safeJSON(t);
-        if (!j || typeof j !== "object") throw new Error("解析失败");
+        if (!j || typeof j !== "object") throw new Error("无可用语义结果");
         const normalized = normalizeModelReport(j, local);
         lastReport = normalized;
         out.innerHTML = reportHTML(normalized, text);

@@ -43,6 +43,14 @@ class InterviewEvalReq(BaseModel):
     items: list[dict]  # [{q, a}]
 
 
+class WritingGradeReq(BaseModel):
+    """写作语义批改（管理员在服务端统一配置模型，学员调用时无需自带 Key）"""
+    task_title: str = Field(max_length=200, default="")
+    task_prompt: str = Field(max_length=4000, default="")
+    points: list[str] = []
+    text: str = Field(min_length=1, max_length=6000)
+
+
 class PhonemeAssessReq(BaseModel):
     """音素级发音评估（3.7.0 可选通道）：默认 rule，配好后走 acoustic"""
     open_id: str = Field(min_length=6, max_length=64)

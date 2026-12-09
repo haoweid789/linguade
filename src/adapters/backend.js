@@ -64,6 +64,9 @@
   /* 语音转写通道：true/false 来自后端 health 的 asr；null = 尚未探测，不下结论。
      旧行为只看后端可达就报「Whisper 已就绪」，未配置 ASR 时会误导用户。 */
   const asrState = () => (caps ? !!caps.asr : null);
+  /* 后端文本大模型是否可用（写作语义批改走这里时以此为准）：true/false 来自 health；
+     null = 尚未探测，不下结论（调用方按乐观口径展示即可） */
+  const llmReady = () => (caps ? !!caps.llm : null);
   const visionState = () => {
     if (caps) {
       if (caps.ocrHuawei) return "huawei";
@@ -182,6 +185,21 @@
   /* 面试评估：四维评分 JSON */
   function interviewEvaluate(items) {
     return json("/api/ai/interview/evaluate", { open_id: oid(), items }, 45000);
+  }
+
+  /* 写作语义批改：返回与直连一致的语义 JSON（pointVerdicts/sentenceNotes/argument/cefr/...）。
+     未配置后端大模型时后端回 501，调用方据此回落直连或本地规则。 */
+  function gradeWriting(task, text) {
+    return json("/api/ai/writing/grade", {
+      open_id: oid(),
+      task_title: (task && task.title) || "",
+      task_prompt: (task && task.prompt) || "",
+      points: (task && task.points) || [],
+      text: text
+    }, 60000).then(j => {
+      if (!j || typeof j !== "object") throw new Error("响应格式异常");
+      return j;
+    });
   }
 
   /* 语音转写：multipart 上传，返回 { text, confidence } */
@@ -311,5 +329,5 @@
     } catch (e) { return null; }
   }
 
-  LD.Backend = { ready, base, health, healthState, asrState, visionState, visionLabel, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
+  LD.Backend = { ready, base, health, healthState, asrState, llmReady, visionState, visionLabel, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, gradeWriting, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
 })();

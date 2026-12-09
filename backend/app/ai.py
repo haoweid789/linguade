@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from . import cache, llm, asr
 from .config import settings
-from .schemas import ChatTurn, CorrectReq, InterviewEvalReq, TranslateReq
+from .schemas import ChatTurn, CorrectReq, InterviewEvalReq, TranslateReq, WritingGradeReq
 from .errors import http_detail, public_detail
 from .quotas import ai_quota_guard
 
@@ -17,6 +17,21 @@ router = APIRouter(prefix="/api/ai", tags=["ai"], dependencies=[Depends(ai_quota
 
 # 语音上传上限（2026-11-18）：前端最长录音约 30 秒，20 MB 足够留余量
 MAX_AUDIO_BYTES = 20 * 1024 * 1024
+
+# 写作语义批改系统提示词：与前端 src/modules/writing.js 的直连提示词保持一致，
+# 保证「管理员服务端配置」与「浏览器直连」两条通道返回同一结构、同一判分口径。
+WRITING_SYS_PROMPT = (
+    "你是 Telc/TestDaF 德语写作阅卷专家，做语义级批改（不是关键词计数）。严格按 JSON 输出，不要输出其它内容：\n"
+    "{\n"
+    ' "pointVerdicts":[{"point":"要点原文","verdict":"done|partial|missing","evidence":"支撑该判定的德语原句(没有则空)","reason":"中文理由(为何判定 done/partial/missing)"}],\n'
+    ' "sentenceNotes":[{"sentence":"问题句原文","note":"中文语义/地道性/搭配/时态批注","better":"更地道的德语表达(可选)"}],\n'
+    ' "argument":{"depth":"论证深度中文评","evidence":"例证是否相关中文评","logic":"逻辑是否连贯中文评"},\n'
+    ' "cefr":"A1|A2|B1|B2|C1|C2","cefrReason":"中文：为何是这个语义等级",\n'
+    ' "strengths":["中文短语"],"advice":["中文建议"],"rewrite":"针对最弱段落的德语改写示范"\n'
+    "}\n"
+    "要求：pointVerdicts 必须覆盖题目给出的每个评分要点；只判断语义是否完成，不要因出现某个词就判 done；"
+    "否定/跑题/自相矛盾要判 partial 或 missing。"
+)
 
 
 @router.post("/ping")
@@ -145,6 +160,36 @@ async def interview_evaluate(req: InterviewEvalReq):
         return parsed if isinstance(parsed, dict) else {"total": 0}
     except Exception as e:
         raise HTTPException(*http_detail(e, "面试评估失败", 502))
+
+
+@router.post("/writing/grade")
+async def writing_grade(req: WritingGradeReq):
+    """写作语义批改：用管理员在服务端配置的文本大模型统一出语义判定/批注/论证/CEFR。
+
+    与前端直连同一套提示词与返回结构；分数仍由前端本地上限兜底。
+    无模型时 501，由前端回落浏览器直连或本地规则。
+    """
+    if not settings.llm_base_url:
+        raise HTTPException(501, "后端未配置大模型，请使用本地规则评分或直连大模型")
+    key = "wg:" + hashlib.sha1(
+        (req.task_title + "|" + "、".join(req.points) + "|" + req.text).encode()).hexdigest()[:16]
+    hit = await cache.get(key)
+    if hit is not None:
+        return hit
+    body = ("题目：%s\n要求：%s\n评分要点：%s\n\n学生作文：\n%s"
+            % (req.task_title, req.task_prompt, "、".join(req.points), req.text))
+    try:
+        txt = await llm.chat(
+            [{"role": "system", "content": WRITING_SYS_PROMPT},
+             {"role": "user", "content": body}], temperature=0.3,
+            cache_key=None)
+        parsed = _safe_json(txt)
+        if not isinstance(parsed, dict):
+            raise RuntimeError("模型未返回可解析的 JSON")
+        await cache.set(key, parsed, 3600)
+        return parsed
+    except Exception as e:
+        raise HTTPException(*http_detail(e, "写作语义评分失败", 502))
 
 
 def _safe_json(txt: str):
