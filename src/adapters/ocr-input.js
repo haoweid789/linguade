@@ -39,6 +39,7 @@
       document.body.appendChild(input);
 
       const done = v => { try { input.remove(); } catch (e) { } resolve(v); };
+      const emit = t => { try { if (typeof opts.onStatus === "function") opts.onStatus(t); } catch (e) { } };
 
       /* 先确认有没有识别通道再让用户选图：明确「没有」时选完图必然失败，
          不如在入口就说清楚要配什么。state 为 unknown（后端已配置但没探出能力）时放行，
@@ -46,21 +47,27 @@
       const state = (LD.Backend && LD.Backend.visionState) ? LD.Backend.visionState()
         : (LD.LLM && LD.LLM.ready && LD.LLM.ready() ? "direct" : "unknown");
       if (state === "off") {
+        emit("未配置识别通道，无法识别");
         if (LD.UI) {
           LD.UI.toast("未配置识别通道：请在 设置 → 视觉模型（本机直连）填写 API 地址与 Key，或由管理员在管理端配置视觉模型", "err");
         }
         return done(null);
       }
 
+      /* 用户取消选图（现代浏览器会触发 cancel）：清掉过程态，避免大字状态条卡住 */
+      input.addEventListener("cancel", () => { emit(""); done(null); });
+
       input.onchange = () => {
         const file = input.files && input.files[0];
-        if (!file) return done(null);
+        if (!file) { emit(""); return done(null); }
         if (!/^image\//.test(file.type)) {
+          emit("");
           if (LD.UI) LD.UI.toast("请选择图片文件", "err");
           return done(null);
         }
         const reader = new FileReader();
         reader.onload = () => {
+          emit("正在识别图片……");
           if (LD.UI) LD.UI.toast("正在识别图片……", "info");
           compress(reader.result)
             .then(url => LD.LLM.ocrGrade(url, opts.mode || "grammar", {
@@ -68,6 +75,7 @@
               hint: opts.hint || ""
             }))
             .then(r => {
+              emit("");
               if (!r || r.ok === false) {
                 if (LD.UI) LD.UI.toast((r && r.message) || "识别失败", "err");
                 return done(null);
@@ -75,6 +83,7 @@
               done(r);
             })
             .catch(e => {
+              emit("");
               if (LD.UI) LD.UI.toast("识别失败：" + e.message, "err");
               done(null);
             });

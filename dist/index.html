@@ -17083,6 +17083,7 @@ window.LD_PATH = [
       document.body.appendChild(input);
 
       const done = v => { try { input.remove(); } catch (e) { } resolve(v); };
+      const emit = t => { try { if (typeof opts.onStatus === "function") opts.onStatus(t); } catch (e) { } };
 
       /* 先确认有没有识别通道再让用户选图：明确「没有」时选完图必然失败，
          不如在入口就说清楚要配什么。state 为 unknown（后端已配置但没探出能力）时放行，
@@ -17090,21 +17091,27 @@ window.LD_PATH = [
       const state = (LD.Backend && LD.Backend.visionState) ? LD.Backend.visionState()
         : (LD.LLM && LD.LLM.ready && LD.LLM.ready() ? "direct" : "unknown");
       if (state === "off") {
+        emit("未配置识别通道，无法识别");
         if (LD.UI) {
           LD.UI.toast("未配置识别通道：请在 设置 → 视觉模型（本机直连）填写 API 地址与 Key，或由管理员在管理端配置视觉模型", "err");
         }
         return done(null);
       }
 
+      /* 用户取消选图（现代浏览器会触发 cancel）：清掉过程态，避免大字状态条卡住 */
+      input.addEventListener("cancel", () => { emit(""); done(null); });
+
       input.onchange = () => {
         const file = input.files && input.files[0];
-        if (!file) return done(null);
+        if (!file) { emit(""); return done(null); }
         if (!/^image\//.test(file.type)) {
+          emit("");
           if (LD.UI) LD.UI.toast("请选择图片文件", "err");
           return done(null);
         }
         const reader = new FileReader();
         reader.onload = () => {
+          emit("正在识别图片……");
           if (LD.UI) LD.UI.toast("正在识别图片……", "info");
           compress(reader.result)
             .then(url => LD.LLM.ocrGrade(url, opts.mode || "grammar", {
@@ -17112,6 +17119,7 @@ window.LD_PATH = [
               hint: opts.hint || ""
             }))
             .then(r => {
+              emit("");
               if (!r || r.ok === false) {
                 if (LD.UI) LD.UI.toast((r && r.message) || "识别失败", "err");
                 return done(null);
@@ -17119,6 +17127,7 @@ window.LD_PATH = [
               done(r);
             })
             .catch(e => {
+              emit("");
               if (LD.UI) LD.UI.toast("识别失败：" + e.message, "err");
               done(null);
             });
@@ -22939,6 +22948,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
                 <button class="btn btn-primary" id="wImg" type="button">拍照 / 上传图片</button>
                 <button class="btn" id="wOcrPage" type="button" title="打开拍照批改页，查看逐条修改与批注">打开拍照批改</button>
               </div>
+              <div id="wImgBig" role="status" aria-live="assertive" hidden
+                style="flex-basis:100%;text-align:center;font-size:18px;font-weight:700;line-height:1.6;color:var(--brand);background:var(--brand-soft);border:1px dashed var(--brand);border-radius:10px;padding:10px 14px"></div>
               <div id="wImgChoice" style="flex-basis:100%;display:none"></div>
             </div>
             <textarea id="wIn" style="margin-top:12px;min-height:230px;font-family:inherit;line-height:1.8"
@@ -23100,12 +23111,19 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
          识别失败不动原文。识别结果卡提供「查看完整识别与批改」直达拍照批改。 */
       const wImg = host.querySelector("#wImg");
       const imgState = host.querySelector("#wImgState");
+      const imgBig = host.querySelector("#wImgBig");
+      /* 居中的大字状态条：选图/识别/完成等过程态用大字展示，证明通道在工作；小字 imgState 只留通道说明 */
+      const setImgBig = text => {
+        if (!imgBig) return;
+        if (text) { imgBig.textContent = text; imgBig.hidden = false; }
+        else { imgBig.textContent = ""; imgBig.hidden = true; }
+      };
       const choiceBox = host.querySelector("#wImgChoice");
       const applyTranscript = (r, how) => {
         const transcript = String(r.transcript || "").trim();
         const existing = input.value.trim();
         if (!transcript) {
-          if (imgState) imgState.textContent = "识别结果里没有可用文字：请换一张更清晰的照片，或手动输入。正文未改动。";
+          setImgBig("没有识别到可用文字 · 请换一张更清晰的照片或手动输入");
           toast("没有识别到可用文字，正文未改动", "err");
           return;
         }
@@ -23120,18 +23138,22 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           if (detail) detail.onclick = () => ctx.go("ocrgrade", { ocrResult: r });
         }
         const wc = transcript.split(/\s+/).filter(Boolean).length;
-        if (imgState) imgState.textContent = `已识别 ${wc} 词，已${how === "append" ? "追加到正文末尾" : "替换正文"}；请校对后点「提交批改」。`;
+        setImgBig(`识别成功 · 已${how === "append" ? "追加" : "填入"} ${wc} 词到正文，请校对后提交`);
         toast("已识别转录，请校对后点「提交批改」", "ok");
       };
       if (wImg) wImg.onclick = () => {
         if (!window.LD.OCRUI) { toast("图片导入工具未加载", "err"); return; }
         if (choiceBox) { choiceBox.style.display = "none"; choiceBox.innerHTML = ""; }
-        if (imgState) imgState.textContent = "正在打开图片选择……";
-        window.LD.OCRUI.pick({ mode: "essay", hint: curTask.title }).then(r => {
+        setImgBig("正在打开图片选择……");
+        const live = () => render === renderToken && host.isConnected;
+        window.LD.OCRUI.pick({
+          mode: "essay", hint: curTask.title,
+          onStatus: t => { if (live()) setImgBig(t); }
+        }).then(r => {
           /* 识别期间用户已切走：结果丢弃，不写回已卸载的页面 */
-          if (render !== renderToken || !host.isConnected) return;
+          if (!live()) return;
           if (!r) {
-            if (imgState) imgState.textContent = `未完成识别，正文保持不变。识别通道：${visionLabel}`;
+            setImgBig("未完成识别 · 正文保持不变，可重试或手动输入");
             return;
           }
           const existing = input.value.trim();
@@ -23150,7 +23172,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
             const how = b.dataset.imgAct;
             choiceBox.style.display = "none"; choiceBox.innerHTML = "";
             if (how === "cancel") {
-              if (imgState) imgState.textContent = "已取消，正文未改动。";
+              setImgBig("已取消 · 正文未改动");
               return;
             }
             applyTranscript(r, how);
