@@ -164,7 +164,7 @@ async def grade(image_bytes: bytes, mime: str, mode: str = "grammar", meta: dict
         ]},
     ]
 
-    txt = await llm.chat(messages, temperature=0.2, channel="vision")
+    txt = await llm.chat(messages, temperature=0.2, channel="vision", timeout=170)
     parsed = _safe_json(txt)
     if not isinstance(parsed, dict):
         raise RuntimeError("模型未返回可解析的 JSON")

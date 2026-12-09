@@ -238,7 +238,7 @@
   /* 图像识别 + 批改：imageDataUrl 形如 data:image/jpeg;base64,...
    mode: grammar(语法纠错) | exercise(练习批改) | essay(写作批改) */
   function ocrGrade(imageDataUrl, mode, meta) {
-    const t = withTimeout(120000);
+    const t = withTimeout(180000);
     return fetch(imageDataUrl).then(r => r.blob()).then(blob => {
       const fd = new FormData();
       const ext = (blob.type.split("/")[1] || "png").replace("jpeg", "jpg");

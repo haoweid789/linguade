@@ -131,6 +131,43 @@
         <div class="hint" style="margin:0"><b>③ 由管理员配置</b>：管理员可在 设置 → <b>视觉模型（拍照批改 / 图片识别，本机直连）</b> 填 API 地址 + Key；普通学习者请联系管理员开通识别通道</div>
       </div>`;
 
+  /* 居中「正在识别」遮罩：显示已等待秒数；成功短暂提示后自动消失，失败保留关闭按钮 */
+  function ocrWaitOverlay() {
+    const wrap = document.createElement("div");
+    wrap.className = "ocr-wait";
+    wrap.innerHTML = '<div class="ocr-wait-card" role="status" aria-live="polite">' +
+      '<div class="ocr-spinner" aria-hidden="true"></div>' +
+      '<div class="ocr-wait-title">正在识别与批改…</div>' +
+      '<div class="ocr-wait-sub">已等待 <b>0</b> 秒 · 通常 5–30 秒，最多等待 180 秒</div></div>';
+    document.body.appendChild(wrap);
+    const strong = wrap.querySelector(".ocr-wait-sub b");
+    const t0 = Date.now();
+    const timer = setInterval(() => { if (strong) strong.textContent = String(Math.floor((Date.now() - t0) / 1000)); }, 500);
+    return {
+      success() {
+        clearInterval(timer);
+        const c = wrap.querySelector(".ocr-wait-card");
+        if (!c) return;
+        c.classList.add("ok");
+        c.querySelector(".ocr-wait-title").textContent = "识别成功";
+        c.querySelector(".ocr-wait-sub").textContent = "正在显示结果…";
+        setTimeout(() => wrap.remove(), 700);
+      },
+      fail(msg) {
+        clearInterval(timer);
+        const c = wrap.querySelector(".ocr-wait-card");
+        if (!c) return;
+        c.classList.add("bad");
+        c.querySelector(".ocr-wait-title").textContent = "识别失败";
+        c.querySelector(".ocr-wait-sub").textContent = msg || "请检查网络或识别通道后重试";
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.className = "btn btn-sm"; btn.textContent = "关闭";
+        btn.style.marginTop = "10px"; btn.onclick = () => wrap.remove();
+        c.appendChild(btn);
+      }
+    };
+  }
+
   function run(host, ctx) {
     if (!imageDataUrl) { toast("请先选择图片", "err"); return; }
     const out = host.querySelector("#ocrOut");
@@ -147,9 +184,14 @@
     }
     btn.disabled = true;
     out.innerHTML = `<div class="card card-pad"><div class="hint" style="margin:0">正在识别与批改……（视觉模型通常需要数秒）</div></div>`;
+    const wait = ocrWaitOverlay();
     window.LD.LLM.ocrGrade(imageDataUrl, mode, { level: S().profile.level })
-      .then(r => { lastResult = r; paintResult(host, ctx, r, false); })
-      .catch(() => { out.innerHTML = `<div class="card card-pad" style="background:var(--danger-soft)">批改没有完成：请检查识别通道配置或稍后重试；也可以按下方校正后的文本重新批改。</div>`; })
+      .then(r => { lastResult = r; wait.success(); paintResult(host, ctx, r, false); })
+      .catch(err => {
+        const aborted = /abort|timeout|Timeout/i.test(String(err && err.message || err));
+        wait.fail(aborted ? "等待超时（180 秒），请稍后重试或换一张更清晰的图片" : "识别失败：请检查网络或识别通道后重试");
+        out.innerHTML = `<div class="card card-pad" style="background:var(--danger-soft)">${aborted ? "识别等待超时（180 秒）" : "批改没有完成"}：请检查识别通道配置或稍后重试；也可以按下方校正后的文本重新批改。</div>`;
+      })
       .finally(() => { btn.disabled = false; });
   }
 

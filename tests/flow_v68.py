@@ -1759,7 +1759,7 @@ def test_python_dependency_locks_are_hashed_and_referenced():
 
 RELEASE_VERSION = "3.35.0"
 RELEASE_TEST_TOTAL = "595 passed"   # .venv/Scripts/python.exe -m pytest tests -q -o addopts=
-RELEASE_DIST_BYTES = "3413356"      # dist/index.html 实测字节数
+RELEASE_DIST_BYTES = "3416590"      # dist/index.html 实测字节数
 
 DESIGN_INTENT_MARKERS = [
     ("src/engine.js", "设计意图：队列预算"),

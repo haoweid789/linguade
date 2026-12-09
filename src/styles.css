@@ -1162,3 +1162,13 @@ body.learn-sheet-open{overflow:hidden}
 /* 窄屏顶栏：品牌名不换行，隐藏连续天数胶囊给品牌与图标让位（2026-12-08 审计） */
 .brand-text strong{white-space:nowrap}
 @media(max-width:430px){.streak-chip{display:none}}
+
+/* OCR 识别中遮罩（居中，显示等待秒数；成功/失败状态） */
+.ocr-wait{position:fixed;inset:0;z-index:320;display:grid;place-items:center;padding:20px;background:rgba(8,12,18,.48);backdrop-filter:blur(2px)}
+.ocr-wait-card{min-width:250px;max-width:min(88vw,360px);background:var(--panel);color:var(--text);border:1px solid var(--line-strong);border-radius:16px;padding:22px 26px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.ocr-spinner{width:42px;height:42px;margin:0 auto 12px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--brand);animation:ocrspin .9s linear infinite}
+.ocr-wait-card.ok .ocr-spinner{border-color:var(--ok);border-top-color:var(--ok);animation:none}
+.ocr-wait-card.bad .ocr-spinner{border-color:var(--danger);border-top-color:var(--danger);animation:none}
+@keyframes ocrspin{to{transform:rotate(360deg)}}
+.ocr-wait-title{font-weight:700;font-size:15px;margin-bottom:4px}
+.ocr-wait-sub{font-size:12.5px;color:var(--text-3);line-height:1.6}
