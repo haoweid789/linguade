@@ -3,7 +3,7 @@
 # 由 renew-cert.sh 的 deploy-hook 调用，也可手动执行。
 set -eu
 BASE=/opt/auto-deploy/lingguang
-DOMAIN=YOUR_SERVER_IP
+DOMAIN="${DOMAIN:-YOUR_SERVER_IP}"
 SRC=/var/lib/lego/certificates
 DST="$BASE/deploy/certs"
 

@@ -8,7 +8,7 @@ LEGO=/usr/local/bin/lego
 LOG=/var/log/lego-renew.log
 
 "$LEGO" run \
-  --accept-tos --email YOUR_EMAIL --path /var/lib/lego \
+  --accept-tos --email "${ACME_EMAIL:-YOUR_EMAIL}" --path /var/lib/lego \
   --domains "$DOMAIN" --domains "www.$DOMAIN" --renew-days 30 \
   --http --http.webroot "$BASE/deploy/webroot" \
   --deploy-hook "$BASE/deploy/install-domain-cert.sh" >>"$LOG" 2>&1
