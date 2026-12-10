@@ -56,10 +56,50 @@
   // sectionToken 标识一整节；controlToken 标识每一次实际渲染，防止保留的旧控件操作新题。
   let controlToken = 0;
 
+  /* ============ 草稿：离开不丢整卷 ============
+     离开路由 / 关页时把当前节与剩余时间存到本机；再进模考页可续考。
+     切走即暂停计时，回来按剩余时间继续。 */
+  const DRAFT_KEY = "lingguang.mockexam.draft";
+  const SECTION_STAGES = ["lesen", "hoeren", "schreiben", "sprechen"];
+  const isSectionStage = () => SECTION_STAGES.indexOf(stage) >= 0;
+
+  function readDraft() {
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+      if (!d || d.v !== 1 || !d.examId || SECTION_STAGES.indexOf(d.stage) < 0) return null;
+      if (!(d.remainMs > 0) || !(d.secIdx >= 0)) return null;
+      if (d.stage === "lesen" || d.stage === "hoeren") {
+        if (!Array.isArray(d.qs) || !d.qs.length || !(d.qi >= 0 && d.qi < d.qs.length)) return null;
+      }
+      return d;
+    } catch (e) { return null; }
+  }
+  function clearDraft() {
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* 忽略 */ }
+  }
+  function persistDraft() {
+    if (!isSectionStage()) return;
+    const d = {
+      v: 1, examId, secIdx, stage, qi, answers, writeText, speakDone,
+      writeTaskId: writeTask && writeTask.id,
+      remainMs: Math.max(0, deadline - Date.now()),
+      pct: (result && result.pct) || {}, savedAt: Date.now()
+    };
+    if (stage === "lesen" || stage === "hoeren") d.qs = qs;
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch (e) { /* 配额满时放弃草稿 */ }
+  }
+  /* 切去其他路由：保存当前节（计时暂停），回来时在模考页继续 */
+  window.addEventListener("ld:route", e => {
+    const r = e && e.detail && e.detail.route;
+    if (r && r !== "mockexam" && isSectionStage()) persistDraft();
+  });
+  window.addEventListener("beforeunload", () => { if (isSectionStage()) persistDraft(); });
+
   const Mod = {
     title: "TestDaF 全真模考",
     desc: "读听写说四节限时整卷 + TDN 估分报告",
     render(host, ctx) {
+      if (isSectionStage()) persistDraft();   // 同路由重进时也先落草稿
       stopTimer();
       sectionToken++;
       stage = "intro"; secIdx = 0; result = null; sectionFinishing = false;
@@ -108,6 +148,27 @@
     const hist = (S().mockexams || []).slice(0, 6);
     const secs = activeSections();
     const def = examDef(examId);
+    const draft = readDraft();
+    let draftHtml = "";
+    if (draft) {
+      const dSec = secs[draft.secIdx] || {};
+      const dExam = (examDef(draft.examId) || {}).name || draft.examId;
+      const left = Math.max(0, Math.round(draft.remainMs / 1000));
+      const saved = new Date(draft.savedAt || Date.now()).toLocaleString("zh-CN");
+      draftHtml = `<div class="card card-pad" style="margin-bottom:14px;border-color:var(--accent)">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between">
+          <div>
+            <b>上次模考未完成</b>
+            <div class="hint" style="margin:4px 0 0">${esc(dExam)} · 第 ${draft.secIdx + 1}/4 节${dSec.nm ? " · " + esc(dSec.nm) : ""} · 剩余 ${Math.floor(left / 60)} 分 ${left % 60} 秒 · 保存于 ${esc(saved)}</div>
+            <div class="hint" style="margin:2px 0 0">离开期间计时已暂停；继续后从剩余时间接着考。</div>
+          </div>
+          <div class="btn-row" style="margin:0">
+            <button class="btn btn-primary" id="mxResume">继续上次</button>
+            <button class="btn" id="mxDrop">放弃上次</button>
+          </div>
+        </div>
+      </div>`;
+    }
     host.innerHTML = `
       <div class="page-head"><h1>全真模考</h1>
         <p>四节限时整卷：阅读 → 听力 → 写作 → 口语。计时结束自动交卷，也可提前提交。</p></div>
@@ -123,6 +184,7 @@
           <span class="hint" id="mxExamNote" style="margin:0">${examId === "TESTDAF" ? "默认口径：TDN 启发式估分，非官方成绩。" : "题型对标原创题；按百分制估分，非官方真题与成绩。"}</span>
         </div>
       </div>
+      ${draftHtml}
       <div class="card mx-brief" style="margin-bottom:14px">
         <div class="mx-sections">
           ${secs.map(s => `<div class="mx-section"><span class="mx-ic" aria-hidden="true">${window.LD.icon(s.ic)}</span><b>${s.nm.split(" ")[0]}</b><span>${s.nm.split(" ").slice(1).join(" ")}</span><em>${s.minutes} 分钟</em></div>`).join("")}
@@ -159,8 +221,23 @@
     const start = host.querySelector("#mxStart");
     start.onclick = () => {
       if (token !== controlToken || stage !== "intro" || !host.isConnected || !host.contains(start) || host.querySelector("#mxStart") !== start) return;
+      if (readDraft() && !window.confirm("开始新模考会丢弃上次未完成的进度，确定吗？")) return;
+      clearDraft();
       secIdx = 0;
       startSection(host, ctx);
+    };
+    const resumeBtn = host.querySelector("#mxResume");
+    if (resumeBtn) resumeBtn.onclick = () => {
+      if (token !== controlToken || stage !== "intro" || !host.isConnected || !host.contains(resumeBtn)) return;
+      const d = readDraft();
+      if (!d) { paintIntro(host, ctx); return; }
+      resumeDraft(host, ctx, d);
+    };
+    const dropBtn = host.querySelector("#mxDrop");
+    if (dropBtn) dropBtn.onclick = () => {
+      if (token !== controlToken || stage !== "intro" || !host.isConnected || !host.contains(dropBtn)) return;
+      clearDraft();
+      paintIntro(host, ctx);
     };
     const examSel = host.querySelector("#mxExam");
     if (examSel) examSel.onchange = () => {
@@ -341,6 +418,31 @@
     // 先渲染计时器节点，再启动首个 tick；否则首节会在 intro 上立即 stopTimer。
     paintSection(host, ctx);
     startTimer(host);
+    persistDraft();
+  }
+
+  /* 从本机草稿恢复：题组/已答/写作正文/口语完成数原样带回，计时从剩余时间继续 */
+  function resumeDraft(host, ctx, d) {
+    examId = d.examId;
+    secIdx = Math.max(0, Math.min(d.secIdx | 0, activeSections().length - 1));
+    stage = d.stage;
+    result = { pct: d.pct || {} };
+    sectionToken++;
+    sectionFinishing = false;
+    answers = Array.isArray(d.answers) ? d.answers : [];
+    qi = d.qi | 0;
+    writeText = d.writeText || "";
+    speakDone = d.speakDone | 0;
+    speakIdx = 0;
+    if (stage === "lesen" || stage === "hoeren") qs = d.qs || [];
+    if (stage === "schreiben") {
+      writeTask = (window.LD_WRITING_BANK || []).find(t => t.id === d.writeTaskId) || pickWriteTask();
+      if (!writeTask) { clearDraft(); paintIntro(host, ctx); return; }
+    }
+    deadline = Date.now() + Math.max(1000, d.remainMs);
+    paintSection(host, ctx);
+    startTimer(host);
+    persistDraft();
   }
 
   function startTimer(host) {
@@ -377,6 +479,7 @@
         <p style="margin:0">限时 ${sec.minutes} 分钟</p></div>
         <div style="display:flex;gap:8px;align-items:center">
           <span class="tag" style="font-size:15px;font-weight:700;font-family:monospace" id="mxTimer">--:--</span>
+          <button class="btn" id="mxExit">保存并退出</button>
           <button class="btn" id="mxSkip">跳过本节</button>
         </div>
       </div>
@@ -387,6 +490,15 @@
       if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(skip) || host.querySelector("#mxSkip") !== skip) return;
       skip.disabled = true;
       finishSection(host, ctx, false, section, token);
+    };
+    const exit = host.querySelector("#mxExit");
+    if (exit) exit.onclick = e => {
+      if (exit.disabled || (e && e.detail > 1)) return;
+      if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(exit) || host.querySelector("#mxExit") !== exit) return;
+      persistDraft();
+      exit.disabled = true;
+      const go = ctx && ctx.go ? ctx.go : window.LD.router.go;
+      go("home");
     };
     return token;
   }
@@ -572,6 +684,7 @@
       next.disabled = true;
       answers[questionIndex] = picked;
       qi++;
+      persistDraft();
       paintQuiz(host, ctx);
     };
     bindSectionSubmit(host, ctx, token);
@@ -611,10 +724,13 @@
     const section = sectionToken;
     const token = sectionShell(host, ctx, inner);
     const ta = host.querySelector("#mxWrite");
+    let wTimer = null;
     ta.addEventListener("input", () => {
       if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(ta) || host.querySelector("#mxWrite") !== ta) return;
       writeText = ta.value;
       host.querySelector("#mxWC").textContent = (writeText.trim().match(/\S+/g) || []).length + " 词";
+      clearTimeout(wTimer);
+      wTimer = setTimeout(persistDraft, 400);
     });
     bindSectionSubmit(host, ctx, token);
   }
@@ -643,6 +759,7 @@
       const k = +b.dataset.mxdone;
       if (speakDone <= k) speakDone = k + 1;
       b.textContent = "✓ 已完成"; b.classList.remove("btn-primary");
+      persistDraft();
     });
     bindSectionSubmit(host, ctx, token);
   }
@@ -673,6 +790,8 @@
   function finishExam(host, ctx) {
     stopTimer();
     sectionToken++;
+    stage = "report";
+    clearDraft();
     const token = controlToken;
     const secs = activeSections();
     const isTdn = examId === "TESTDAF";

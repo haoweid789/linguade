@@ -3661,7 +3661,7 @@ window.LD_LEX = (window.LD_LEX || []).concat([
 ]);
 window.LD_LEX_MACHINE = new Set((window.LD_LEX || []).slice(window.LD_LEX_MACHINE_FROM).map(x => String(x[0]).toLowerCase()));
 
-</script><!-- 开放词典机器对齐扩展（1428 条，待校对） -->
+</script><!-- 开放词典机器对齐扩展（1428 条，未人工审校） -->
 <script>
 /* Lingguang 词库 Part 10 · 考试词汇 A1–C2（3906 条）
    来源：Goethe-Zertifikat A1/A2/B1 词表（DWDS 机器可读整理版）
@@ -15076,7 +15076,7 @@ window.LD_PATH = [
 <script>
 /* Lingguang · 轻量查词层
    顺序：词库精确命中 → 规则词形还原（只接受词库命中）→ 直连大模型释义（可选，带缓存）。
-   未命中时不伪造词典释义；UI 会明确标注「AI 释义，待校对」。 */
+   未命中时不伪造词典释义；UI 会明确标注「AI 释义 · 未人工审校」。 */
 (function () {
   const LD = (window.LD = window.LD || {});
   const CACHE_KEY = "lingguang.lexCache.v1";
@@ -15669,7 +15669,7 @@ window.LD_PATH = [
 <script>
 /* Lingguang · AI 出题 / 讲解生成
    仅使用现有大模型通道（LD.LLM.chat）；未配置时明确返回 no-ai，不伪造内容。
-   生成结果写入 contentPack（reading / grammar / lexicon），带 source=ai 与「待校对」标记。
+   生成结果写入 contentPack（reading / grammar / lexicon），带 source=ai 与「未人工审校」标记。
    grounding 优先使用 Tatoeba 德中双语开放语料（contentPack.pairs，CC BY 2.0 FR）。 */
 (function () {
   const LD = (window.LD = window.LD || {});
@@ -16211,7 +16211,6 @@ window.LD_PATH = [
     desc: "",
     render(host, ctx) {
       const s = S();
-      const vis = LD.Store.visitedCount();
       const all = LD.moduleList();
       const due = LD.Engine.dueCount();
       const back = LD.Engine.backlogStats();
@@ -16253,11 +16252,17 @@ window.LD_PATH = [
           recommendations.push({ route: item.route, title: `继续${item.label || item.route}`, reason: favoriteModules.includes(item) ? "来自你收藏的常用模块。" : "用一组短练习保持学习节奏。", time: "约 10 分钟" });
         }
       }
-      const primary = LD.primaryGroups();
-      const totalModules = LD.moduleList().filter(m => m.trackVisit !== false).length;
+      /* 「全部模块」列表与计数用同一批模块：不含一次性诊断与答辩演示模式（trackVisit:false）。
+         落地页的 21 个是注册总数（含诊断与演示模式），这里列出的是日常可用模块。 */
+      const sheetGroups = LD.modulesByGroup()
+        .map(g => ({ group: g.group, items: g.items.filter(m => m.trackVisit !== false) }))
+        .filter(g => g.items.length);
+      const sheetModules = sheetGroups.reduce((a, g) => a + g.items.length, 0);
+      const sheetVisited = sheetGroups.reduce((a, g) =>
+        a + g.items.filter(m => ((s.visited || {})[m.route] || 0) > 0).length, 0);
       const aboutStats = [
         [String((window.LD_LEX || []).length), "词库词条"],
-        [String(totalModules), "功能模块"],
+        [String(all.length), "功能模块"],
         [(m.n ? m.avg : 0) + "%", "BKT 平均掌握度"],
         [daysLeft === null ? "未设置" : daysLeft + " 天", `距 ${esc(s.profile.exam)}`]
       ];
@@ -16336,12 +16341,12 @@ window.LD_PATH = [
         </section>` : ""}
 
         <details class="home-more card" id="homeMore">
-          <summary><span>更多数据与全部模块</span><span class="tag">${totalModules} 个模块</span></summary>
+          <summary><span>更多数据与全部模块</span><span class="tag" title="日常可用模块；另有一次性诊断与答辩演示模式">${sheetModules} 个模块</span></summary>
           <div class="home-more-body">
             ${gamify ? `<div class="grid g2">
               <div class="card card-pad">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                  <h3 style="margin:0;font-size:15px">今日任务</h3>
+                  <h3 style="margin:0;font-size:15px">每日任务</h3>
                   <span class="tag tag-blue">${quests.items.filter(q => q.done).length} / ${quests.items.length} 已完成</span>
                 </div>
                 ${quests.items.map(q => `
@@ -16395,9 +16400,9 @@ window.LD_PATH = [
 
             <div class="home-section-head home-modules-head">
               <h2>全部模块</h2>
-              <span class="tag">已启用 ${vis.done} / ${vis.total} 个模块</span>
+              <span class="tag">已体验 ${sheetVisited} / ${sheetModules} 个模块</span>
             </div>
-            ${primary.map(g => `
+            ${sheetGroups.map(g => `
               <div class="mod-group-title">${g.group}</div>
               <div class="grid g3 mod-grid mod-group">
                 ${g.items.map(m => homeModuleCard(m, s)).join("")}
@@ -16765,7 +16770,7 @@ window.LD_PATH = [
       }).finally(t.done);
   }
 
-  /* 健康检查：{ ok, database, redis, llm, llm_model, llm_style, asr } */
+  /* 健康检查：{ ok, database, redis, llm, vision, asr }（模型名不下发到公开接口，管理员配置走 /api/admin/settings） */
   function health() { return get("/api/health", 4000); }
 
   /* 同源反代（nginx）或显式配置了后端地址时才有 /api 可言；本机随机端口的静态服务器
@@ -25106,10 +25111,50 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   // sectionToken 标识一整节；controlToken 标识每一次实际渲染，防止保留的旧控件操作新题。
   let controlToken = 0;
 
+  /* ============ 草稿：离开不丢整卷 ============
+     离开路由 / 关页时把当前节与剩余时间存到本机；再进模考页可续考。
+     切走即暂停计时，回来按剩余时间继续。 */
+  const DRAFT_KEY = "lingguang.mockexam.draft";
+  const SECTION_STAGES = ["lesen", "hoeren", "schreiben", "sprechen"];
+  const isSectionStage = () => SECTION_STAGES.indexOf(stage) >= 0;
+
+  function readDraft() {
+    try {
+      const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+      if (!d || d.v !== 1 || !d.examId || SECTION_STAGES.indexOf(d.stage) < 0) return null;
+      if (!(d.remainMs > 0) || !(d.secIdx >= 0)) return null;
+      if (d.stage === "lesen" || d.stage === "hoeren") {
+        if (!Array.isArray(d.qs) || !d.qs.length || !(d.qi >= 0 && d.qi < d.qs.length)) return null;
+      }
+      return d;
+    } catch (e) { return null; }
+  }
+  function clearDraft() {
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* 忽略 */ }
+  }
+  function persistDraft() {
+    if (!isSectionStage()) return;
+    const d = {
+      v: 1, examId, secIdx, stage, qi, answers, writeText, speakDone,
+      writeTaskId: writeTask && writeTask.id,
+      remainMs: Math.max(0, deadline - Date.now()),
+      pct: (result && result.pct) || {}, savedAt: Date.now()
+    };
+    if (stage === "lesen" || stage === "hoeren") d.qs = qs;
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch (e) { /* 配额满时放弃草稿 */ }
+  }
+  /* 切去其他路由：保存当前节（计时暂停），回来时在模考页继续 */
+  window.addEventListener("ld:route", e => {
+    const r = e && e.detail && e.detail.route;
+    if (r && r !== "mockexam" && isSectionStage()) persistDraft();
+  });
+  window.addEventListener("beforeunload", () => { if (isSectionStage()) persistDraft(); });
+
   const Mod = {
     title: "TestDaF 全真模考",
     desc: "读听写说四节限时整卷 + TDN 估分报告",
     render(host, ctx) {
+      if (isSectionStage()) persistDraft();   // 同路由重进时也先落草稿
       stopTimer();
       sectionToken++;
       stage = "intro"; secIdx = 0; result = null; sectionFinishing = false;
@@ -25158,6 +25203,27 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     const hist = (S().mockexams || []).slice(0, 6);
     const secs = activeSections();
     const def = examDef(examId);
+    const draft = readDraft();
+    let draftHtml = "";
+    if (draft) {
+      const dSec = secs[draft.secIdx] || {};
+      const dExam = (examDef(draft.examId) || {}).name || draft.examId;
+      const left = Math.max(0, Math.round(draft.remainMs / 1000));
+      const saved = new Date(draft.savedAt || Date.now()).toLocaleString("zh-CN");
+      draftHtml = `<div class="card card-pad" style="margin-bottom:14px;border-color:var(--accent)">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between">
+          <div>
+            <b>上次模考未完成</b>
+            <div class="hint" style="margin:4px 0 0">${esc(dExam)} · 第 ${draft.secIdx + 1}/4 节${dSec.nm ? " · " + esc(dSec.nm) : ""} · 剩余 ${Math.floor(left / 60)} 分 ${left % 60} 秒 · 保存于 ${esc(saved)}</div>
+            <div class="hint" style="margin:2px 0 0">离开期间计时已暂停；继续后从剩余时间接着考。</div>
+          </div>
+          <div class="btn-row" style="margin:0">
+            <button class="btn btn-primary" id="mxResume">继续上次</button>
+            <button class="btn" id="mxDrop">放弃上次</button>
+          </div>
+        </div>
+      </div>`;
+    }
     host.innerHTML = `
       <div class="page-head"><h1>全真模考</h1>
         <p>四节限时整卷：阅读 → 听力 → 写作 → 口语。计时结束自动交卷，也可提前提交。</p></div>
@@ -25173,6 +25239,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           <span class="hint" id="mxExamNote" style="margin:0">${examId === "TESTDAF" ? "默认口径：TDN 启发式估分，非官方成绩。" : "题型对标原创题；按百分制估分，非官方真题与成绩。"}</span>
         </div>
       </div>
+      ${draftHtml}
       <div class="card mx-brief" style="margin-bottom:14px">
         <div class="mx-sections">
           ${secs.map(s => `<div class="mx-section"><span class="mx-ic" aria-hidden="true">${window.LD.icon(s.ic)}</span><b>${s.nm.split(" ")[0]}</b><span>${s.nm.split(" ").slice(1).join(" ")}</span><em>${s.minutes} 分钟</em></div>`).join("")}
@@ -25209,8 +25276,23 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     const start = host.querySelector("#mxStart");
     start.onclick = () => {
       if (token !== controlToken || stage !== "intro" || !host.isConnected || !host.contains(start) || host.querySelector("#mxStart") !== start) return;
+      if (readDraft() && !window.confirm("开始新模考会丢弃上次未完成的进度，确定吗？")) return;
+      clearDraft();
       secIdx = 0;
       startSection(host, ctx);
+    };
+    const resumeBtn = host.querySelector("#mxResume");
+    if (resumeBtn) resumeBtn.onclick = () => {
+      if (token !== controlToken || stage !== "intro" || !host.isConnected || !host.contains(resumeBtn)) return;
+      const d = readDraft();
+      if (!d) { paintIntro(host, ctx); return; }
+      resumeDraft(host, ctx, d);
+    };
+    const dropBtn = host.querySelector("#mxDrop");
+    if (dropBtn) dropBtn.onclick = () => {
+      if (token !== controlToken || stage !== "intro" || !host.isConnected || !host.contains(dropBtn)) return;
+      clearDraft();
+      paintIntro(host, ctx);
     };
     const examSel = host.querySelector("#mxExam");
     if (examSel) examSel.onchange = () => {
@@ -25391,6 +25473,31 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     // 先渲染计时器节点，再启动首个 tick；否则首节会在 intro 上立即 stopTimer。
     paintSection(host, ctx);
     startTimer(host);
+    persistDraft();
+  }
+
+  /* 从本机草稿恢复：题组/已答/写作正文/口语完成数原样带回，计时从剩余时间继续 */
+  function resumeDraft(host, ctx, d) {
+    examId = d.examId;
+    secIdx = Math.max(0, Math.min(d.secIdx | 0, activeSections().length - 1));
+    stage = d.stage;
+    result = { pct: d.pct || {} };
+    sectionToken++;
+    sectionFinishing = false;
+    answers = Array.isArray(d.answers) ? d.answers : [];
+    qi = d.qi | 0;
+    writeText = d.writeText || "";
+    speakDone = d.speakDone | 0;
+    speakIdx = 0;
+    if (stage === "lesen" || stage === "hoeren") qs = d.qs || [];
+    if (stage === "schreiben") {
+      writeTask = (window.LD_WRITING_BANK || []).find(t => t.id === d.writeTaskId) || pickWriteTask();
+      if (!writeTask) { clearDraft(); paintIntro(host, ctx); return; }
+    }
+    deadline = Date.now() + Math.max(1000, d.remainMs);
+    paintSection(host, ctx);
+    startTimer(host);
+    persistDraft();
   }
 
   function startTimer(host) {
@@ -25427,6 +25534,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         <p style="margin:0">限时 ${sec.minutes} 分钟</p></div>
         <div style="display:flex;gap:8px;align-items:center">
           <span class="tag" style="font-size:15px;font-weight:700;font-family:monospace" id="mxTimer">--:--</span>
+          <button class="btn" id="mxExit">保存并退出</button>
           <button class="btn" id="mxSkip">跳过本节</button>
         </div>
       </div>
@@ -25437,6 +25545,15 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(skip) || host.querySelector("#mxSkip") !== skip) return;
       skip.disabled = true;
       finishSection(host, ctx, false, section, token);
+    };
+    const exit = host.querySelector("#mxExit");
+    if (exit) exit.onclick = e => {
+      if (exit.disabled || (e && e.detail > 1)) return;
+      if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(exit) || host.querySelector("#mxExit") !== exit) return;
+      persistDraft();
+      exit.disabled = true;
+      const go = ctx && ctx.go ? ctx.go : window.LD.router.go;
+      go("home");
     };
     return token;
   }
@@ -25622,6 +25739,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       next.disabled = true;
       answers[questionIndex] = picked;
       qi++;
+      persistDraft();
       paintQuiz(host, ctx);
     };
     bindSectionSubmit(host, ctx, token);
@@ -25661,10 +25779,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     const section = sectionToken;
     const token = sectionShell(host, ctx, inner);
     const ta = host.querySelector("#mxWrite");
+    let wTimer = null;
     ta.addEventListener("input", () => {
       if (token !== controlToken || section !== sectionToken || !host.isConnected || !host.contains(ta) || host.querySelector("#mxWrite") !== ta) return;
       writeText = ta.value;
       host.querySelector("#mxWC").textContent = (writeText.trim().match(/\S+/g) || []).length + " 词";
+      clearTimeout(wTimer);
+      wTimer = setTimeout(persistDraft, 400);
     });
     bindSectionSubmit(host, ctx, token);
   }
@@ -25693,6 +25814,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       const k = +b.dataset.mxdone;
       if (speakDone <= k) speakDone = k + 1;
       b.textContent = "✓ 已完成"; b.classList.remove("btn-primary");
+      persistDraft();
     });
     bindSectionSubmit(host, ctx, token);
   }
@@ -25723,6 +25845,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   function finishExam(host, ctx) {
     stopTimer();
     sectionToken++;
+    stage = "report";
+    clearDraft();
     const token = controlToken;
     const secs = activeSections();
     const isTdn = examId === "TESTDAF";

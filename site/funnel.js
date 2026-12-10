@@ -536,7 +536,7 @@
       elBar.style.width = Math.round((state.idx + 1) / questions.length * 100) + "%";
       if (elBarWrap) elBarWrap.setAttribute("aria-valuenow", String(state.idx + 1));
       elFb.className = "fq-fb";
-      elFb.textContent = q.kind === "token" ? "点一下你认为有错的那个词。" : q.kind === "audio" ? "先听录音，再选出你听到的句子。" : "选一个你认为正确的答案。";
+      elFb.textContent = q.kind === "token" ? "点一下你认为有错的那个词。" : q.kind === "audio" ? "先听录音，再选出正确答案。" : "选一个你认为正确的答案。";
       elHint.textContent = q.kind === "token" ? "第一次点对才算答对；点错会提示。" : "选完立即给出解释。";
       elNext.hidden = true;
       elNext.textContent = state.idx === questions.length - 1 ? "查看能力画像" : "下一题";

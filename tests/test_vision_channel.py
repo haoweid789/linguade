@@ -227,7 +227,8 @@ def test_health_reports_vision_and_ocr(monkeypatch):
     from app import hwcloud
     monkeypatch.setattr(hwcloud, "ocr_ready", lambda: False)
     h = _run(health())
-    assert h["vision"] is True and h["vision_model"] == "qwen-vl-max"
+    assert h["vision"] is True
+    assert "vision_model" not in h, "公开健康接口不再下发视觉模型名"
     assert h["ocr"] is True, "只有视觉通道时 ocr 也必须为真"
 
     _reset(monkeypatch, text={"base": "", "key": ""})

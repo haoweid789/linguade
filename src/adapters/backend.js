@@ -128,7 +128,7 @@
       }).finally(t.done);
   }
 
-  /* 健康检查：{ ok, database, redis, llm, llm_model, llm_style, asr } */
+  /* 健康检查：{ ok, database, redis, llm, vision, asr }（模型名不下发到公开接口，管理员配置走 /api/admin/settings） */
   function health() { return get("/api/health", 4000); }
 
   /* 同源反代（nginx）或显式配置了后端地址时才有 /api 可言；本机随机端口的静态服务器

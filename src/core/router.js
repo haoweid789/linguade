@@ -320,7 +320,6 @@
     desc: "",
     render(host, ctx) {
       const s = S();
-      const vis = LD.Store.visitedCount();
       const all = LD.moduleList();
       const due = LD.Engine.dueCount();
       const back = LD.Engine.backlogStats();
@@ -362,11 +361,17 @@
           recommendations.push({ route: item.route, title: `继续${item.label || item.route}`, reason: favoriteModules.includes(item) ? "来自你收藏的常用模块。" : "用一组短练习保持学习节奏。", time: "约 10 分钟" });
         }
       }
-      const primary = LD.primaryGroups();
-      const totalModules = LD.moduleList().filter(m => m.trackVisit !== false).length;
+      /* 「全部模块」列表与计数用同一批模块：不含一次性诊断与答辩演示模式（trackVisit:false）。
+         落地页的 21 个是注册总数（含诊断与演示模式），这里列出的是日常可用模块。 */
+      const sheetGroups = LD.modulesByGroup()
+        .map(g => ({ group: g.group, items: g.items.filter(m => m.trackVisit !== false) }))
+        .filter(g => g.items.length);
+      const sheetModules = sheetGroups.reduce((a, g) => a + g.items.length, 0);
+      const sheetVisited = sheetGroups.reduce((a, g) =>
+        a + g.items.filter(m => ((s.visited || {})[m.route] || 0) > 0).length, 0);
       const aboutStats = [
         [String((window.LD_LEX || []).length), "词库词条"],
-        [String(totalModules), "功能模块"],
+        [String(all.length), "功能模块"],
         [(m.n ? m.avg : 0) + "%", "BKT 平均掌握度"],
         [daysLeft === null ? "未设置" : daysLeft + " 天", `距 ${esc(s.profile.exam)}`]
       ];
@@ -445,12 +450,12 @@
         </section>` : ""}
 
         <details class="home-more card" id="homeMore">
-          <summary><span>更多数据与全部模块</span><span class="tag">${totalModules} 个模块</span></summary>
+          <summary><span>更多数据与全部模块</span><span class="tag" title="日常可用模块；另有一次性诊断与答辩演示模式">${sheetModules} 个模块</span></summary>
           <div class="home-more-body">
             ${gamify ? `<div class="grid g2">
               <div class="card card-pad">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                  <h3 style="margin:0;font-size:15px">今日任务</h3>
+                  <h3 style="margin:0;font-size:15px">每日任务</h3>
                   <span class="tag tag-blue">${quests.items.filter(q => q.done).length} / ${quests.items.length} 已完成</span>
                 </div>
                 ${quests.items.map(q => `
@@ -504,9 +509,9 @@
 
             <div class="home-section-head home-modules-head">
               <h2>全部模块</h2>
-              <span class="tag">已启用 ${vis.done} / ${vis.total} 个模块</span>
+              <span class="tag">已体验 ${sheetVisited} / ${sheetModules} 个模块</span>
             </div>
-            ${primary.map(g => `
+            ${sheetGroups.map(g => `
               <div class="mod-group-title">${g.group}</div>
               <div class="grid g3 mod-grid mod-group">
                 ${g.items.map(m => homeModuleCard(m, s)).join("")}

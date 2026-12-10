@@ -1,6 +1,6 @@
 /* Lingguang · AI 出题 / 讲解生成
    仅使用现有大模型通道（LD.LLM.chat）；未配置时明确返回 no-ai，不伪造内容。
-   生成结果写入 contentPack（reading / grammar / lexicon），带 source=ai 与「待校对」标记。
+   生成结果写入 contentPack（reading / grammar / lexicon），带 source=ai 与「未人工审校」标记。
    grounding 优先使用 Tatoeba 德中双语开放语料（contentPack.pairs，CC BY 2.0 FR）。 */
 (function () {
   const LD = (window.LD = window.LD || {});
