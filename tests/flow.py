@@ -22,7 +22,7 @@ def test_nav_module_count(page):
 
 
 def test_nav_groups(page):
-    """主入口按注册表 3 组（AI 练习移除后「智能内核」只剩 nav:"more" 的算法沙盘，主入口不再单列该组）；「更多工具」折叠组不再出现"""
+    """主入口按注册表 3 组（练习移除后「智能内核」只剩 nav:"more" 的算法沙盘，主入口不再单列该组）；「更多工具」折叠组不再出现"""
     titles = page.locator(".nav-group-title").all_inner_texts()
     assert titles == ["学习闭环", "沉淀与复盘", "场景实战"]
     assert page.locator("#navMore").count() == 0

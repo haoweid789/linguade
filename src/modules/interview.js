@@ -1,4 +1,4 @@
-/* 模块 8 · AI 模拟面试：APS 审核 / 入学面试真题追问 → 结构化评估报告 */
+/* 模块 8 · 模拟面试：APS 审核 / 入学面试真题追问 → 结构化评估报告 */
 (function () {
   const S = () => window.LD.Store.s;
   /* 模型生成的报告字段与用户口语转写都进 HTML，一律转义（2026-11-18 修复 S2） */
@@ -48,7 +48,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   const Mod = {
-    title: "AI 模拟面试",
+    title: "模拟面试",
     desc: "APS 审核与入学面试真题 + 多轮追问，生成四维结构化评估报告",
     render(host, ctx) {
       bindRouteCleanup();
@@ -58,7 +58,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       evaluationPending = false;
       interviewStage = "intro";
       host.innerHTML = `
-        <div class="page-head"><h1>AI 模拟面试</h1>
+        <div class="page-head"><h1>模拟面试</h1>
           <p>覆盖 APS 审核面谈与语言中心入学面试两类场景，含追问链条与评估报告。</p></div>
         <div class="card card-pad" style="margin-bottom:14px">
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -314,6 +314,6 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   function toast(m, t) { window.LD.UI && window.LD.UI.toast(m, t); }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "AI 模拟面试", icon: "◈", group: "场景实战", priority: "P1", order: 16, nav: "more", ds: "APS 与入学真题追问 + 结构化评估报告" });
+  Object.assign(Mod, { label: "模拟面试", icon: "◈", group: "场景实战", priority: "P1", order: 16, nav: "more", ds: "APS 与入学真题追问 + 结构化评估报告" });
   window.LD.define("interview", Mod);
 })();

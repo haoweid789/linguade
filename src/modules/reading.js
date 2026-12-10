@@ -37,7 +37,7 @@
     } catch (e) { /* 配额满时静默，下一次重新解析 */ }
   }
 
-  /* 离线解析：分句 + 词库释义 + 规则提示；不伪造 AI 才能给出的逐句翻译 */
+  /* 离线解析：分句 + 词库释义 + 规则提示；不伪造模型才能给出的逐句翻译 */
   function localParse(text, zh) {
     const parts = String(text || "").split(/(?<=[.!?])\s+/).filter(Boolean);
     const words = [];
@@ -64,7 +64,7 @@
   }
 
   function renderParsed(box, data, cached) {
-    const src = cached ? "AI 解析 · 已缓存" : data.source === "llm" ? "AI 解析" : "离线解析 · 分句 + 词库释义";
+    const src = cached ? "模型解析 · 已缓存" : data.source === "llm" ? "模型解析" : "离线解析 · 分句 + 词库释义";
     let html = `<div class="para-parse"><div class="para-parse-hd">${src}</div>`;
     if (data.translation) html += `<div style="font-size:12.5px;line-height:1.7"><b>整段翻译</b>：${esc(data.translation)}</div>`;
     if (Array.isArray(data.sentences) && data.sentences.length) {
@@ -364,8 +364,8 @@
       <div class="card card-pad" style="margin-bottom:14px;border-color:var(--accent)" ${activeRun ? "hidden" : ""}>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <div style="flex:1;min-width:220px">
-            <b style="font-size:14px">AI 生成阅读题</b>
-            <div class="hint" style="margin:2px 0 0">题库做完时按等级与主题生成原创短文 + 题目；生成内容标注「AI 生成 · 未人工审校」。</div>
+            <b style="font-size:14px">生成阅读题</b>
+            <div class="hint" style="margin:2px 0 0">题库做完时按等级与主题生成原创短文 + 题目；生成内容标注「生成 · 未人工审校」。</div>
           </div>
           <select id="aiReadLevel" aria-label="阅读等级" style="width:auto">${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B2" ? "selected" : ""}>${l}</option>`).join("")}</select>
           <input id="aiReadTopic" type="text" aria-label="阅读主题" placeholder="主题（可选）" style="width:180px">
@@ -378,8 +378,8 @@
           const rec = done[p.id];
           const total = p.headings.length + p.tfng.length + p.mcq.length;
           const w = words(p);
-          const source = p.src || (p.source === "ai" ? "AI 生成 · 未人工审校" : "内置内容");
-          const trust = p.source === "ai" || /AI 生成|待校对/.test(source) ? "AI 生成 · 未人工审校" : "内置内容 · 人工编写";
+          const source = p.src || (p.source === "ai" ? "生成 · 未人工审校" : "内置内容");
+          const trust = p.source === "ai" || /AI 生成|待校对/.test(source) ? "生成 · 未人工审校" : "内置内容 · 人工编写";
           return `<button class="card card-pad reading-card" type="button" data-p="${esc(p.id)}" aria-label="开始阅读：${esc(p.title)}">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
               <h3 style="margin:0;font-size:15px;line-height:1.5" class="de">${esc(p.title)}</h3>

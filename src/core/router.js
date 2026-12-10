@@ -533,7 +533,7 @@
             <div class="grid g4" style="margin-top:14px">
               ${aboutStats.map(([v, k]) => `<div class="stat-tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("")}
             </div>
-            <div class="hint" style="margin-top:14px;line-height:1.8">内容来源与许可：项目自编词条与讲解；德语词形与例句参考 English Wiktionary / kaikki（CC BY-SA 3.0）、Tatoeba（CC BY 2.0 FR）、de.wikipedia（CC BY-SA 4.0）；英中释义参考 ECDICT（MIT）。AI 辅助释义条目会标注可信状态（人工编写 / 自动结构校验 / AI 生成未人工审校），欢迎在词卡上报错；机器词条等级为词频估计，不代表官方 CEFR 认定。</div>
+            <div class="hint" style="margin-top:14px;line-height:1.8">内容来源与许可：项目自编词条与讲解；德语词形与例句参考 English Wiktionary / kaikki（CC BY-SA 3.0）、Tatoeba（CC BY 2.0 FR）、de.wikipedia（CC BY-SA 4.0）；英中释义参考 ECDICT（MIT）。模型辅助释义条目会标注可信状态（人工编写 / 自动结构校验 / 生成未人工审校），欢迎在词卡上报错；机器词条等级为词频估计，不代表官方 CEFR 认定。</div>
           </div>
         </details>`;
       [...host.querySelectorAll(".mod-card,[data-home-route]")].forEach(c => c.onclick = e => {

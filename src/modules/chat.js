@@ -39,7 +39,7 @@
 
   const Mod = {
     title: "德语对话室",
-    desc: "人设 × 场景 × 音色：四种对话人设、点词与整句入库、中文输入（AI 通道）",
+    desc: "人设 × 场景 × 音色：四种对话人设、点词与整句入库、中文输入（模型通道）",
     render(host, ctx) {
       routeToken++;
       sending = false;
@@ -48,7 +48,7 @@
       clearArmed = false;
       host.innerHTML = `
         <div class="page-head"><h1>德语对话室</h1>
-          <p>选一个人设再开口。中文输入需要 AI 翻译通道，离线会明确提示。<b>点击消息中的任意德语单词</b>可连同原句收入生词本。</p>
+          <p>选一个人设再开口。中文输入需要 翻译通道，离线会明确提示。<b>点击消息中的任意德语单词</b>可连同原句收入生词本。</p>
         </div>
         ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("chat")) : ""}
         <div class="chat-room">
@@ -362,7 +362,7 @@
       if (m.role === "system") return head + `<div class="msg system">${esc(m.content)}</div>`;
       const note = m.orig ? `<span class="tip">中文原句：${esc(m.orig)} · 大模型翻译</span>` : "";
       const tip = m.tip ? `<span class="tip">${esc(m.tip)}</span>` : "";
-      /* 对话室 → 口语测评（用户 2026-11-20 要求）：每条 AI 德语回复都能直接送去跟读评分 */
+      /* 对话室 → 口语测评（用户 2026-11-20 要求）：每条 模型回复都能直接送去跟读评分 */
       const drill = (m.role === "assistant")
         ? `<button type="button" class="btn btn-sm msg-drill" data-drill="${esc(m.content.slice(0, 200))}" title="把这句话送去口语测评跟读">跟读评分</button>`
         : "";
@@ -756,7 +756,7 @@
         if (!current()) return;
         const t = host.querySelector("#typing"); if (t) t.remove();
         sending = false;
-        toast(`中文翻译不可用：${window.LD.UI && window.LD.UI.netErr ? window.LD.UI.netErr(e) : String(e && e.message || e)}。请用德语输入，或在设置中配置 AI 通道。`, "err");
+        toast(`中文翻译不可用：${window.LD.UI && window.LD.UI.netErr ? window.LD.UI.netErr(e) : String(e && e.message || e)}。请用德语输入，或在设置中配置 模型通道。`, "err");
       });
   }
 
@@ -891,6 +891,6 @@
   function toast(m, t) { window.LD.UI && window.LD.UI.toast(m, t); }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "德语对话室", icon: "❝", group: "学习闭环", priority: "P0", order: 4, ds: "四种人设 × 场景 × 音色，点词与整句入库，中文输入走 AI 翻译通道" });
+  Object.assign(Mod, { label: "德语对话室", icon: "❝", group: "学习闭环", priority: "P0", order: 4, ds: "四种人设 × 场景 × 音色，点词与整句入库，中文输入走 翻译通道" });
   window.LD.define("chat", Mod);
 })();

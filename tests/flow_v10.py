@@ -1,7 +1,7 @@
 """flow_v10 · 拍照批改（OCR / 视觉批改）链路（3 项）
 
 验证三层降级的第①层真实生效：配好 mock 后端后，图像经 /api/ocr/grade 完成转录 + 批改；
-无任何 AI 通道时给出明确提示而非静默失败。
+无任何 模型通道时给出明确提示而非静默失败。
 """
 from conftest import goto
 
@@ -24,14 +24,14 @@ def test_ocr_grade_goes_through_backend(page, mock_api, sample_png):
 
 
 def test_ocr_requires_ai_channel(page, sample_png):
-    """无后端且无直连 key 时，应明确提示需要 AI 通道"""
+    """无后端且无直连 key 时，应明确提示需要 模型通道"""
     goto(page, "ocrgrade")
     page.set_input_files("#ocrFile", sample_png)
     page.wait_for_timeout(400)
     page.click("#ocrRun")
     page.wait_for_timeout(1000)
     out = page.locator("#ocrOut").inner_text()
-    assert ("AI 通道" in out) or ("无法批改" in out)
+    assert ("模型通道" in out) or ("无法批改" in out)
 
 
 def test_ocr_api_surface(page):

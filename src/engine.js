@@ -145,7 +145,7 @@
     return targets.length;
   }
 
-  /* 内容状态：human（人工校订）/ ai（AI 辅助自动复核）/ machine（待人工复核）。
+  /* 内容状态：human（人工校订）/ ai（机器辅助自动复核）/ machine（待人工复核）。
      首卡人工优先只认 human；ai 与 machine 都还不算人工校订。 */
   function qaOfHead(head) {
     const key = String(head).toLowerCase();
@@ -207,7 +207,7 @@
     };
 
     /* 新词分两阶段：先抽人工校对词条（待复核禁入前段，首日牌面必须是可信词）；
-       人工池不足时再补 AI 辅助词条，并在词卡上标注复核状态 */
+       人工池不足时再补 机器辅助词条，并在词卡上标注复核状态 */
     const manual = pool.filter(w => !isMachine(w));
     const machine = pool.filter(isMachine);
     const firstDraw = Math.min(need, Math.ceil(need / 2), manual.length);

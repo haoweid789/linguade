@@ -137,7 +137,7 @@ def test_chinese_input_offline_hint_and_ai_translation(page):
     _seed_room(page)
     page.evaluate("""() => {
         window.LD.LLM.ready = () => false;
-        window.LD.LLM.translateZh = () => Promise.reject(new Error('离线模式未配置 AI 通道'));
+        window.LD.LLM.translateZh = () => Promise.reject(new Error('离线模式未配置 模型通道'));
     }""")
     goto(page, "chat")
     page.fill("#cIn", "我想自我介绍")

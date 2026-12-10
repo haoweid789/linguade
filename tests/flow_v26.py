@@ -3,7 +3,7 @@
 覆盖：
   1. 诊断完成后生成 7 天首周计划，任务可勾选并落盘
   2. 首页展示首周计划「今日切片」，勾选后刷新仍保留
-  3. 机器词条标注「AI 辅助释义 · 未人工审校」，并提供首屏直达报错
+  3. 机器词条标注「模型辅助释义 · 未人工审校」，并提供首屏直达报错
   4. 自动复核词条标注「自动结构校验 · 未人工审校」
   5. BKT 无知识点时不再画 5 根 0 值柱，改为可执行 CTA
 """
@@ -67,7 +67,7 @@ def test_machine_word_label_and_feedback_entry(page):
     }""")
     page.wait_for_timeout(450)
     stage = page.locator("#stage")
-    assert "AI 辅助释义 · 未人工审校" in stage.inner_text(), "机器词条应显示未人工审校标注"
+    assert "模型辅助释义 · 未人工审校" in stage.inner_text(), "机器词条应显示未人工审校标注"
     open_btn = stage.locator("[data-report-open]").first
     assert open_btn.inner_text() == "欢迎纠错"
     open_btn.click()

@@ -243,7 +243,7 @@
   const heatColor = l => ["var(--line-soft)", "#e4e8ee", "#c3ccd9", "#8b9bb3", "#5b6f90"][l];
   const nameOf = k => ({ vocab: "词汇", grammar: "语法", reading: "阅读", listening: "听力", speaking: "口语", writing: "写作" }[k] || k);
   /* 题型/模块 key 的中文名（分类正确率表用） */
-  const typeLabel = k => ({ vocab: "单词", grammar: "句法纠错", chat: "对话室", speaking: "口语", listening: "听力", reading: "阅读", writing: "写作", speech: "口语测评", special: "专项训练", "special.grammar": "语法专项", drill: "专项训练", phonetics: "发音", diagnose: "能力诊断", notebook: "错题本", sandbox: "算法沙盘", ocrgrade: "拍照批改", mockexam: "全真模考", interview: "AI 面试", weak: "弱点突破" }[k] || k);
+  const typeLabel = k => ({ vocab: "单词", grammar: "句法纠错", chat: "对话室", speaking: "口语", listening: "听力", reading: "阅读", writing: "写作", speech: "口语测评", special: "专项训练", "special.grammar": "语法专项", drill: "专项训练", phonetics: "发音", diagnose: "能力诊断", notebook: "错题本", sandbox: "算法沙盘", ocrgrade: "拍照批改", mockexam: "全真模考", interview: "面试", weak: "弱点突破" }[k] || k);
   const skillName = k => {
     const [pre, valRaw] = k.split(":");
     const val = String(valRaw || "").replace(/^[a-z]{2,4}$/, s => s.toUpperCase());   // aps → APS

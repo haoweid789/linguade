@@ -1,4 +1,4 @@
-/* Lingguang · AI 出题 / 讲解生成
+/* Lingguang · 自动出题 / 讲解生成
    仅使用现有大模型通道（LD.LLM.chat）；未配置时明确返回 no-ai，不伪造内容。
    生成结果写入 contentPack（reading / grammar / lexicon），带 source=ai 与「未人工审校」标记。
    grounding 优先使用 Tatoeba 德中双语开放语料（contentPack.pairs，CC BY 2.0 FR）。 */
@@ -91,11 +91,11 @@
     if (!tfng.length && !mcq.length) throw new Error("缺少题目");
     const words = (Array.isArray(j.words) ? j.words : []).filter(x => x && isStr(x.de)).slice(0, 8)
       .map(x => ({ de: clean(x.de), zh: clean(x.zh) }));
-    const theme = clean(topic) || clean(j.theme) || "AI 生成";
+    const theme = clean(topic) || clean(j.theme) || "生成";
     const id = uid("ai-r", j.title + "|" + paras.map(p => p.de).join("|"));
     return {
       id, lv: level, theme, title: clean(j.title), titleZh: clean(j.titleZh),
-      src: "AI 生成 · 未人工审校", source: "ai", license: "AI-generated", t: Date.now(),
+      src: "生成 · 未人工审校", source: "ai", license: "generated", t: Date.now(),
       paras: paras.map(x => ({ de: clean(x.de), zh: clean(x.zh) })),
       headings, headingZh: (Array.isArray(j.headingZh) ? j.headingZh : []).slice(0, headings.length).map(clean),
       headingAns, tfng: tfng.map(x => ({ q: clean(x.q), qzh: clean(x.qzh), a: x.a, why: clean(x.why) })),
@@ -107,7 +107,7 @@
   async function generateReading(opts) {
     opts = opts || {};
     const level = LEVELS.includes(opts.level) ? opts.level : "B2";
-    if (!ready()) return fail("no-ai", "AI 出题需要先在设置中配置大模型；离线时请使用已有题库。");
+    if (!ready()) return fail("no-ai", "自动出题需要先在设置中配置大模型；离线时请使用已有题库。");
     const sys = `你是资深德语教师，为准备留德考试的中国学生编写原创阅读理解题。只输出严格 JSON，不要 Markdown：
 {"title":"德语标题","titleZh":"中文标题","theme":"主题","paras":[{"de":"德语段落","zh":"中文翻译"}],"headings":["德语小标题1","德语小标题2"],"headingZh":["中文小标题1","中文小标题2"],"headingAns":[0,1],"tfng":[{"q":"德语陈述","qzh":"中文陈述","a":"richtig|falsch|nicht im Text","why":"中文依据"}],"mcq":[{"q":"德语问题","qzh":"中文问题","opts":["A","B","C"],"a":0,"why":"中文解析"}],"words":[{"de":"词","zh":"中文"}]}
 规则：2 段，每段 2–3 句；语言符合 CEFR ${level}；headings/headingZh/headingAns 数量与段落数一致，headingAns 是段落对应的小标题下标；2 个 tfng、2 个 mcq，每题 3 个选项；words 选 4–6 个关键词；必须原创，不照抄参考句，不编造原文没有的细节；全部用简体中文讲解。`;
@@ -125,7 +125,7 @@
       LD.Store.save();
       return { ok: true, item };
     } catch (e) {
-      return fail("failed", "AI 生成失败：" + (e.message || e));
+      return fail("failed", "生成失败：" + (e.message || e));
     }
   }
 
@@ -140,7 +140,7 @@
     return {
       id, point: clean(j.point) || point, level: LEVELS.includes(j.level) ? j.level : level,
       explain: clean(j.explain), examples, exercises,
-      source: "ai", src: "AI 生成 · 未人工审校", license: "AI-generated", t: Date.now()
+      source: "ai", src: "生成 · 未人工审校", license: "generated", t: Date.now()
     };
   }
 
@@ -148,7 +148,7 @@
     opts = opts || {};
     const point = clean(opts.point) || "从句语序";
     const level = LEVELS.includes(opts.level) ? opts.level : "B1";
-    if (!ready()) return fail("no-ai", "AI 讲解需要先在设置中配置大模型；离线时可继续使用本地规则纠错。");
+    if (!ready()) return fail("no-ai", "讲解需要先在设置中配置大模型；离线时可继续使用本地规则纠错。");
     const sys = `你是德语语法老师。只输出严格 JSON：
 {"point":"知识点","level":"A2|B1|B2|C1|C2","explain":"中文讲解（80字内，先规则后例子）","examples":[{"de":"德语例句","zh":"中文"}],"exercises":[{"q":"德语填空或改错题","opts":["A","B","C"],"a":0,"why":"中文解析"}]}
 规则：2–3 个例句；3 道练习，每题 3 个选项；讲解必须准确、面向中国学生；不要照抄参考语料；只输出 JSON。`;
@@ -164,7 +164,7 @@
       LD.Store.save();
       return { ok: true, item };
     } catch (e) {
-      return fail("failed", "AI 讲解失败：" + (e.message || e));
+      return fail("failed", "讲解失败：" + (e.message || e));
     }
   }
 
@@ -177,7 +177,7 @@
       lvl: LEVELS.includes(x.lvl) ? x.lvl : level,
       ex: clean(x.ex), exzh: clean(x.exzh),
       domain: clean(x.domain) || domain || "专业词汇",
-      source: "ai", src: "AI 生成 · 未人工审校", license: "AI-generated", t: Date.now()
+      source: "ai", src: "生成 · 未人工审校", license: "generated", t: Date.now()
     }));
   }
 
@@ -186,7 +186,7 @@
     const level = LEVELS.includes(opts.level) ? opts.level : "B2";
     const domain = clean(opts.domain) || "留学事务";
     const count = Math.max(3, Math.min(10, Number(opts.count) || 5));
-    if (!ready()) return fail("no-ai", "AI 扩词需要先在设置中配置大模型；离线时请使用已有词库。");
+    if (!ready()) return fail("no-ai", "扩词需要先在设置中配置大模型；离线时请使用已有词库。");
     const existing = new Set((window.LD_LEX || []).map(r => String(r[0] || "").toLowerCase()));
     const sys = `你是德语词汇老师，为中国留德学生编写 CEFR 分级词条。只输出严格 JSON：
 {"items":[{"de":"德语词","art":"der|die|das|-","zh":"中文释义(<=15字)","pos":"n|v|adj|adv|prep|conj|pron|num|phr","lvl":"A2|B1|B2|C1|C2","ex":"德语例句(6-16词且含该词)","exzh":"例句中文","domain":"领域"}]}
@@ -207,7 +207,7 @@
       if (LD.Store.applyContentPack) LD.Store.applyContentPack();
       return { ok: true, items: rows };
     } catch (e) {
-      return fail("failed", "AI 扩词失败：" + (e.message || e));
+      return fail("failed", "扩词失败：" + (e.message || e));
     }
   }
 

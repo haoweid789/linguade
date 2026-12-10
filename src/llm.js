@@ -7,7 +7,7 @@
   const ready = () => { const c = cfg(); return !!(c.apiBase && c.apiKey); };
   /* 后端通道（FastAPI /api/ai/*）是否可用 */
   const backendReady = () => !!(window.LD.Backend && LD.Backend.ready());
-  /* 任一 AI 通道可用（后端优先，其次浏览器直连） */
+  /* 任一 模型通道可用（后端优先，其次浏览器直连） */
   const aiReady = () => backendReady() || ready();
 
   function chat(messages, opts) {
@@ -198,14 +198,14 @@
           return t;
         })
         .catch(err => directTranslate(src).catch(() => {
-          throw new Error("AI 翻译通道不可用（后端 " + err.message + "）");
+          throw new Error("翻译通道不可用（后端 " + err.message + "）");
         }));
     }
     return directTranslate(src);
   }
 
   function directTranslate(src) {
-    if (!ready()) return Promise.reject(new Error("离线模式未配置 AI 通道"));
+    if (!ready()) return Promise.reject(new Error("离线模式未配置 模型通道"));
     const sys = `你是面向中国德语学习者的翻译引擎。把用户的中文翻译成自然、口语化的德语，只输出德语译文，不要解释、不要加引号或代码块。
 如果原文已经是德语，原样返回；不要编造原文没有的信息。`;
     return chat([{ role: "system", content: sys }, { role: "user", content: src }], { temperature: 0.2, timeout: 30000 })
@@ -372,7 +372,7 @@
     if (!ready()) {
       return Promise.resolve({
         ok: false, reason: "no-ai",
-        message: "图像识别与批改需要 AI 通道：请在后端配置支持图片输入的视觉大模型（LINGUANG_LLM_*），或在「设置」中填写支持视觉的 LLM 地址与 Key。手写体无法仅靠本地规则识别。"
+        message: "图像识别与批改需要 模型通道：请在后端配置支持图片输入的视觉大模型（LINGUANG_LLM_*），或在「设置」中填写支持视觉的 LLM 地址与 Key。手写体无法仅靠本地规则识别。"
       });
     }
     const c = cfg();

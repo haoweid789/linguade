@@ -215,4 +215,4 @@ def test_vision_ready_badge_when_backend_reports_vision(page, mock_api):
     goto(page, "ocrgrade", wait=500)
     txt = page.evaluate("() => document.getElementById('view').innerText")
     assert "后端视觉大模型已就绪" in txt, txt[:400]
-    assert "当前没有可用的 AI 通道" not in txt, "有视觉通道时不应再显示无通道提示"
+    assert "当前没有可用的 模型通道" not in txt, "有视觉通道时不应再显示无通道提示"

@@ -383,10 +383,10 @@
 <script src="src/data/lexicon-7.js"></script>
 <script src="src/data/lexicon-8.js"></script><!-- 自建 B2/C1/C2 + 专业词汇（100 条） -->
 <script src="src/data/lexicon-9.js"></script><!-- 开放词典机器对齐扩展（1428 条，未人工审校） -->
-<script src="src/data/lexicon-10.js"></script><!-- 考试词汇 A1–C2（german_exam.db 导入，AI 辅助待人工复核） -->
+<script src="src/data/lexicon-10.js"></script><!-- 考试词汇 A1–C2（german_exam.db 导入，机器辅助待人工复核） -->
 <script src="src/data/lexicon-11.js"></script><!-- 高频扩展（德语词汇资料包 v4 合并，517 条） -->
 <script src="src/data/lexicon-human.js"></script><!-- 3.20 人工校订覆盖（唯一手工维护的复核文件） -->
-<script src="src/data/lexicon-review.js"></script><!-- 3.20 AI 辅助自动复核批次（tools/review_batch.py 生成） -->
+<script src="src/data/lexicon-review.js"></script><!-- 3.20 机器辅助自动复核批次（tools/review_batch.py 生成） -->
 <script src="src/data/grammar-exam.js"></script><!-- 语法速查 A1–C2（german_exam.db grammar_points） -->
 <script src="src/data/placement-grammar.js"></script><!-- C1 定级测评：语法题库（A1–C1 各 6 题，手写） -->
 <script src="src/data/exam-plan.js"></script><!-- 考试结构速查（Goethe / telc / TestDaF） -->
@@ -414,12 +414,12 @@
 <script data-page-node-id="9gjdhVKk7QKQ1i6PEnJ4c9" src="src/charts.js"></script>
 <!--pnid:core02--><!-- 核心层：UI 与路由（依赖 store/engine/llm/charts，仅在启动时使用） -->
 <script src="src/core/ui.js"></script>
-<script src="src/core/lex.js"></script><!-- 轻量查词：词库词形还原 + 可选 AI 释义缓存 -->
+<script src="src/core/lex.js"></script><!-- 轻量查词：词库词形还原 + 可选 模型释义缓存 -->
 <script src="src/core/wordlink.js"></script><!-- 划词公共层：quick（对话）/ popover（阅读·听力·写作） -->
 <script src="src/core/timeline.js"></script><!-- 留德时间轴状态：自动点亮 + 手动勾选 -->
 <script src="src/core/content-packs.js"></script><!-- 部署形态内容包发现（构建时注入清单，避免 404） -->
 <script src="src/core/path.js"></script><!-- 学习路径：任务映射 + 检查点解锁 -->
-<script src="src/core/aigen.js"></script><!-- AI 出题：阅读 / 语法讲解 / B2-C2 词汇（无模型时明确提示） -->
+<script src="src/core/aigen.js"></script><!-- 自动出题：阅读 / 语法讲解 / B2-C2 词汇（无模型时明确提示） -->
 <script src="src/core/router.js"></script>
 <!--pnid:adapters--><!-- 适配层：后端 API / 语音转写（可选，未配置时自动降级） -->
 <script src="src/adapters/backend.js"></script>

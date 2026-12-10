@@ -102,7 +102,7 @@
   }
 
   function sourceTag(rec) {
-    if (rec.source === "ai") return '<span class="tag tag-warn">AI 释义 · 未人工审校</span>';
+    if (rec.source === "ai") return '<span class="tag tag-warn">模型释义 · 未人工审校</span>';
     return '<span class="tag tag-ok">词库</span>';
   }
 
@@ -113,7 +113,7 @@
     const acts = pop.querySelector("#ldWordActs");
     if (!rec) {
       if (meta) meta.textContent = "词库未收录";
-      if (body) body.innerHTML = `<div class="hint" style="margin:0">${LD.LLM && LD.LLM.ready() ? "AI 释义没有返回：请稍后再试，或先加入生词本。" : "配置直连大模型后可查 AI 释义；也可以先加入生词本。"}</div>`;
+      if (body) body.innerHTML = `<div class="hint" style="margin:0">${LD.LLM && LD.LLM.ready() ? "模型释义没有返回：请稍后再试，或先加入生词本。" : "配置直连大模型后可查 模型释义；也可以先加入生词本。"}</div>`;
     } else {
       if (meta) meta.innerHTML = sourceTag(rec) + (rec.lvl ? ` <span class="tag">${esc(rec.lvl)}</span>` : "");
       const genCls = { der: "gen-m", die: "gen-f", das: "gen-n" }[String(rec.art || "").toLowerCase()] || "";

@@ -7587,7 +7587,7 @@ window.LD_LEX = (window.LD_LEX || []).concat([
 window.LD_LEX_MACHINE = new Set([...(window.LD_LEX_MACHINE || []),
   ...(window.LD_LEX || []).slice(window.LD_LEX_MACHINE_FROM_10).map(x => String(x[0]).toLowerCase())]);
 
-</script><!-- 考试词汇 A1–C2（german_exam.db 导入，AI 辅助待人工复核） -->
+</script><!-- 考试词汇 A1–C2（german_exam.db 导入，机器辅助待人工复核） -->
 <script>
 /* Lingguang 词库 Part 11 · 高频扩展（517 条）
    来源：德语词汇资料包 v4（8000 词）
@@ -8128,7 +8128,7 @@ window.LD_LEX_MACHINE = new Set([...(window.LD_LEX_MACHINE || []),
 <script>
 /* Lingguang · 人工校订覆盖（3.20）
    人工确认过释义 / 例句 / 词性的词头加入此集合；优先级最高，
-   会覆盖 AI 自动复核与机器待复核。这是唯一应手工编辑的复核文件；
+   会覆盖 机器自动复核与机器待复核。这是唯一应手工编辑的复核文件；
    lexicon-review.js 由 tools/review_batch.py 生成，请勿手改。 */
 window.LD_LEX_REVIEWED = new Set([
   // 示例："Beispiel",
@@ -8136,7 +8136,7 @@ window.LD_LEX_REVIEWED = new Set([
 
 </script><!-- 3.20 人工校订覆盖（唯一手工维护的复核文件） -->
 <script>
-/* Lingguang 3.20 · AI 辅助自动复核批次（工具生成，勿手改）
+/* Lingguang 3.20 · 机器辅助自动复核批次（工具生成，勿手改）
    只代表通过结构/一致性规则，不代表人工语义校订；
    重跑：python tools/review_batch.py --write */
 window.LD_LEX_REVIEWED = window.LD_LEX_REVIEWED || new Set();
@@ -8641,7 +8641,7 @@ window.LD_LEX_AI_REVIEWED = new Set([
 "wochenende"
 ]);
 
-</script><!-- 3.20 AI 辅助自动复核批次（tools/review_batch.py 生成） -->
+</script><!-- 3.20 机器辅助自动复核批次（tools/review_batch.py 生成） -->
 <script>
 /* Lingguang · 语法速查 A1–C2（71 个语法点）
    来源：german_exam.db grammar_points（中文讲解为本项目整理，例句为自写/改编）
@@ -10984,7 +10984,7 @@ window.LD_PATH = [
   }
 
   /* 已删除模块的遗留 localStorage 键：留着只会占配额，且导出时会带出无效数据。
-     AI 练习（aipractice）于 2026-11-18 移除，其历史会话不再可读。 */
+     练习（aipractice）于 2026-11-18 移除，其历史会话不再可读。 */
   const REMOVED_MODULE_KEYS = ["lingguang.aipractice.sessions"];
   function dropRemovedModuleKeys() {
     REMOVED_MODULE_KEYS.forEach(k => {
@@ -11818,7 +11818,7 @@ window.LD_PATH = [
         save();
         return { ok: true, kind: "pack", imported: fresh.length };
       }
-      /* 内容包 · Tatoeba 德中双语（tools/knowledge_ingest.py 产物）：供 AI 出题 grounding */
+      /* 内容包 · Tatoeba 德中双语（tools/knowledge_ingest.py 产物）：供出题 grounding */
       if (data && data.pack === "pairs" && Array.isArray(data.items)) {
         const items = data.items.filter(i => i && i.id && i.de && i.zh);
         if (!items.length) return { ok: false, error: "双语包为空或格式无效" };
@@ -11834,7 +11834,7 @@ window.LD_PATH = [
         save();
         return { ok: true, kind: "pack", imported: fresh.length };
       }
-      /* 内容包 · AI/人工语法讲解：并入 contentPack.grammar */
+      /* 内容包 · 模型/人工语法讲解：并入 contentPack.grammar */
       if (data && data.pack === "grammar" && Array.isArray(data.items)) {
         const items = data.items.filter(i => i && i.id && i.explain);
         if (!items.length) return { ok: false, error: "语法包为空或格式无效" };
@@ -12307,7 +12307,7 @@ window.LD_PATH = [
     return targets.length;
   }
 
-  /* 内容状态：human（人工校订）/ ai（AI 辅助自动复核）/ machine（待人工复核）。
+  /* 内容状态：human（人工校订）/ ai（机器辅助自动复核）/ machine（待人工复核）。
      首卡人工优先只认 human；ai 与 machine 都还不算人工校订。 */
   function qaOfHead(head) {
     const key = String(head).toLowerCase();
@@ -12369,7 +12369,7 @@ window.LD_PATH = [
     };
 
     /* 新词分两阶段：先抽人工校对词条（待复核禁入前段，首日牌面必须是可信词）；
-       人工池不足时再补 AI 辅助词条，并在词卡上标注复核状态 */
+       人工池不足时再补 机器辅助词条，并在词卡上标注复核状态 */
     const manual = pool.filter(w => !isMachine(w));
     const machine = pool.filter(isMachine);
     const firstDraw = Math.min(need, Math.ceil(need / 2), manual.length);
@@ -13460,7 +13460,7 @@ window.LD_PATH = [
   const ready = () => { const c = cfg(); return !!(c.apiBase && c.apiKey); };
   /* 后端通道（FastAPI /api/ai/*）是否可用 */
   const backendReady = () => !!(window.LD.Backend && LD.Backend.ready());
-  /* 任一 AI 通道可用（后端优先，其次浏览器直连） */
+  /* 任一 模型通道可用（后端优先，其次浏览器直连） */
   const aiReady = () => backendReady() || ready();
 
   function chat(messages, opts) {
@@ -13651,14 +13651,14 @@ window.LD_PATH = [
           return t;
         })
         .catch(err => directTranslate(src).catch(() => {
-          throw new Error("AI 翻译通道不可用（后端 " + err.message + "）");
+          throw new Error("翻译通道不可用（后端 " + err.message + "）");
         }));
     }
     return directTranslate(src);
   }
 
   function directTranslate(src) {
-    if (!ready()) return Promise.reject(new Error("离线模式未配置 AI 通道"));
+    if (!ready()) return Promise.reject(new Error("离线模式未配置 模型通道"));
     const sys = `你是面向中国德语学习者的翻译引擎。把用户的中文翻译成自然、口语化的德语，只输出德语译文，不要解释、不要加引号或代码块。
 如果原文已经是德语，原样返回；不要编造原文没有的信息。`;
     return chat([{ role: "system", content: sys }, { role: "user", content: src }], { temperature: 0.2, timeout: 30000 })
@@ -13825,7 +13825,7 @@ window.LD_PATH = [
     if (!ready()) {
       return Promise.resolve({
         ok: false, reason: "no-ai",
-        message: "图像识别与批改需要 AI 通道：请在后端配置支持图片输入的视觉大模型（LINGUANG_LLM_*），或在「设置」中填写支持视觉的 LLM 地址与 Key。手写体无法仅靠本地规则识别。"
+        message: "图像识别与批改需要 模型通道：请在后端配置支持图片输入的视觉大模型（LINGUANG_LLM_*），或在「设置」中填写支持视觉的 LLM 地址与 Key。手写体无法仅靠本地规则识别。"
       });
     }
     const c = cfg();
@@ -15076,7 +15076,7 @@ window.LD_PATH = [
 <script>
 /* Lingguang · 轻量查词层
    顺序：词库精确命中 → 规则词形还原（只接受词库命中）→ 直连大模型释义（可选，带缓存）。
-   未命中时不伪造词典释义；UI 会明确标注「AI 释义 · 未人工审校」。 */
+   未命中时不伪造词典释义；UI 会明确标注「模型释义 · 未人工审校」。 */
 (function () {
   const LD = (window.LD = window.LD || {});
   const CACHE_KEY = "lingguang.lexCache.v1";
@@ -15164,7 +15164,7 @@ window.LD_PATH = [
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(all)); } catch (e) { /* 配额满时静默 */ }
   }
 
-  /* AI 释义仅在「直连大模型」已配置时启用；后端通道当前没有词典端点。
+  /* 模型释义仅在「直连大模型」已配置时启用；后端通道当前没有词典端点。
      失败/离线返回 null，UI 只展示“词库未收录”，不伪造释义。 */
   function lookupAsync(word) {
     const hit = lookup(word);
@@ -15197,7 +15197,7 @@ window.LD_PATH = [
   LD.Lex = { lookup, lookupAsync, clean, fold, rebuild: buildIndex };
 })();
 
-</script><!-- 轻量查词：词库词形还原 + 可选 AI 释义缓存 -->
+</script><!-- 轻量查词：词库词形还原 + 可选 模型释义缓存 -->
 <script>
 /* Lingguang · 划词公共层
    - quick 模式：保留对话原有「点词即收藏」行为
@@ -15303,7 +15303,7 @@ window.LD_PATH = [
   }
 
   function sourceTag(rec) {
-    if (rec.source === "ai") return '<span class="tag tag-warn">AI 释义 · 未人工审校</span>';
+    if (rec.source === "ai") return '<span class="tag tag-warn">模型释义 · 未人工审校</span>';
     return '<span class="tag tag-ok">词库</span>';
   }
 
@@ -15314,7 +15314,7 @@ window.LD_PATH = [
     const acts = pop.querySelector("#ldWordActs");
     if (!rec) {
       if (meta) meta.textContent = "词库未收录";
-      if (body) body.innerHTML = `<div class="hint" style="margin:0">${LD.LLM && LD.LLM.ready() ? "AI 释义没有返回：请稍后再试，或先加入生词本。" : "配置直连大模型后可查 AI 释义；也可以先加入生词本。"}</div>`;
+      if (body) body.innerHTML = `<div class="hint" style="margin:0">${LD.LLM && LD.LLM.ready() ? "模型释义没有返回：请稍后再试，或先加入生词本。" : "配置直连大模型后可查 模型释义；也可以先加入生词本。"}</div>`;
     } else {
       if (meta) meta.innerHTML = sourceTag(rec) + (rec.lvl ? ` <span class="tag">${esc(rec.lvl)}</span>` : "");
       const genCls = { der: "gen-m", die: "gen-f", das: "gen-n" }[String(rec.art || "").toLowerCase()] || "";
@@ -15667,7 +15667,7 @@ window.LD_PATH = [
 
 </script><!-- 学习路径：任务映射 + 检查点解锁 -->
 <script>
-/* Lingguang · AI 出题 / 讲解生成
+/* Lingguang · 自动出题 / 讲解生成
    仅使用现有大模型通道（LD.LLM.chat）；未配置时明确返回 no-ai，不伪造内容。
    生成结果写入 contentPack（reading / grammar / lexicon），带 source=ai 与「未人工审校」标记。
    grounding 优先使用 Tatoeba 德中双语开放语料（contentPack.pairs，CC BY 2.0 FR）。 */
@@ -15760,11 +15760,11 @@ window.LD_PATH = [
     if (!tfng.length && !mcq.length) throw new Error("缺少题目");
     const words = (Array.isArray(j.words) ? j.words : []).filter(x => x && isStr(x.de)).slice(0, 8)
       .map(x => ({ de: clean(x.de), zh: clean(x.zh) }));
-    const theme = clean(topic) || clean(j.theme) || "AI 生成";
+    const theme = clean(topic) || clean(j.theme) || "生成";
     const id = uid("ai-r", j.title + "|" + paras.map(p => p.de).join("|"));
     return {
       id, lv: level, theme, title: clean(j.title), titleZh: clean(j.titleZh),
-      src: "AI 生成 · 未人工审校", source: "ai", license: "AI-generated", t: Date.now(),
+      src: "生成 · 未人工审校", source: "ai", license: "generated", t: Date.now(),
       paras: paras.map(x => ({ de: clean(x.de), zh: clean(x.zh) })),
       headings, headingZh: (Array.isArray(j.headingZh) ? j.headingZh : []).slice(0, headings.length).map(clean),
       headingAns, tfng: tfng.map(x => ({ q: clean(x.q), qzh: clean(x.qzh), a: x.a, why: clean(x.why) })),
@@ -15776,7 +15776,7 @@ window.LD_PATH = [
   async function generateReading(opts) {
     opts = opts || {};
     const level = LEVELS.includes(opts.level) ? opts.level : "B2";
-    if (!ready()) return fail("no-ai", "AI 出题需要先在设置中配置大模型；离线时请使用已有题库。");
+    if (!ready()) return fail("no-ai", "自动出题需要先在设置中配置大模型；离线时请使用已有题库。");
     const sys = `你是资深德语教师，为准备留德考试的中国学生编写原创阅读理解题。只输出严格 JSON，不要 Markdown：
 {"title":"德语标题","titleZh":"中文标题","theme":"主题","paras":[{"de":"德语段落","zh":"中文翻译"}],"headings":["德语小标题1","德语小标题2"],"headingZh":["中文小标题1","中文小标题2"],"headingAns":[0,1],"tfng":[{"q":"德语陈述","qzh":"中文陈述","a":"richtig|falsch|nicht im Text","why":"中文依据"}],"mcq":[{"q":"德语问题","qzh":"中文问题","opts":["A","B","C"],"a":0,"why":"中文解析"}],"words":[{"de":"词","zh":"中文"}]}
 规则：2 段，每段 2–3 句；语言符合 CEFR ${level}；headings/headingZh/headingAns 数量与段落数一致，headingAns 是段落对应的小标题下标；2 个 tfng、2 个 mcq，每题 3 个选项；words 选 4–6 个关键词；必须原创，不照抄参考句，不编造原文没有的细节；全部用简体中文讲解。`;
@@ -15794,7 +15794,7 @@ window.LD_PATH = [
       LD.Store.save();
       return { ok: true, item };
     } catch (e) {
-      return fail("failed", "AI 生成失败：" + (e.message || e));
+      return fail("failed", "生成失败：" + (e.message || e));
     }
   }
 
@@ -15809,7 +15809,7 @@ window.LD_PATH = [
     return {
       id, point: clean(j.point) || point, level: LEVELS.includes(j.level) ? j.level : level,
       explain: clean(j.explain), examples, exercises,
-      source: "ai", src: "AI 生成 · 未人工审校", license: "AI-generated", t: Date.now()
+      source: "ai", src: "生成 · 未人工审校", license: "generated", t: Date.now()
     };
   }
 
@@ -15817,7 +15817,7 @@ window.LD_PATH = [
     opts = opts || {};
     const point = clean(opts.point) || "从句语序";
     const level = LEVELS.includes(opts.level) ? opts.level : "B1";
-    if (!ready()) return fail("no-ai", "AI 讲解需要先在设置中配置大模型；离线时可继续使用本地规则纠错。");
+    if (!ready()) return fail("no-ai", "讲解需要先在设置中配置大模型；离线时可继续使用本地规则纠错。");
     const sys = `你是德语语法老师。只输出严格 JSON：
 {"point":"知识点","level":"A2|B1|B2|C1|C2","explain":"中文讲解（80字内，先规则后例子）","examples":[{"de":"德语例句","zh":"中文"}],"exercises":[{"q":"德语填空或改错题","opts":["A","B","C"],"a":0,"why":"中文解析"}]}
 规则：2–3 个例句；3 道练习，每题 3 个选项；讲解必须准确、面向中国学生；不要照抄参考语料；只输出 JSON。`;
@@ -15833,7 +15833,7 @@ window.LD_PATH = [
       LD.Store.save();
       return { ok: true, item };
     } catch (e) {
-      return fail("failed", "AI 讲解失败：" + (e.message || e));
+      return fail("failed", "讲解失败：" + (e.message || e));
     }
   }
 
@@ -15846,7 +15846,7 @@ window.LD_PATH = [
       lvl: LEVELS.includes(x.lvl) ? x.lvl : level,
       ex: clean(x.ex), exzh: clean(x.exzh),
       domain: clean(x.domain) || domain || "专业词汇",
-      source: "ai", src: "AI 生成 · 未人工审校", license: "AI-generated", t: Date.now()
+      source: "ai", src: "生成 · 未人工审校", license: "generated", t: Date.now()
     }));
   }
 
@@ -15855,7 +15855,7 @@ window.LD_PATH = [
     const level = LEVELS.includes(opts.level) ? opts.level : "B2";
     const domain = clean(opts.domain) || "留学事务";
     const count = Math.max(3, Math.min(10, Number(opts.count) || 5));
-    if (!ready()) return fail("no-ai", "AI 扩词需要先在设置中配置大模型；离线时请使用已有词库。");
+    if (!ready()) return fail("no-ai", "扩词需要先在设置中配置大模型；离线时请使用已有词库。");
     const existing = new Set((window.LD_LEX || []).map(r => String(r[0] || "").toLowerCase()));
     const sys = `你是德语词汇老师，为中国留德学生编写 CEFR 分级词条。只输出严格 JSON：
 {"items":[{"de":"德语词","art":"der|die|das|-","zh":"中文释义(<=15字)","pos":"n|v|adj|adv|prep|conj|pron|num|phr","lvl":"A2|B1|B2|C1|C2","ex":"德语例句(6-16词且含该词)","exzh":"例句中文","domain":"领域"}]}
@@ -15876,7 +15876,7 @@ window.LD_PATH = [
       if (LD.Store.applyContentPack) LD.Store.applyContentPack();
       return { ok: true, items: rows };
     } catch (e) {
-      return fail("failed", "AI 扩词失败：" + (e.message || e));
+      return fail("failed", "扩词失败：" + (e.message || e));
     }
   }
 
@@ -15887,7 +15887,7 @@ window.LD_PATH = [
   };
 })();
 
-</script><!-- AI 出题：阅读 / 语法讲解 / B2-C2 词汇（无模型时明确提示） -->
+</script><!-- 自动出题：阅读 / 语法讲解 / B2-C2 词汇（无模型时明确提示） -->
 <script>
 /* Lingguang · 路由层：路由分发 / 侧栏导航渲染 / 首页（总览）
  * 侧栏与首页的模块清单均来自 LD.modulesByGroup()（注册表 + 清单），不再手工维护。
@@ -16424,7 +16424,7 @@ window.LD_PATH = [
             <div class="grid g4" style="margin-top:14px">
               ${aboutStats.map(([v, k]) => `<div class="stat-tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("")}
             </div>
-            <div class="hint" style="margin-top:14px;line-height:1.8">内容来源与许可：项目自编词条与讲解；德语词形与例句参考 English Wiktionary / kaikki（CC BY-SA 3.0）、Tatoeba（CC BY 2.0 FR）、de.wikipedia（CC BY-SA 4.0）；英中释义参考 ECDICT（MIT）。AI 辅助释义条目会标注可信状态（人工编写 / 自动结构校验 / AI 生成未人工审校），欢迎在词卡上报错；机器词条等级为词频估计，不代表官方 CEFR 认定。</div>
+            <div class="hint" style="margin-top:14px;line-height:1.8">内容来源与许可：项目自编词条与讲解；德语词形与例句参考 English Wiktionary / kaikki（CC BY-SA 3.0）、Tatoeba（CC BY 2.0 FR）、de.wikipedia（CC BY-SA 4.0）；英中释义参考 ECDICT（MIT）。模型辅助释义条目会标注可信状态（人工编写 / 自动结构校验 / 生成未人工审校），欢迎在词卡上报错；机器词条等级为词频估计，不代表官方 CEFR 认定。</div>
           </div>
         </details>`;
       [...host.querySelectorAll(".mod-card,[data-home-route]")].forEach(c => c.onclick = e => {
@@ -17589,14 +17589,14 @@ window.LD_PATH = [
         <div id="exitRoundPane"></div>
         <details class="card card-pad vocab-why" style="margin-bottom:14px">
           <summary style="cursor:pointer;font-weight:600;font-size:14px">今天为什么练这 ${queue.length} 个词？</summary>
-          <div class="hint" style="margin-top:10px">内容来源：内置人工编写 <b>${humanAuthored}</b> 条 · 自动结构校验（非人工审校）<b>${aiReviewedCount}</b> 条 · AI 辅助生成未人工审校 <b>${pendingReview}</b> 条。三个数字分开统计，自动校验不会减少待人工审校的数量。</div>
+          <div class="hint" style="margin-top:10px">内容来源：内置人工编写 <b>${humanAuthored}</b> 条 · 自动结构校验（非人工审校）<b>${aiReviewedCount}</b> 条 · 机器辅助生成未人工审校 <b>${pendingReview}</b> 条。三个数字分开统计，自动校验不会减少待人工审校的数量。</div>
           <div class="grid g3" style="margin-top:12px">
             <div class="card card-pad stat"><div class="k">HLR 濒危</div><div class="v">${hlrDue.length}</div><div class="s">回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%</div></div>
             <div class="card card-pad stat"><div class="k">SM-2 到期</div><div class="v">${E().dueList().length}</div><div class="s">已到复习日期</div></div>
             <div class="card card-pad stat"><div class="k">自适应新词</div><div class="v">${queue.filter(q => !q.isDue).length}</div><div class="s">按等级与薄弱项加权</div></div>
           </div>
           ${hlrDue.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${hlrDue.slice(0, 4).map(x => `<span class="tag tag-warn">${x.w} · 回忆 ${x.p}%</span>`).join("")}</div>` : ""}
-          <div class="hint">队列顺序：HLR 濒危词（回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%，最危急优先）→ SM-2 到期词 → 按当前等级与薄弱项加权抽取的新词${examDate && examAdvance > 0 ? `；考试倒排把 ${examAdvance} 个晚于考期的词提前` : ""}。答对会延长半衰期，答错则减半——所以明天的队列会随你今天的表现变化。「AI 辅助释义 · 未人工审校」表示该条释义没有人工语义复核；「自动结构校验 · 未人工审校」表示只通过规则检查；「人工编写 / 校订」才是人工内容。</div>
+          <div class="hint">队列顺序：HLR 濒危词（回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%，最危急优先）→ SM-2 到期词 → 按当前等级与薄弱项加权抽取的新词${examDate && examAdvance > 0 ? `；考试倒排把 ${examAdvance} 个晚于考期的词提前` : ""}。答对会延长半衰期，答错则减半——所以明天的队列会随你今天的表现变化。「模型辅助释义 · 未人工审校」表示该条释义没有人工语义复核；「自动结构校验 · 未人工审校」表示只通过规则检查；「人工编写 / 校订」才是人工内容。</div>
           <div class="hint" style="margin-top:6px">词库分布：${levelDistribution()}。等级为学习顺序参考（机器词条按词频估计，非官方 CEFR 认定）。</div>
         </details>
         <div class="grid" style="grid-template-columns:1fr 260px">
@@ -17805,7 +17805,7 @@ window.LD_PATH = [
       ? `<div class="hint" style="margin:4px 0 0">词形：${esc(c.formOf)} 的${c.formKind === "participle" ? "过去分词" : "复数"}${c.formKind === "plural" ? " · 原形将单独学习" : c.formKind === "plural-keep" ? " · 原形暂未单独收录" : ""}</div>`
       : "";
     stage.innerHTML = `
-      <div class="vocab-meta" style="color:var(--text-3);font-size:12.5px">${c.lv} · ${posName(c.pos)} ${c.isDue ? `· <span class='tag tag-ok' title="${reason}">复习</span>` : `· <span class='tag' title="${reason}">新词</span>`} ${c.qa === "machine" ? '<span class="tag tag-warn" title="AI 辅助生成，释义与等级未经过人工语义审校">AI 辅助释义 · 未人工审校</span> <button type="button" class="inline-link" data-report-open>欢迎纠错</button>' : c.qa === "ai" ? '<span class="tag" title="通过结构脚本自动校验，并非人工语义审校；仍欢迎纠错">自动结构校验 · 未人工审校</span> <button type="button" class="inline-link" data-report-open>报错</button>' : '<button type="button" class="inline-link" data-report-open title="人工编写 / 校订词条">报错</button>'}${c.reg === "colloquial" ? ' <span class="tag tag-warn" title="口语 / 俚语用法，考试与正式写作不建议使用">口语 · 非正式</span>' : ""}${c.reg === "vulgar" ? ' <span class="tag tag-danger" title="粗俗用语，不会进入新词队列；查词时请谨慎使用">粗俗 · 不建议考试用</span>' : ""}</div>
+      <div class="vocab-meta" style="color:var(--text-3);font-size:12.5px">${c.lv} · ${posName(c.pos)} ${c.isDue ? `· <span class='tag tag-ok' title="${reason}">复习</span>` : `· <span class='tag' title="${reason}">新词</span>`} ${c.qa === "machine" ? '<span class="tag tag-warn" title="机器辅助生成，释义与等级未经过人工语义审校">模型辅助释义 · 未人工审校</span> <button type="button" class="inline-link" data-report-open>欢迎纠错</button>' : c.qa === "ai" ? '<span class="tag" title="通过结构脚本自动校验，并非人工语义审校；仍欢迎纠错">自动结构校验 · 未人工审校</span> <button type="button" class="inline-link" data-report-open>报错</button>' : '<button type="button" class="inline-link" data-report-open title="人工编写 / 校订词条">报错</button>'}${c.reg === "colloquial" ? ' <span class="tag tag-warn" title="口语 / 俚语用法，考试与正式写作不建议使用">口语 · 非正式</span>' : ""}${c.reg === "vulgar" ? ' <span class="tag tag-danger" title="粗俗用语，不会进入新词队列；查词时请谨慎使用">粗俗 · 不建议考试用</span>' : ""}</div>
       ${reportEcho(c.de)}
       <div class="vocab-word" lang="de" style="margin-top:10px">${artHtml}${esc(c.de)}</div>
       <div class="vocab-phon">${phonetic(c.de)}${phonetic(c.de) ? '<span class="phon-note">规则推导音标 · 非词典标音</span>' : ""}</div>
@@ -17813,7 +17813,7 @@ window.LD_PATH = [
       ${strengthHtml}
       <div id="reveal" style="display:none;width:100%;max-width:620px">
         <div class="vocab-zh">${esc(c.zh)}</div>
-        ${c.ex ? `<div class="vocab-ex"><div class="de">${esc(c.ex)}</div><div class="zh">${esc(c.exzh || "")}</div></div>` : `<div class="hint" style="margin-top:10px">暂无可靠例句${c.qa === "machine" ? "；AI 例句未通过校验时宁可不显示" : ""}。</div>`}
+        ${c.ex ? `<div class="vocab-ex"><div class="de">${esc(c.ex)}</div><div class="zh">${esc(c.exzh || "")}</div></div>` : `<div class="hint" style="margin-top:10px">暂无可靠例句${c.qa === "machine" ? "；生成例句未通过校验时宁可不显示" : ""}。</div>`}
       </div>
       <div class="vocab-actions">
         <button class="btn" id="flipBtn">显示释义 (空格)</button>
@@ -18158,8 +18158,8 @@ window.LD_PATH = [
               </div>
             </div>
             <div class="card card-pad" style="margin-top:12px;border-color:var(--accent)">
-              <h2 style="margin:0 0 6px;font-size:13.5px">AI 知识点讲解</h2>
-              <div class="hint" style="margin:0 0 8px">按知识点生成中文讲解 + 3 道练习；AI 内容标注「未人工审校」。</div>
+              <h2 style="margin:0 0 6px;font-size:13.5px">知识点讲解</h2>
+              <div class="hint" style="margin:0 0 8px">按知识点生成中文讲解 + 3 道练习；生成内容标注「未人工审校」。</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <select id="gAiPoint" aria-label="AI 语法点" style="flex:1;min-width:150px">
                   ${(window.LD.AIGen ? LD.AIGen.GRAMMAR_POINTS : []).map(p => `<option value="${p.nm}" data-lv="${p.level}">${p.nm}</option>`).join("")}
@@ -18342,7 +18342,7 @@ window.LD_PATH = [
       <div style="padding:10px 11px;border-radius:9px;background:var(--brand-soft);border:1px solid var(--line-soft)">
         <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
           <b style="font-size:13px">${esc(item.point)}</b>
-          <span class="tag tag-warn">AI 生成 · 未人工审校</span>
+          <span class="tag tag-warn">生成 · 未人工审校</span>
         </div>
         <div style="font-size:12.5px;line-height:1.8;margin-top:6px">${esc(item.explain)}</div>
         ${(item.examples || []).length ? `<div style="margin-top:7px">${item.examples.map(x => `<div style="font-size:12px;line-height:1.65"><span class="de">${esc(x.de)}</span>${x.zh ? `<span style="color:var(--text-3)"> — ${esc(x.zh)}</span>` : ""}</div>`).join("")}</div>` : ""}
@@ -18517,7 +18517,7 @@ window.LD_PATH = [
 
   const Mod = {
     title: "德语对话室",
-    desc: "人设 × 场景 × 音色：四种对话人设、点词与整句入库、中文输入（AI 通道）",
+    desc: "人设 × 场景 × 音色：四种对话人设、点词与整句入库、中文输入（模型通道）",
     render(host, ctx) {
       routeToken++;
       sending = false;
@@ -18526,7 +18526,7 @@ window.LD_PATH = [
       clearArmed = false;
       host.innerHTML = `
         <div class="page-head"><h1>德语对话室</h1>
-          <p>选一个人设再开口。中文输入需要 AI 翻译通道，离线会明确提示。<b>点击消息中的任意德语单词</b>可连同原句收入生词本。</p>
+          <p>选一个人设再开口。中文输入需要 翻译通道，离线会明确提示。<b>点击消息中的任意德语单词</b>可连同原句收入生词本。</p>
         </div>
         ${window.LD.FirstWeek ? window.LD.FirstWeek.notice(window.LD.FirstWeek.contextFor("chat")) : ""}
         <div class="chat-room">
@@ -18840,7 +18840,7 @@ window.LD_PATH = [
       if (m.role === "system") return head + `<div class="msg system">${esc(m.content)}</div>`;
       const note = m.orig ? `<span class="tip">中文原句：${esc(m.orig)} · 大模型翻译</span>` : "";
       const tip = m.tip ? `<span class="tip">${esc(m.tip)}</span>` : "";
-      /* 对话室 → 口语测评（用户 2026-11-20 要求）：每条 AI 德语回复都能直接送去跟读评分 */
+      /* 对话室 → 口语测评（用户 2026-11-20 要求）：每条 模型回复都能直接送去跟读评分 */
       const drill = (m.role === "assistant")
         ? `<button type="button" class="btn btn-sm msg-drill" data-drill="${esc(m.content.slice(0, 200))}" title="把这句话送去口语测评跟读">跟读评分</button>`
         : "";
@@ -19234,7 +19234,7 @@ window.LD_PATH = [
         if (!current()) return;
         const t = host.querySelector("#typing"); if (t) t.remove();
         sending = false;
-        toast(`中文翻译不可用：${window.LD.UI && window.LD.UI.netErr ? window.LD.UI.netErr(e) : String(e && e.message || e)}。请用德语输入，或在设置中配置 AI 通道。`, "err");
+        toast(`中文翻译不可用：${window.LD.UI && window.LD.UI.netErr ? window.LD.UI.netErr(e) : String(e && e.message || e)}。请用德语输入，或在设置中配置 模型通道。`, "err");
       });
   }
 
@@ -19369,7 +19369,7 @@ window.LD_PATH = [
   function toast(m, t) { window.LD.UI && window.LD.UI.toast(m, t); }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "德语对话室", icon: "❝", group: "学习闭环", priority: "P0", order: 4, ds: "四种人设 × 场景 × 音色，点词与整句入库，中文输入走 AI 翻译通道" });
+  Object.assign(Mod, { label: "德语对话室", icon: "❝", group: "学习闭环", priority: "P0", order: 4, ds: "四种人设 × 场景 × 音色，点词与整句入库，中文输入走 翻译通道" });
   window.LD.define("chat", Mod);
 })();
 
@@ -21727,7 +21727,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           </div>
           <div class="card-pad" style="padding-top:0;padding-bottom:10px;border-top:1px dashed var(--line)">
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <b style="font-size:13px">AI 扩展词汇</b>
+              <b style="font-size:13px">扩展词汇</b>
               <span class="hint" style="margin:0">B2 / C1 / C2 / 专业词</span>
               <select id="aiVocabLevel" aria-label="生词等级" style="width:auto">
                 ${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B2" ? "selected" : ""}>${l}</option>`).join("")}
@@ -21801,7 +21801,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     input.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
   }
 
-  /* AI 扩展 B2/C1/C2/专业词：加入 contentPack.lexicon 后，单词练习会自动纳入队列 */
+  /* 扩展 B2/C1/C2/专业词：加入 contentPack.lexicon 后，单词练习会自动纳入队列 */
   function bindAIVocab(host, ctx) {
     const btn = host.querySelector("#aiVocabGen");
     if (!btn) return;
@@ -21821,7 +21821,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       btn.textContent = old;
       if (!r.ok) { out.textContent = r.message || "生成失败"; return; }
       out.innerHTML = `
-        <div style="margin-top:4px">已加入词库，可在「单词练习」队列中复习；标 <span class="tag tag-warn">AI · 未人工审校</span> 的词条尚未经过人工语义复核。</div>
+        <div style="margin-top:4px">已加入词库，可在「单词练习」队列中复习；标 <span class="tag tag-warn">模型 · 未人工审校</span> 的词条尚未经过人工语义复核。</div>
         ${r.items.map(x => `<div class="list-item" style="padding:6px 0">
           <div class="main"><div class="t1"><b class="de">${esc(x.art && x.art !== "-" ? x.art + " " : "")}${esc(x.de)}</b> <span class="tag tag-warn">${esc(x.lvl)} · ${esc(x.domain)}</span></div>
           <div class="t2">${esc(x.zh)}${x.ex ? ` · ${esc(x.ex)}` : ""}</div></div>
@@ -21829,7 +21829,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
         </div>`).join("")}`;
       out.querySelectorAll("[data-ai-word]").forEach(b => b.onclick = () => {
         const item = window.LD.Store.addWord({
-          de: b.dataset.aiWord, zh: b.dataset.aiZh, ctx: b.dataset.aiCtx, scene: "AI 词汇"
+          de: b.dataset.aiWord, zh: b.dataset.aiZh, ctx: b.dataset.aiCtx, scene: "扩展词汇"
         });
         if (item) { toast(`已收藏「${item.de}」`, "ok"); paintBank(host, ctx); b.disabled = true; b.textContent = "已收藏"; }
       });
@@ -22229,7 +22229,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   const heatColor = l => ["var(--line-soft)", "#e4e8ee", "#c3ccd9", "#8b9bb3", "#5b6f90"][l];
   const nameOf = k => ({ vocab: "词汇", grammar: "语法", reading: "阅读", listening: "听力", speaking: "口语", writing: "写作" }[k] || k);
   /* 题型/模块 key 的中文名（分类正确率表用） */
-  const typeLabel = k => ({ vocab: "单词", grammar: "句法纠错", chat: "对话室", speaking: "口语", listening: "听力", reading: "阅读", writing: "写作", speech: "口语测评", special: "专项训练", "special.grammar": "语法专项", drill: "专项训练", phonetics: "发音", diagnose: "能力诊断", notebook: "错题本", sandbox: "算法沙盘", ocrgrade: "拍照批改", mockexam: "全真模考", interview: "AI 面试", weak: "弱点突破" }[k] || k);
+  const typeLabel = k => ({ vocab: "单词", grammar: "句法纠错", chat: "对话室", speaking: "口语", listening: "听力", reading: "阅读", writing: "写作", speech: "口语测评", special: "专项训练", "special.grammar": "语法专项", drill: "专项训练", phonetics: "发音", diagnose: "能力诊断", notebook: "错题本", sandbox: "算法沙盘", ocrgrade: "拍照批改", mockexam: "全真模考", interview: "面试", weak: "弱点突破" }[k] || k);
   const skillName = k => {
     const [pre, valRaw] = k.split(":");
     const val = String(valRaw || "").replace(/^[a-z]{2,4}$/, s => s.toUpperCase());   // aps → APS
@@ -23850,7 +23850,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     } catch (e) { /* 配额满时静默，下一次重新解析 */ }
   }
 
-  /* 离线解析：分句 + 词库释义 + 规则提示；不伪造 AI 才能给出的逐句翻译 */
+  /* 离线解析：分句 + 词库释义 + 规则提示；不伪造模型才能给出的逐句翻译 */
   function localParse(text, zh) {
     const parts = String(text || "").split(/(?<=[.!?])\s+/).filter(Boolean);
     const words = [];
@@ -23877,7 +23877,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   function renderParsed(box, data, cached) {
-    const src = cached ? "AI 解析 · 已缓存" : data.source === "llm" ? "AI 解析" : "离线解析 · 分句 + 词库释义";
+    const src = cached ? "模型解析 · 已缓存" : data.source === "llm" ? "模型解析" : "离线解析 · 分句 + 词库释义";
     let html = `<div class="para-parse"><div class="para-parse-hd">${src}</div>`;
     if (data.translation) html += `<div style="font-size:12.5px;line-height:1.7"><b>整段翻译</b>：${esc(data.translation)}</div>`;
     if (Array.isArray(data.sentences) && data.sentences.length) {
@@ -24177,8 +24177,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       <div class="card card-pad" style="margin-bottom:14px;border-color:var(--accent)" ${activeRun ? "hidden" : ""}>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <div style="flex:1;min-width:220px">
-            <b style="font-size:14px">AI 生成阅读题</b>
-            <div class="hint" style="margin:2px 0 0">题库做完时按等级与主题生成原创短文 + 题目；生成内容标注「AI 生成 · 未人工审校」。</div>
+            <b style="font-size:14px">生成阅读题</b>
+            <div class="hint" style="margin:2px 0 0">题库做完时按等级与主题生成原创短文 + 题目；生成内容标注「生成 · 未人工审校」。</div>
           </div>
           <select id="aiReadLevel" aria-label="阅读等级" style="width:auto">${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B2" ? "selected" : ""}>${l}</option>`).join("")}</select>
           <input id="aiReadTopic" type="text" aria-label="阅读主题" placeholder="主题（可选）" style="width:180px">
@@ -24191,8 +24191,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
           const rec = done[p.id];
           const total = p.headings.length + p.tfng.length + p.mcq.length;
           const w = words(p);
-          const source = p.src || (p.source === "ai" ? "AI 生成 · 未人工审校" : "内置内容");
-          const trust = p.source === "ai" || /AI 生成|待校对/.test(source) ? "AI 生成 · 未人工审校" : "内置内容 · 人工编写";
+          const source = p.src || (p.source === "ai" ? "生成 · 未人工审校" : "内置内容");
+          const trust = p.source === "ai" || /AI 生成|待校对/.test(source) ? "生成 · 未人工审校" : "内置内容 · 人工编写";
           return `<button class="card card-pad reading-card" type="button" data-p="${esc(p.id)}" aria-label="开始阅读：${esc(p.title)}">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
               <h3 style="margin:0;font-size:15px;line-height:1.5" class="de">${esc(p.title)}</h3>
@@ -24731,7 +24731,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 
 </script>
 <script>
-/* 模块 8 · AI 模拟面试：APS 审核 / 入学面试真题追问 → 结构化评估报告 */
+/* 模块 8 · 模拟面试：APS 审核 / 入学面试真题追问 → 结构化评估报告 */
 (function () {
   const S = () => window.LD.Store.s;
   /* 模型生成的报告字段与用户口语转写都进 HTML，一律转义（2026-11-18 修复 S2） */
@@ -24781,7 +24781,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   const Mod = {
-    title: "AI 模拟面试",
+    title: "模拟面试",
     desc: "APS 审核与入学面试真题 + 多轮追问，生成四维结构化评估报告",
     render(host, ctx) {
       bindRouteCleanup();
@@ -24791,7 +24791,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       evaluationPending = false;
       interviewStage = "intro";
       host.innerHTML = `
-        <div class="page-head"><h1>AI 模拟面试</h1>
+        <div class="page-head"><h1>模拟面试</h1>
           <p>覆盖 APS 审核面谈与语言中心入学面试两类场景，含追问链条与评估报告。</p></div>
         <div class="card card-pad" style="margin-bottom:14px">
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -25047,7 +25047,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   function toast(m, t) { window.LD.UI && window.LD.UI.toast(m, t); }
 
   /* 模块元数据：分组 / 图标 / 名称 / 优先级 / 顺序 / 简介（导航与首页据此渲染） */
-  Object.assign(Mod, { label: "AI 模拟面试", icon: "◈", group: "场景实战", priority: "P1", order: 16, nav: "more", ds: "APS 与入学真题追问 + 结构化评估报告" });
+  Object.assign(Mod, { label: "模拟面试", icon: "◈", group: "场景实战", priority: "P1", order: 16, nav: "more", ds: "APS 与入学真题追问 + 结构化评估报告" });
   window.LD.define("interview", Mod);
 })();
 
@@ -26287,7 +26287,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
       };
       host.innerHTML = `
         <div class="page-head"><h1>拍照批改</h1>
-          <p>把写在纸上的德语拍下来：一次调用同时完成「识别转录 + 批改」。手写体依赖 AI 通道（后端视觉大模型，或你在「设置」中直连的视觉模型）。</p></div>
+          <p>把写在纸上的德语拍下来：一次调用同时完成「识别转录 + 批改」。手写体依赖 模型通道（后端视觉大模型，或你在「设置」中直连的视觉模型）。</p></div>
 
         <div class="card card-pad" style="margin-bottom:14px">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
@@ -26377,9 +26377,9 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
      unknown（后端已配置但还没探出能力）不拦——让请求自己去说结论。 */
   const NO_CHANNEL_TPL = `
       <div class="card card-pad" style="border-color:var(--accent)">
-        <div style="font-weight:600;margin-bottom:6px">当前没有可用的 AI 通道</div>
-        <div class="hint" style="margin:0 0 10px">手写/印刷体识别需要 AI 通道：下面任意一条配置都可以。识别本身是本地无依赖的，缺的只是「读图」这一步。</div>
-        <div class="hint" style="margin:0 0 6px"><b>① 后端视觉模型（全站统一，管理员配置）</b>：管理端 → <b>AI 配置 → 视觉模型</b>，填服务地址 + API Key + 支持图片的模型名，保存后全站生效。也可用环境变量 <code>LINGUANG_VISION_BASE_URL</code> / <code>LINGUANG_VISION_API_KEY</code> / <code>LINGUANG_VISION_MODEL</code>。<br><span style="color:var(--text-3)">注意：对话用的文本模型（deepseek-chat 等）不能看图，需要单独配一路视觉模型。</span></div>
+        <div style="font-weight:600;margin-bottom:6px">当前没有可用的 模型通道</div>
+        <div class="hint" style="margin:0 0 10px">手写/印刷体识别需要 模型通道：下面任意一条配置都可以。识别本身是本地无依赖的，缺的只是「读图」这一步。</div>
+        <div class="hint" style="margin:0 0 6px"><b>① 后端视觉模型（全站统一，管理员配置）</b>：管理端 → <b>模型配置 → 视觉模型</b>，填服务地址 + API Key + 支持图片的模型名，保存后全站生效。也可用环境变量 <code>LINGUANG_VISION_BASE_URL</code> / <code>LINGUANG_VISION_API_KEY</code> / <code>LINGUANG_VISION_MODEL</code>。<br><span style="color:var(--text-3)">注意：对话用的文本模型（deepseek-chat 等）不能看图，需要单独配一路视觉模型。</span></div>
         <div class="hint" style="margin:0 0 6px"><b>② 华为云手写 OCR</b>：<code>LINGUANG_OCR_BASE_URL</code> / <code>OCR_PROJECT_ID</code> / <code>OCR_AK</code> / <code>OCR_SK</code> 四项填齐</div>
         <div class="hint" style="margin:0"><b>③ 由管理员配置</b>：管理员可在 设置 → <b>视觉模型（拍照批改 / 图片识别，本机直连）</b> 填 API 地址 + Key；普通学习者请联系管理员开通识别通道</div>
       </div>`;
@@ -26460,7 +26460,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
     }
 
     const conf = r.confidence == null ? "" : `<span class="tag ${r.confidence >= 0.8 ? "tag-ok" : "tag-warn"}">识别置信度 ${Math.round(r.confidence * 100)}%</span>`;
-    const srcTag = `<span class="tag">${r.source === "vision-llm" ? "后端视觉大模型" : r.source === "direct-vision" ? "直连视觉模型" : "AI"}</span>`;
+    const srcTag = `<span class="tag">${r.source === "vision-llm" ? "后端视觉大模型" : r.source === "direct-vision" ? "直连视觉模型" : "模型"}</span>`;
     const score = (r.score && r.score.overall != null) ? `
       <div class="card card-pad stat" style="margin-bottom:10px">
         <div class="k">综合评分</div>
@@ -27800,7 +27800,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
   }
 
   /* meOverride 仅用于测试/预览：不传时用当前登录态。
-     adminBox 里含「本机直连」与 AI 配置，只对管理员显示。 */
+     adminBox 里含「本机直连」与 模型配置，只对管理员显示。 */
   function syncAccountUI(meOverride) {
     const who = arguments.length ? meOverride : me;
     const name = $("acctName"), badge = $("acctBadge"), out = $("logoutBtn"), box = $("adminBox");

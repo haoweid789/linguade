@@ -384,7 +384,7 @@
   }
 
   /* 已删除模块的遗留 localStorage 键：留着只会占配额，且导出时会带出无效数据。
-     AI 练习（aipractice）于 2026-11-18 移除，其历史会话不再可读。 */
+     练习（aipractice）于 2026-11-18 移除，其历史会话不再可读。 */
   const REMOVED_MODULE_KEYS = ["lingguang.aipractice.sessions"];
   function dropRemovedModuleKeys() {
     REMOVED_MODULE_KEYS.forEach(k => {
@@ -1218,7 +1218,7 @@
         save();
         return { ok: true, kind: "pack", imported: fresh.length };
       }
-      /* 内容包 · Tatoeba 德中双语（tools/knowledge_ingest.py 产物）：供 AI 出题 grounding */
+      /* 内容包 · Tatoeba 德中双语（tools/knowledge_ingest.py 产物）：供出题 grounding */
       if (data && data.pack === "pairs" && Array.isArray(data.items)) {
         const items = data.items.filter(i => i && i.id && i.de && i.zh);
         if (!items.length) return { ok: false, error: "双语包为空或格式无效" };
@@ -1234,7 +1234,7 @@
         save();
         return { ok: true, kind: "pack", imported: fresh.length };
       }
-      /* 内容包 · AI/人工语法讲解：并入 contentPack.grammar */
+      /* 内容包 · 模型/人工语法讲解：并入 contentPack.grammar */
       if (data && data.pack === "grammar" && Array.isArray(data.items)) {
         const items = data.items.filter(i => i && i.id && i.explain);
         if (!items.length) return { ok: false, error: "语法包为空或格式无效" };

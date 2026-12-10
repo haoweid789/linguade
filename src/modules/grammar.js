@@ -38,8 +38,8 @@
               </div>
             </div>
             <div class="card card-pad" style="margin-top:12px;border-color:var(--accent)">
-              <h2 style="margin:0 0 6px;font-size:13.5px">AI 知识点讲解</h2>
-              <div class="hint" style="margin:0 0 8px">按知识点生成中文讲解 + 3 道练习；AI 内容标注「未人工审校」。</div>
+              <h2 style="margin:0 0 6px;font-size:13.5px">知识点讲解</h2>
+              <div class="hint" style="margin:0 0 8px">按知识点生成中文讲解 + 3 道练习；生成内容标注「未人工审校」。</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <select id="gAiPoint" aria-label="AI 语法点" style="flex:1;min-width:150px">
                   ${(window.LD.AIGen ? LD.AIGen.GRAMMAR_POINTS : []).map(p => `<option value="${p.nm}" data-lv="${p.level}">${p.nm}</option>`).join("")}
@@ -222,7 +222,7 @@
       <div style="padding:10px 11px;border-radius:9px;background:var(--brand-soft);border:1px solid var(--line-soft)">
         <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
           <b style="font-size:13px">${esc(item.point)}</b>
-          <span class="tag tag-warn">AI 生成 · 未人工审校</span>
+          <span class="tag tag-warn">生成 · 未人工审校</span>
         </div>
         <div style="font-size:12.5px;line-height:1.8;margin-top:6px">${esc(item.explain)}</div>
         ${(item.examples || []).length ? `<div style="margin-top:7px">${item.examples.map(x => `<div style="font-size:12px;line-height:1.65"><span class="de">${esc(x.de)}</span>${x.zh ? `<span style="color:var(--text-3)"> — ${esc(x.zh)}</span>` : ""}</div>`).join("")}</div>` : ""}

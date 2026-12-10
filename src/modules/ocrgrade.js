@@ -34,7 +34,7 @@
       };
       host.innerHTML = `
         <div class="page-head"><h1>拍照批改</h1>
-          <p>把写在纸上的德语拍下来：一次调用同时完成「识别转录 + 批改」。手写体依赖 AI 通道（后端视觉大模型，或你在「设置」中直连的视觉模型）。</p></div>
+          <p>把写在纸上的德语拍下来：一次调用同时完成「识别转录 + 批改」。手写体依赖 模型通道（后端视觉大模型，或你在「设置」中直连的视觉模型）。</p></div>
 
         <div class="card card-pad" style="margin-bottom:14px">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
@@ -124,9 +124,9 @@
      unknown（后端已配置但还没探出能力）不拦——让请求自己去说结论。 */
   const NO_CHANNEL_TPL = `
       <div class="card card-pad" style="border-color:var(--accent)">
-        <div style="font-weight:600;margin-bottom:6px">当前没有可用的 AI 通道</div>
-        <div class="hint" style="margin:0 0 10px">手写/印刷体识别需要 AI 通道：下面任意一条配置都可以。识别本身是本地无依赖的，缺的只是「读图」这一步。</div>
-        <div class="hint" style="margin:0 0 6px"><b>① 后端视觉模型（全站统一，管理员配置）</b>：管理端 → <b>AI 配置 → 视觉模型</b>，填服务地址 + API Key + 支持图片的模型名，保存后全站生效。也可用环境变量 <code>LINGUANG_VISION_BASE_URL</code> / <code>LINGUANG_VISION_API_KEY</code> / <code>LINGUANG_VISION_MODEL</code>。<br><span style="color:var(--text-3)">注意：对话用的文本模型（deepseek-chat 等）不能看图，需要单独配一路视觉模型。</span></div>
+        <div style="font-weight:600;margin-bottom:6px">当前没有可用的 模型通道</div>
+        <div class="hint" style="margin:0 0 10px">手写/印刷体识别需要 模型通道：下面任意一条配置都可以。识别本身是本地无依赖的，缺的只是「读图」这一步。</div>
+        <div class="hint" style="margin:0 0 6px"><b>① 后端视觉模型（全站统一，管理员配置）</b>：管理端 → <b>模型配置 → 视觉模型</b>，填服务地址 + API Key + 支持图片的模型名，保存后全站生效。也可用环境变量 <code>LINGUANG_VISION_BASE_URL</code> / <code>LINGUANG_VISION_API_KEY</code> / <code>LINGUANG_VISION_MODEL</code>。<br><span style="color:var(--text-3)">注意：对话用的文本模型（deepseek-chat 等）不能看图，需要单独配一路视觉模型。</span></div>
         <div class="hint" style="margin:0 0 6px"><b>② 华为云手写 OCR</b>：<code>LINGUANG_OCR_BASE_URL</code> / <code>OCR_PROJECT_ID</code> / <code>OCR_AK</code> / <code>OCR_SK</code> 四项填齐</div>
         <div class="hint" style="margin:0"><b>③ 由管理员配置</b>：管理员可在 设置 → <b>视觉模型（拍照批改 / 图片识别，本机直连）</b> 填 API 地址 + Key；普通学习者请联系管理员开通识别通道</div>
       </div>`;
@@ -207,7 +207,7 @@
     }
 
     const conf = r.confidence == null ? "" : `<span class="tag ${r.confidence >= 0.8 ? "tag-ok" : "tag-warn"}">识别置信度 ${Math.round(r.confidence * 100)}%</span>`;
-    const srcTag = `<span class="tag">${r.source === "vision-llm" ? "后端视觉大模型" : r.source === "direct-vision" ? "直连视觉模型" : "AI"}</span>`;
+    const srcTag = `<span class="tag">${r.source === "vision-llm" ? "后端视觉大模型" : r.source === "direct-vision" ? "直连视觉模型" : "模型"}</span>`;
     const score = (r.score && r.score.overall != null) ? `
       <div class="card card-pad stat" style="margin-bottom:10px">
         <div class="k">综合评分</div>

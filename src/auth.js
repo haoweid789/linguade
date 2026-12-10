@@ -173,7 +173,7 @@
   }
 
   /* meOverride 仅用于测试/预览：不传时用当前登录态。
-     adminBox 里含「本机直连」与 AI 配置，只对管理员显示。 */
+     adminBox 里含「本机直连」与 模型配置，只对管理员显示。 */
   function syncAccountUI(meOverride) {
     const who = arguments.length ? meOverride : me;
     const name = $("acctName"), badge = $("acctBadge"), out = $("logoutBtn"), box = $("adminBox");

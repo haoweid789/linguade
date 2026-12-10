@@ -329,7 +329,7 @@ def test_writing_history_and_delta(page):
     text = ("Sehr geehrte Damen und Herren, ich habe mich für einen Kurs angemeldet. "
             "Leider gibt es ein Problem mit der Zeit. Deshalb möchte ich bitte umbuchen. "
             "Sie erreichen mich unter Mail. Mit freundlichen Grüßen")
-    for _ in range(2):                      # 无 AI 通道 → submit 走本地引擎兜底链路
+    for _ in range(2):                      # 无 模型通道 → submit 走本地引擎兜底链路
         page.fill("#wIn", text)
         page.click("#wSubmit")
         page.wait_for_timeout(900)

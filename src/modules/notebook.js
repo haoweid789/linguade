@@ -94,7 +94,7 @@
           </div>
           <div class="card-pad" style="padding-top:0;padding-bottom:10px;border-top:1px dashed var(--line)">
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <b style="font-size:13px">AI 扩展词汇</b>
+              <b style="font-size:13px">扩展词汇</b>
               <span class="hint" style="margin:0">B2 / C1 / C2 / 专业词</span>
               <select id="aiVocabLevel" aria-label="生词等级" style="width:auto">
                 ${(window.LD.AIGen ? LD.AIGen.LEVELS : ["A2", "B1", "B2", "C1", "C2"]).map(l => `<option value="${l}" ${l === "B2" ? "selected" : ""}>${l}</option>`).join("")}
@@ -168,7 +168,7 @@
     input.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
   }
 
-  /* AI 扩展 B2/C1/C2/专业词：加入 contentPack.lexicon 后，单词练习会自动纳入队列 */
+  /* 扩展 B2/C1/C2/专业词：加入 contentPack.lexicon 后，单词练习会自动纳入队列 */
   function bindAIVocab(host, ctx) {
     const btn = host.querySelector("#aiVocabGen");
     if (!btn) return;
@@ -188,7 +188,7 @@
       btn.textContent = old;
       if (!r.ok) { out.textContent = r.message || "生成失败"; return; }
       out.innerHTML = `
-        <div style="margin-top:4px">已加入词库，可在「单词练习」队列中复习；标 <span class="tag tag-warn">AI · 未人工审校</span> 的词条尚未经过人工语义复核。</div>
+        <div style="margin-top:4px">已加入词库，可在「单词练习」队列中复习；标 <span class="tag tag-warn">模型 · 未人工审校</span> 的词条尚未经过人工语义复核。</div>
         ${r.items.map(x => `<div class="list-item" style="padding:6px 0">
           <div class="main"><div class="t1"><b class="de">${esc(x.art && x.art !== "-" ? x.art + " " : "")}${esc(x.de)}</b> <span class="tag tag-warn">${esc(x.lvl)} · ${esc(x.domain)}</span></div>
           <div class="t2">${esc(x.zh)}${x.ex ? ` · ${esc(x.ex)}` : ""}</div></div>
@@ -196,7 +196,7 @@
         </div>`).join("")}`;
       out.querySelectorAll("[data-ai-word]").forEach(b => b.onclick = () => {
         const item = window.LD.Store.addWord({
-          de: b.dataset.aiWord, zh: b.dataset.aiZh, ctx: b.dataset.aiCtx, scene: "AI 词汇"
+          de: b.dataset.aiWord, zh: b.dataset.aiZh, ctx: b.dataset.aiCtx, scene: "扩展词汇"
         });
         if (item) { toast(`已收藏「${item.de}」`, "ok"); paintBank(host, ctx); b.disabled = true; b.textContent = "已收藏"; }
       });

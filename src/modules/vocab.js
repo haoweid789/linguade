@@ -133,14 +133,14 @@
         <div id="exitRoundPane"></div>
         <details class="card card-pad vocab-why" style="margin-bottom:14px">
           <summary style="cursor:pointer;font-weight:600;font-size:14px">今天为什么练这 ${queue.length} 个词？</summary>
-          <div class="hint" style="margin-top:10px">内容来源：内置人工编写 <b>${humanAuthored}</b> 条 · 自动结构校验（非人工审校）<b>${aiReviewedCount}</b> 条 · AI 辅助生成未人工审校 <b>${pendingReview}</b> 条。三个数字分开统计，自动校验不会减少待人工审校的数量。</div>
+          <div class="hint" style="margin-top:10px">内容来源：内置人工编写 <b>${humanAuthored}</b> 条 · 自动结构校验（非人工审校）<b>${aiReviewedCount}</b> 条 · 机器辅助生成未人工审校 <b>${pendingReview}</b> 条。三个数字分开统计，自动校验不会减少待人工审校的数量。</div>
           <div class="grid g3" style="margin-top:12px">
             <div class="card card-pad stat"><div class="k">HLR 濒危</div><div class="v">${hlrDue.length}</div><div class="s">回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%</div></div>
             <div class="card card-pad stat"><div class="k">SM-2 到期</div><div class="v">${E().dueList().length}</div><div class="s">已到复习日期</div></div>
             <div class="card card-pad stat"><div class="k">自适应新词</div><div class="v">${queue.filter(q => !q.isDue).length}</div><div class="s">按等级与薄弱项加权</div></div>
           </div>
           ${hlrDue.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${hlrDue.slice(0, 4).map(x => `<span class="tag tag-warn">${x.w} · 回忆 ${x.p}%</span>`).join("")}</div>` : ""}
-          <div class="hint">队列顺序：HLR 濒危词（回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%，最危急优先）→ SM-2 到期词 → 按当前等级与薄弱项加权抽取的新词${examDate && examAdvance > 0 ? `；考试倒排把 ${examAdvance} 个晚于考期的词提前` : ""}。答对会延长半衰期，答错则减半——所以明天的队列会随你今天的表现变化。「AI 辅助释义 · 未人工审校」表示该条释义没有人工语义复核；「自动结构校验 · 未人工审校」表示只通过规则检查；「人工编写 / 校订」才是人工内容。</div>
+          <div class="hint">队列顺序：HLR 濒危词（回忆概率低于 ${Math.round((S().cfg.retention || 0.9) * 100)}%，最危急优先）→ SM-2 到期词 → 按当前等级与薄弱项加权抽取的新词${examDate && examAdvance > 0 ? `；考试倒排把 ${examAdvance} 个晚于考期的词提前` : ""}。答对会延长半衰期，答错则减半——所以明天的队列会随你今天的表现变化。「模型辅助释义 · 未人工审校」表示该条释义没有人工语义复核；「自动结构校验 · 未人工审校」表示只通过规则检查；「人工编写 / 校订」才是人工内容。</div>
           <div class="hint" style="margin-top:6px">词库分布：${levelDistribution()}。等级为学习顺序参考（机器词条按词频估计，非官方 CEFR 认定）。</div>
         </details>
         <div class="grid" style="grid-template-columns:1fr 260px">
@@ -349,7 +349,7 @@
       ? `<div class="hint" style="margin:4px 0 0">词形：${esc(c.formOf)} 的${c.formKind === "participle" ? "过去分词" : "复数"}${c.formKind === "plural" ? " · 原形将单独学习" : c.formKind === "plural-keep" ? " · 原形暂未单独收录" : ""}</div>`
       : "";
     stage.innerHTML = `
-      <div class="vocab-meta" style="color:var(--text-3);font-size:12.5px">${c.lv} · ${posName(c.pos)} ${c.isDue ? `· <span class='tag tag-ok' title="${reason}">复习</span>` : `· <span class='tag' title="${reason}">新词</span>`} ${c.qa === "machine" ? '<span class="tag tag-warn" title="AI 辅助生成，释义与等级未经过人工语义审校">AI 辅助释义 · 未人工审校</span> <button type="button" class="inline-link" data-report-open>欢迎纠错</button>' : c.qa === "ai" ? '<span class="tag" title="通过结构脚本自动校验，并非人工语义审校；仍欢迎纠错">自动结构校验 · 未人工审校</span> <button type="button" class="inline-link" data-report-open>报错</button>' : '<button type="button" class="inline-link" data-report-open title="人工编写 / 校订词条">报错</button>'}${c.reg === "colloquial" ? ' <span class="tag tag-warn" title="口语 / 俚语用法，考试与正式写作不建议使用">口语 · 非正式</span>' : ""}${c.reg === "vulgar" ? ' <span class="tag tag-danger" title="粗俗用语，不会进入新词队列；查词时请谨慎使用">粗俗 · 不建议考试用</span>' : ""}</div>
+      <div class="vocab-meta" style="color:var(--text-3);font-size:12.5px">${c.lv} · ${posName(c.pos)} ${c.isDue ? `· <span class='tag tag-ok' title="${reason}">复习</span>` : `· <span class='tag' title="${reason}">新词</span>`} ${c.qa === "machine" ? '<span class="tag tag-warn" title="机器辅助生成，释义与等级未经过人工语义审校">模型辅助释义 · 未人工审校</span> <button type="button" class="inline-link" data-report-open>欢迎纠错</button>' : c.qa === "ai" ? '<span class="tag" title="通过结构脚本自动校验，并非人工语义审校；仍欢迎纠错">自动结构校验 · 未人工审校</span> <button type="button" class="inline-link" data-report-open>报错</button>' : '<button type="button" class="inline-link" data-report-open title="人工编写 / 校订词条">报错</button>'}${c.reg === "colloquial" ? ' <span class="tag tag-warn" title="口语 / 俚语用法，考试与正式写作不建议使用">口语 · 非正式</span>' : ""}${c.reg === "vulgar" ? ' <span class="tag tag-danger" title="粗俗用语，不会进入新词队列；查词时请谨慎使用">粗俗 · 不建议考试用</span>' : ""}</div>
       ${reportEcho(c.de)}
       <div class="vocab-word" lang="de" style="margin-top:10px">${artHtml}${esc(c.de)}</div>
       <div class="vocab-phon">${phonetic(c.de)}${phonetic(c.de) ? '<span class="phon-note">规则推导音标 · 非词典标音</span>' : ""}</div>
@@ -357,7 +357,7 @@
       ${strengthHtml}
       <div id="reveal" style="display:none;width:100%;max-width:620px">
         <div class="vocab-zh">${esc(c.zh)}</div>
-        ${c.ex ? `<div class="vocab-ex"><div class="de">${esc(c.ex)}</div><div class="zh">${esc(c.exzh || "")}</div></div>` : `<div class="hint" style="margin-top:10px">暂无可靠例句${c.qa === "machine" ? "；AI 例句未通过校验时宁可不显示" : ""}。</div>`}
+        ${c.ex ? `<div class="vocab-ex"><div class="de">${esc(c.ex)}</div><div class="zh">${esc(c.exzh || "")}</div></div>` : `<div class="hint" style="margin-top:10px">暂无可靠例句${c.qa === "machine" ? "；生成例句未通过校验时宁可不显示" : ""}。</div>`}
       </div>
       <div class="vocab-actions">
         <button class="btn" id="flipBtn">显示释义 (空格)</button>

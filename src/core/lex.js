@@ -1,6 +1,6 @@
 /* Lingguang · 轻量查词层
    顺序：词库精确命中 → 规则词形还原（只接受词库命中）→ 直连大模型释义（可选，带缓存）。
-   未命中时不伪造词典释义；UI 会明确标注「AI 释义 · 未人工审校」。 */
+   未命中时不伪造词典释义；UI 会明确标注「模型释义 · 未人工审校」。 */
 (function () {
   const LD = (window.LD = window.LD || {});
   const CACHE_KEY = "lingguang.lexCache.v1";
@@ -88,7 +88,7 @@
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(all)); } catch (e) { /* 配额满时静默 */ }
   }
 
-  /* AI 释义仅在「直连大模型」已配置时启用；后端通道当前没有词典端点。
+  /* 模型释义仅在「直连大模型」已配置时启用；后端通道当前没有词典端点。
      失败/离线返回 null，UI 只展示“词库未收录”，不伪造释义。 */
   function lookupAsync(word) {
     const hit = lookup(word);
