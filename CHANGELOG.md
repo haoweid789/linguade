@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## [未发布] — 视觉通道修复（2026-12-11）
+
+来源：更换视觉服务后管理端「检测连接（含图片）」报 404/400，拍照批改不可用。
+
+- 视觉服务地址纠正为 OpenAI 兼容的 `https://shushutoken.com/v1`：原地址 `/anthropic` 会被系统自动补成 `/anthropic/chat/completions`，返回 404；模型 `gpt-5.6-sol` 实测支持图片输入。
+- 视觉连通性测试图由 1×1 改为 320×200 棋盘格（stdlib 生成，约 925B）：部分中转站会拒绝 1×1 占位图（400 invalid request），会把可用通道误判为失败。
+- 验证：`test_connection("vision")` 返回 ok（reply OK）；demo 账号 `/api/ocr/grade` 200，正确转录 `Ich habe gestern ins Kino gegangen.` 并纠正为 `Ich bin ...`。
+- 说明：上一轮 OpenRouter/NVIDIA 的图片安全筛查 503 属供应商故障；本次改用 shushutoken 视觉通道后已恢复。
+- `deploy/sw.js` 缓存名 `v65` → `v66`，随本批同时上线模型能力表述统一（`cf9bcc2`：界面与文档中的「AI」表述改为「模型 / 生成」，接口名与数据字段不变）；单文件重建字节数见 README。
+
 ## [未发布] — 线上巡检修复（2026-12-10）
 
 来源：2026-12-10 对线上 `https://deutschweg.asia`（提交 `be64652`，SW v64）的功能/视觉/安全/性能巡检；SPEC 记录在工作区 `docs/Spec/`。

@@ -115,7 +115,7 @@ async def test_llm(request: Request, db: AsyncSession = Depends(get_db)):
 
 @router.post("/vision-test")
 async def test_vision(request: Request, db: AsyncSession = Depends(get_db)):
-    """真实调用一次视觉模型（附 1x1 占位图），验证它确实接受 image_url。
+    """真实调用一次视觉模型（附 320×200 占位图），验证它确实接受 image_url。
 
     与 /llm-test 分开：纯文本模型能通过文本连通性测试，却在拍照时失败——
     只有真的送一张图，才能在管理端当场确认「这个模型能看图」。

@@ -1,8 +1,11 @@
 """大模型适配层：OpenAI 兼容 / Azure OpenAI / 自定义完整地址
 带 Redis 结果缓存与超时降级；另提供 SSE 流式生成器。"""
+import base64
 import json
 import re
+import struct
 import time
+import zlib
 
 import httpx
 
@@ -13,9 +16,34 @@ TIMEOUT = 45.0
 STYLES = ("openai", "azure", "custom")
 CHANNELS = ("llm", "vision")
 
-# 1x1 白色 PNG：视觉通道连通性测试用（不引第三方依赖，只为验证模型接受 image_url）
-_TINY_PNG = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8"
-             "z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==")
+
+def _test_image_data_uri(w=320, h=200):
+    """视觉连通性测试图：320×200 棋盘格 PNG（约 1KB）。
+
+    部分中转站会拒绝 1×1 占位图（400 invalid request），必须用真实尺寸
+    才能验证「模型接受 image_url」，避免把可用通道误判为失败。
+    """
+    rows = []
+    for y in range(h):
+        row = bytearray([0])
+        for x in range(w):
+            dark = ((x // 20) + (y // 20)) % 2 == 0
+            row += b"\x28\x3c\x5a" if dark else b"\xeb\xf0\xf8"
+        rows.append(bytes(row))
+    raw = b"".join(rows)
+
+    def chunk(tag, data):
+        body = tag + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+
+    png = (b"\x89PNG\r\n\x1a\n"
+           + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(raw, 9))
+           + chunk(b"IEND", b""))
+    return "data:image/png;base64," + base64.b64encode(png).decode()
+
+
+_TEST_PNG = _test_image_data_uri()
 
 
 def vision_ready() -> bool:
@@ -141,7 +169,7 @@ def _safe_error(e: Exception) -> str:
 async def test_connection(channel: str = "llm") -> dict:
     """真实调用一次模型，返回可诊断结果；不返回密钥与完整 URL。
 
-    channel="vision" 时测视觉通道：发一张 1x1 占位图，验证模型确实接受 image_url，
+    channel="vision" 时测视觉通道：发一张 320×200 占位图，验证模型确实接受 image_url，
     这样「模型不支持图片」能在管理端当场暴露，而不是等到用户拍照失败。
     """
     style, _, _ = build_request(channel)
@@ -156,7 +184,7 @@ async def test_connection(channel: str = "llm") -> dict:
             {"role": "system", "content": "Connection test. Reply with the single word OK."},
             {"role": "user", "content": [
                 {"type": "text", "text": "ping"},
-                {"type": "image_url", "image_url": {"url": _TINY_PNG}},
+                {"type": "image_url", "image_url": {"url": _TEST_PNG}},
             ]},
         ]
     else:
