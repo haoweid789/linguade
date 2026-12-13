@@ -329,5 +329,22 @@
     } catch (e) { return null; }
   }
 
-  LD.Backend = { ready, base, health, healthState, asrState, llmReady, visionState, visionLabel, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, gradeWriting, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
+  /* 学习材料生成（讲解 / 阅读 / 词汇）：管理员服务端模型统一生成；
+     未配置时后端 501，调用方回落浏览器直连或本地规则。 */
+  function generate(messages, opts) {
+    opts = opts || {};
+    const sys = (messages.find(m => m && m.role === "system") || {}).content || "";
+    const user = (messages.find(m => m && m.role === "user") || {}).content || "";
+    return json("/api/ai/generate", {
+      task: opts.task || "aigen",
+      system: String(sys).slice(0, 6000),
+      user: String(user).slice(0, 12000),
+      temperature: opts.temperature != null ? opts.temperature : 0.7
+    }, opts.timeout || 90000).then(j => {
+      if (!j || typeof j.text !== "string" || !j.text.trim()) throw new Error("空响应");
+      return j.text.trim();
+    });
+  }
+
+  LD.Backend = { ready, base, health, healthState, asrState, llmReady, visionState, visionLabel, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, gradeWriting, generate, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
 })();

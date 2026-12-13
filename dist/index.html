@@ -15706,7 +15706,34 @@ window.LD_PATH = [
     }
     return a;
   }
-  function ready() { return !!(LD.LLM && LD.LLM.ready && LD.LLM.ready()); }
+  function backendLLM() {
+    const B = LD.Backend;
+    if (!B || !B.ready || !B.ready()) return false;
+    const st = B.llmReady ? B.llmReady() : null;
+    return st !== false;   // true 或尚未探测：先尝试服务端通道
+  }
+  function ready() { return !!(LD.LLM && LD.LLM.ready && LD.LLM.ready()) || backendLLM(); }
+  function noAiMessage() {
+    const B = LD.Backend;
+    if (B && B.ready && B.ready() && B.llmReady && B.llmReady() === false) {
+      return "服务端尚未配置文本大模型；请联系管理员在「模型配置」中启用，或在本机设置里配置直连模型。";
+    }
+    return "生成需要先在设置中配置大模型；离线时可继续使用本地规则。";
+  }
+  /* 生成通道：后端（管理员配置）→ 浏览器直连 → 抛错（由调用方给出明确提示） */
+  async function chatAI(messages, opts) {
+    opts = opts || {};
+    const B = LD.Backend;
+    if (B && B.ready && B.ready() && B.generate) {
+      try {
+        return await B.generate(messages, opts);
+      } catch (e) {
+        if (!(LD.LLM && LD.LLM.ready && LD.LLM.ready())) throw e;
+      }
+    }
+    if (LD.LLM && LD.LLM.ready && LD.LLM.ready()) return LD.LLM.chat(messages, opts);
+    throw new Error("未配置大模型");
+  }
   function fail(reason, message) { return { ok: false, reason, message }; }
 
   function pack() {
@@ -15776,13 +15803,13 @@ window.LD_PATH = [
   async function generateReading(opts) {
     opts = opts || {};
     const level = LEVELS.includes(opts.level) ? opts.level : "B2";
-    if (!ready()) return fail("no-ai", "自动出题需要先在设置中配置大模型；离线时请使用已有题库。");
+    if (!ready()) return fail("no-ai", noAiMessage());
     const sys = `你是资深德语教师，为准备留德考试的中国学生编写原创阅读理解题。只输出严格 JSON，不要 Markdown：
 {"title":"德语标题","titleZh":"中文标题","theme":"主题","paras":[{"de":"德语段落","zh":"中文翻译"}],"headings":["德语小标题1","德语小标题2"],"headingZh":["中文小标题1","中文小标题2"],"headingAns":[0,1],"tfng":[{"q":"德语陈述","qzh":"中文陈述","a":"richtig|falsch|nicht im Text","why":"中文依据"}],"mcq":[{"q":"德语问题","qzh":"中文问题","opts":["A","B","C"],"a":0,"why":"中文解析"}],"words":[{"de":"词","zh":"中文"}]}
 规则：2 段，每段 2–3 句；语言符合 CEFR ${level}；headings/headingZh/headingAns 数量与段落数一致，headingAns 是段落对应的小标题下标；2 个 tfng、2 个 mcq，每题 3 个选项；words 选 4–6 个关键词；必须原创，不照抄参考句，不编造原文没有的细节；全部用简体中文讲解。`;
     const user = `等级：${level}\n主题：${clean(opts.topic) || "留德生活"}\n参考开放语料（只用于控制词汇与难度，不要照抄）：\n${examplesFor(level, 3)}`;
     try {
-      const txt = await LD.LLM.chat([{ role: "system", content: sys }, { role: "user", content: user }], { temperature: 0.5, timeout: 60000 });
+      const txt = await chatAI([{ role: "system", content: sys }, { role: "user", content: user }], { task: "reading-generate", temperature: 0.5, timeout: 90000 });
       const item = normalizeReading(parse(txt), level, opts.topic);
       const p = pack();
       p.reading = p.reading || [];
@@ -15817,13 +15844,13 @@ window.LD_PATH = [
     opts = opts || {};
     const point = clean(opts.point) || "从句语序";
     const level = LEVELS.includes(opts.level) ? opts.level : "B1";
-    if (!ready()) return fail("no-ai", "讲解需要先在设置中配置大模型；离线时可继续使用本地规则纠错。");
+    if (!ready()) return fail("no-ai", noAiMessage());
     const sys = `你是德语语法老师。只输出严格 JSON：
 {"point":"知识点","level":"A2|B1|B2|C1|C2","explain":"中文讲解（80字内，先规则后例子）","examples":[{"de":"德语例句","zh":"中文"}],"exercises":[{"q":"德语填空或改错题","opts":["A","B","C"],"a":0,"why":"中文解析"}]}
 规则：2–3 个例句；3 道练习，每题 3 个选项；讲解必须准确、面向中国学生；不要照抄参考语料；只输出 JSON。`;
     const user = `知识点：${point}\n等级：${level}\n参考语料（可借鉴话题，不要照抄）：\n${examplesFor(level, 2)}`;
     try {
-      const txt = await LD.LLM.chat([{ role: "system", content: sys }, { role: "user", content: user }], { temperature: 0.35, timeout: 60000 });
+      const txt = await chatAI([{ role: "system", content: sys }, { role: "user", content: user }], { task: "grammar-explain", temperature: 0.35, timeout: 90000 });
       const item = normalizeGrammar(parse(txt), point, level);
       const p = pack();
       p.grammar = p.grammar || [];
@@ -15855,14 +15882,14 @@ window.LD_PATH = [
     const level = LEVELS.includes(opts.level) ? opts.level : "B2";
     const domain = clean(opts.domain) || "留学事务";
     const count = Math.max(3, Math.min(10, Number(opts.count) || 5));
-    if (!ready()) return fail("no-ai", "扩词需要先在设置中配置大模型；离线时请使用已有词库。");
+    if (!ready()) return fail("no-ai", noAiMessage());
     const existing = new Set((window.LD_LEX || []).map(r => String(r[0] || "").toLowerCase()));
     const sys = `你是德语词汇老师，为中国留德学生编写 CEFR 分级词条。只输出严格 JSON：
 {"items":[{"de":"德语词","art":"der|die|das|-","zh":"中文释义(<=15字)","pos":"n|v|adj|adv|prep|conj|pron|num|phr","lvl":"A2|B1|B2|C1|C2","ex":"德语例句(6-16词且含该词)","exzh":"例句中文","domain":"领域"}]}
 规则：词条必须符合指定等级与领域；例句自然、贴近留德学习生活；不要编造不存在的词；只输出 JSON。`;
     const user = `等级：${level}\n领域：${domain}\n数量：${count}\n参考开放语料（不要照抄，只借语感）：\n${examplesFor(level, 3)}`;
     try {
-      const txt = await LD.LLM.chat([{ role: "system", content: sys }, { role: "user", content: user }], { temperature: 0.45, timeout: 60000 });
+      const txt = await chatAI([{ role: "system", content: sys }, { role: "user", content: user }], { task: "vocab-generate", temperature: 0.45, timeout: 90000 });
       const rows = normalizeVocab(parse(txt), level, domain)
         .filter(x => !existing.has(x.de.toLowerCase()))
         .slice(0, count);
@@ -16971,7 +16998,24 @@ window.LD_PATH = [
     } catch (e) { return null; }
   }
 
-  LD.Backend = { ready, base, health, healthState, asrState, llmReady, visionState, visionLabel, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, gradeWriting, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
+  /* 学习材料生成（讲解 / 阅读 / 词汇）：管理员服务端模型统一生成；
+     未配置时后端 501，调用方回落浏览器直连或本地规则。 */
+  function generate(messages, opts) {
+    opts = opts || {};
+    const sys = (messages.find(m => m && m.role === "system") || {}).content || "";
+    const user = (messages.find(m => m && m.role === "user") || {}).content || "";
+    return json("/api/ai/generate", {
+      task: opts.task || "aigen",
+      system: String(sys).slice(0, 6000),
+      user: String(user).slice(0, 12000),
+      temperature: opts.temperature != null ? opts.temperature : 0.7
+    }, opts.timeout || 90000).then(j => {
+      if (!j || typeof j.text !== "string" || !j.text.trim()) throw new Error("空响应");
+      return j.text.trim();
+    });
+  }
+
+  LD.Backend = { ready, base, health, healthState, asrState, llmReady, visionState, visionLabel, probeHealth, contentAutoLoad, listWritingSamples, listListeningAssets, correct, chat, chatStream, translate, interviewEvaluate, gradeWriting, generate, transcribe, ocrGrade, sync, pullSync, phonemeAssess, ktPredict, tts };
 })();
 
 </script>

@@ -51,6 +51,14 @@ class WritingGradeReq(BaseModel):
     text: str = Field(min_length=1, max_length=6000)
 
 
+class GenerateReq(BaseModel):
+    """应用内学习材料生成（讲解 / 阅读 / 词汇）：管理员在服务端统一配置模型。"""
+    task: str = Field(default="aigen", max_length=40)
+    system: str = Field(default="", max_length=6000)
+    user: str = Field(min_length=1, max_length=12000)
+    temperature: float = Field(default=0.7, ge=0, le=1.5)
+
+
 class PhonemeAssessReq(BaseModel):
     """音素级发音评估（3.7.0 可选通道）：默认 rule，配好后走 acoustic"""
     open_id: str = Field(min_length=6, max_length=64)

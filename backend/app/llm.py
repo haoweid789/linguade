@@ -103,15 +103,19 @@ def build_request(channel: str = "llm") -> tuple[str, str, dict]:
 
 
 def _payload(messages: list[dict], temperature: float, stream: bool,
-             channel: str = "llm") -> dict:
+             channel: str = "llm", max_tokens: int | None = None) -> dict:
     _, _, model, _, _ = _channel_cfg(channel)
-    return {"model": model, "messages": messages,
+    body = {"model": model, "messages": messages,
             "temperature": temperature, "stream": stream}
+    if max_tokens:
+        body["max_tokens"] = int(max_tokens)
+    return body
 
 
 async def chat(messages: list[dict], temperature: float = 0.7,
                cache_key: str | None = None, cache_ttl: int = 300,
-               timeout: float | None = None, channel: str = "llm") -> str:
+               timeout: float | None = None, channel: str = "llm",
+               max_tokens: int | None = None) -> str:
     if not channel_ready(channel):
         raise RuntimeError("LLM 未配置：请设置 LINGUANG_LLM_BASE_URL / LINGUANG_LLM_API_KEY")
     if cache_key:
@@ -121,7 +125,7 @@ async def chat(messages: list[dict], temperature: float = 0.7,
     _, url, headers = build_request(channel)
     async with httpx.AsyncClient(timeout=timeout or TIMEOUT) as cli:
         r = await cli.post(url, headers=headers,
-                           json=_payload(messages, temperature, False, channel))
+                           json=_payload(messages, temperature, False, channel, max_tokens))
         r.raise_for_status()
         txt = r.json()["choices"][0]["message"]["content"].strip()
     if cache_key:

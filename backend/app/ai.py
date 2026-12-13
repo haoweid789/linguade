@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from . import cache, llm, asr
 from .config import settings
-from .schemas import ChatTurn, CorrectReq, InterviewEvalReq, TranslateReq, WritingGradeReq
+from .schemas import ChatTurn, CorrectReq, GenerateReq, InterviewEvalReq, TranslateReq, WritingGradeReq
 from .errors import http_detail, public_detail
 from .quotas import ai_quota_guard
 
@@ -32,6 +32,10 @@ WRITING_SYS_PROMPT = (
     "要求：pointVerdicts 必须覆盖题目给出的每个评分要点；只判断语义是否完成，不要因出现某个词就判 done；"
     "否定/跑题/自相矛盾要判 partial 或 missing。"
 )
+
+# AIGen（讲解 / 阅读 / 词汇）服务端生成：任务白名单 + 固定前缀，避免把接口当通用模型代理
+GEN_TASKS = ("grammar-explain", "reading-generate", "vocab-generate", "aigen")
+GEN_SYS_PREFIX = "你在灵光 Lingguang 德语学习应用内生成学习材料；只输出用户要求的 JSON，不输出其它内容。"
 
 
 @router.post("/ping")
@@ -160,6 +164,28 @@ async def interview_evaluate(req: InterviewEvalReq):
         return parsed if isinstance(parsed, dict) else {"total": 0}
     except Exception as e:
         raise HTTPException(*http_detail(e, "面试评估失败", 502))
+
+
+@router.post("/generate")
+async def generate(req: GenerateReq):
+    """应用内学习材料生成（讲解 / 阅读 / 词汇）：用管理员在服务端配置的文本大模型。
+
+    只接受应用内生成任务；未配置模型时 501，由前端回落浏览器直连或本地规则。
+    """
+    if not settings.llm_base_url:
+        raise HTTPException(501, "后端未配置大模型，请在设置中配置或使用本地规则")
+    if req.task not in GEN_TASKS:
+        raise HTTPException(400, "不支持的任务类型")
+    sys_prompt = GEN_SYS_PREFIX + (("\n" + req.system.strip()) if req.system.strip() else "")
+    messages = [{"role": "system", "content": sys_prompt},
+                {"role": "user", "content": req.user}]
+    try:
+        txt = await llm.chat(messages, temperature=req.temperature, cache_key=None, timeout=90, max_tokens=4000)
+        if not (txt and txt.strip()):
+            raise RuntimeError("模型未返回内容")
+        return {"text": txt.strip(), "source": "llm", "task": req.task}
+    except Exception as e:
+        raise HTTPException(*http_detail(e, "生成失败", 502))
 
 
 @router.post("/writing/grade")
