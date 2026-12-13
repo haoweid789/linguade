@@ -450,11 +450,11 @@ table.tbl th{color:var(--text-3);font-weight:500;font-size:12px}
 table.tbl tr:hover td{background:var(--panel-2)}
 
 /* 答题选项 */
-#opts>.list-item,#mxOpts>.list-item{min-height:50px;padding:10px 16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);
+#opts>.list-item,#mxOpts>.list-item,#plOpts>.list-item{min-height:50px;padding:10px 16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);
   transition:border-color var(--dur-1),background var(--dur-1),transform var(--dur-1),box-shadow var(--dur-1)}
-#opts>.list-item:hover,#mxOpts>.list-item:hover{border-color:var(--brand);background:var(--brand-soft);transform:translateX(2px)}
-#opts>.list-item:active,#mxOpts>.list-item:active{transform:scale(.99)}
-#opts>.list-item .t1,#mxOpts>.list-item .t1{font-size:14px;font-weight:500}
+#opts>.list-item:hover,#mxOpts>.list-item:hover,#plOpts>.list-item:hover{border-color:var(--brand);background:var(--brand-soft);transform:translateX(2px)}
+#opts>.list-item:active,#mxOpts>.list-item:active,#plOpts>.list-item:active{transform:scale(.99)}
+#opts>.list-item .t1,#mxOpts>.list-item .t1,#plOpts>.list-item .t1{font-size:14px;font-weight:500}
 .list-item.active{background:var(--brand-soft);border-color:var(--brand)!important}
 
 /* ---------- 面试 ---------- */
@@ -830,7 +830,7 @@ table.tbl tr:hover td{background:var(--panel-2)}
 .nav-home i{font-style:normal;width:18px;display:grid;place-items:center}
 .brand{cursor:pointer;border-radius:8px;outline-offset:2px}
 .brand:focus-visible{outline:2px solid var(--brand)}
-#opts>.list-item,#mxOpts>.list-item{font:inherit;text-align:left;width:100%}
+#opts>.list-item,#mxOpts>.list-item,#plOpts>.list-item{font:inherit;text-align:left;width:100%}
 
 /* 手机与平板：主要操作的可点面积不低于 40px（WCAG 2.5.5 的宽松版） */
 @media(max-width:680px){
