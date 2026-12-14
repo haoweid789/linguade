@@ -27,7 +27,8 @@ _mem_bytes = 0
 _client = None
 
 if settings.redis_url and aioredis:
-    _client = aioredis.from_url(settings.redis_url, decode_responses=True)
+    # 华为云 DCS Redis 5.0 不支持 RESP3 的 HELLO 握手，固定使用 RESP2。
+    _client = aioredis.from_url(settings.redis_url, decode_responses=True, protocol=2)
 
 TTL_DEFAULT = 600
 

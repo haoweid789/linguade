@@ -101,6 +101,13 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
+  /* 题号哈希：让每道题获得不同但可复现的选项顺序 */
+  function hashText(text) {
+    let h = 2166136261;
+    const s = String(text || "");
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
   function newSeed() {
     try {
       const buf = new Uint32Array(1);
@@ -145,7 +152,7 @@
   /* 每次答题的选项顺序由种子打乱（同一会话刷新后不变；记录里存原始下标） */
   function optionOrder(seed, q) {
     if (!q || q.kind === "token") return null;
-    const rnd = mulberry32((seed ^ 0x9E3779B9) >>> 0);
+    const rnd = mulberry32((seed ^ hashText(q.id) ^ 0x9E3779B9) >>> 0);
     const idx = q.opts.map((_, i) => i);
     for (let i = idx.length - 1; i > 0; i--) {
       const j = Math.floor(rnd() * (i + 1));

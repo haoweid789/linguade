@@ -116,7 +116,8 @@
     ["A1", "A2", "B1", "B2", "C1"].forEach(lv => {
       const same = items.filter(x => x.lv === lv);
       shuffle(same, rng).slice(0, GRAMMAR_PER_LEVEL).forEach(x => {
-        out.push({ lv, point: x.point || "", q: x.q, opts: x.opts.slice(), a: x.a, why: x.why || "" });
+        const opts = shuffle(x.opts.slice(), rng);
+        out.push({ lv, point: x.point || "", q: x.q, opts, a: opts.indexOf(x.opts[x.a]), why: x.why || "" });
       });
     });
     return out;

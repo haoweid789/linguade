@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import llm
+from . import asr
 from .config import settings
 from .hwcloud import ocr_ready
 from .models import AppSetting
@@ -17,8 +18,9 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 EDITABLE = ("llm_base_url", "llm_api_key", "llm_model", "llm_api_style", "llm_api_version",
             "vision_base_url", "vision_api_key", "vision_model", "vision_api_style", "vision_api_version",
             "asr_base_url", "asr_api_key",
-            "ocr_base_url", "ocr_project_id", "ocr_ak", "ocr_sk")
+            "ocr_base_url", "ocr_project_id", "ocr_ak", "ocr_sk", "ocr_enabled")
 SECRETS = ("llm_api_key", "vision_api_key", "asr_api_key", "ocr_ak", "ocr_sk")
+BOOL_KEYS = ("ocr_enabled",)
 
 
 async def get_db():
@@ -38,7 +40,7 @@ def _active() -> dict:
         "llm": bool(settings.llm_base_url and settings.llm_api_key),
         "llm_style": settings.llm_api_style,
         "vision": llm.channel_ready("vision"),
-        "asr": bool(settings.asr_base_url),
+        "asr": asr.available(),
         "ocr_hw": ocr_ready(),
     }
 
@@ -48,7 +50,10 @@ async def apply_saved_settings(db: AsyncSession) -> None:
     rows = (await db.execute(select(AppSetting))).scalars().all()
     for row in rows:
         if row.key in EDITABLE:
-            setattr(settings, row.key, row.value)
+            value = row.value
+            if row.key in BOOL_KEYS:
+                value = str(value).strip().lower() in ("1", "true", "yes", "on")
+            setattr(settings, row.key, value)
 
 
 @router.get("/settings")
@@ -74,6 +79,7 @@ async def read_settings(request: Request, db: AsyncSession = Depends(get_db)):
         "ocr_project_id": settings.ocr_project_id,
         "ocr_ak": _mask(settings.ocr_ak),
         "ocr_sk": _mask(settings.ocr_sk),
+        "ocr_enabled": settings.ocr_enabled,
         "ocr_keys_set": bool(settings.ocr_ak and settings.ocr_sk),
         "active": _active(),
     }

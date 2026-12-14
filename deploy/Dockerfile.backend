@@ -13,6 +13,13 @@ ENV PIP_TRUSTED_HOST=mirrors.aliyun.com
 COPY deploy/requirements.lock ./requirements.lock
 RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
+# 华为云 OCR 官方 SDK（可选通道；官方签名实现，避免自研签名兼容问题）
+RUN pip install --no-cache-dir huaweicloudsdkcore==3.1.226 huaweicloudsdkocr==3.1.226
+
+# 本机德语离线 ASR：Vosk 轻量模型 + imageio-ffmpeg 自带静态 ffmpeg
+# （python:slim 默认没有 ffmpeg；apt 在部分网络下极慢，改用 PyPI wheel 内的静态二进制）
+RUN pip install --no-cache-dir vosk==0.3.45 imageio-ffmpeg==0.5.1
+
 COPY backend/ ./backend/
 
 # M5：以非 root 运行，容器被攻破后攻击者不是容器内 root

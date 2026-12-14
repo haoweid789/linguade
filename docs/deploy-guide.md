@@ -100,6 +100,11 @@ python ..\auto-deploy-repo\scripts\auto_deploy.py --repo . --app-name lingguang 
   --env LINGUANG_ASR_BASE_URL="<昇腾 Whisper 推理服务地址>"
 ```
 
+**德语语音识别本机兜底（推荐）**：若暂时没有昇腾 Whisper 服务，部署后在 ECS 执行
+`sh deploy/fetch-asr-model.sh` 下载约 46 MB 的 Vosk 德语模型，再重建 backend：
+`docker compose -f docker-compose.yml -f docker-compose.https.yml up -d backend`。
+此时 `/api/health` 的 `asr` 应为 `true`，浏览器不再依赖不可用的 Google 语音识别。
+
 **可选增强通道（3.7.0）**：音素评估与知识追踪**默认走零依赖本地实现**（`rule` / `bkt`），
 不配置任何外部服务也完全可用。若已有「声学发音评估」或「深度知识追踪」推理服务，可切换为外部通道：
 

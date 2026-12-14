@@ -13,6 +13,7 @@ from . import hwcloud
 from . import kt as kt_mod
 from . import llm as llm_mod
 from . import phoneme as phoneme_mod
+from . import asr as asr_mod
 from .admin import apply_saved_settings
 from .admin import router as admin_router
 from .ai import router as ai_router
@@ -164,7 +165,7 @@ async def health():
         "redis": bool(settings.redis_url),
         "llm": llm_on,
         "vision": vision_on,
-        "asr": bool(settings.asr_base_url),
+        "asr": asr_mod.available(),
         "ocr": bool(huawei_on or vision_on),
         "ocr_huawei": huawei_on,
         "ocr_fallback": bool(llm_on and not vision_on),

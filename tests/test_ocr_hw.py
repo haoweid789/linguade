@@ -40,6 +40,7 @@ def _configure_hw(monkeypatch):
     monkeypatch.setattr(settings, "ocr_project_id", "proj-1", raising=False)
     monkeypatch.setattr(settings, "ocr_ak", "ak-test", raising=False)
     monkeypatch.setattr(settings, "ocr_sk", "sk-test", raising=False)
+    monkeypatch.setattr(settings, "ocr_enabled", True, raising=False)
 
 
 def test_recognize_parses_lines(monkeypatch):

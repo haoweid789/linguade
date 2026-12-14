@@ -113,9 +113,9 @@ def consume_ai_quota(key: str, daily_limit: int, minute_limit: int) -> tuple[boo
     with _ai_lock:
         calls = [t for t in _ai_calls.get(key, []) if now - t < _AI_DAY]
         if len(calls) >= daily_limit:
-            return False, f"AI 调用已达上限（{daily_limit} 次/24 小时），请稍后再试"
+            return False, f"模型调用已达上限（{daily_limit} 次/24 小时），请稍后再试"
         if sum(1 for t in calls if now - t < _AI_MINUTE) >= minute_limit:
-            return False, f"AI 请求过于频繁（{minute_limit} 次/分钟），请稍后再试"
+            return False, f"模型请求过于频繁（{minute_limit} 次/分钟），请稍后再试"
         calls.append(now)
         _ai_calls[key] = calls
         if len(_ai_calls) > 2048:

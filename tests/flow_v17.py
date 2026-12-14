@@ -114,7 +114,7 @@ def test_reading_ai_button_explains_missing_llm(page):
     page.locator("#aiReadGen").click()
     page.wait_for_timeout(400)
     text = page.locator("#aiReadOut").inner_text()
-    assert "大模型" in text and "题库" in text
+    assert "大模型" in text and "本地规则" in text
     assert page.evaluate("() => (window.LD.Store.s.contentPack || {}).reading || []") == []
 
 

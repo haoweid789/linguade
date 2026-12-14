@@ -51,11 +51,16 @@ class Settings(BaseSettings):
     # 语音：自建 Whisper 推理服务（德语唯一可用通道）；访问 Key 可选
     asr_base_url: str = ""
     asr_api_key: str = ""
+    # 本机离线 ASR 兜底：Vosk 德语模型目录（Compose 挂载 /models/vosk-de）。
+    # 未配置 asr_base_url 时，后端直接在本机转写，避免浏览器 SpeechRecognition 依赖 Google 服务不可用。
+    asr_local_model: str = ""
     # 华为云 OCR（手写识别，可选前置通道）：AK/SK + Project ID + 区域 Endpoint
     ocr_base_url: str = ""
     ocr_project_id: str = ""
     ocr_ak: str = ""
     ocr_sk: str = ""
+    # OCR 通道总开关：0=默认走 MaaS 视觉；填好上面四项后改 1 即启用华为云 OCR
+    ocr_enabled: bool = False
     # TTS 发音合成（可选通道）：off（默认，前端回落浏览器 TTS）/ siliconflow（语言 API Key，
     # 德语可用）/ hwcloud（SIS RunTts，复用 OCR 的账号级 AK/SK，官方音色表仅中英文）/
     # voxcpm（自建 vLLM-Omni / Nano-vLLM 的 OpenBMB VoxCPM2，零商业凭据；失败走 501）
@@ -97,7 +102,7 @@ class Settings(BaseSettings):
     trusted_proxies: str = ""
     # 仅本地开发/e2e 显式开启；生产空库也不得匿名访问业务接口。
     allow_anonymous_sync: bool = False
-    # AI 配额：按账号滚动 24 小时 / 每分钟；单进程内存计数
+    # 模型配额：按账号滚动 24 小时 / 每分钟；单进程内存计数
     ai_daily_limit: int = 200
     ai_minute_limit: int = 12
 

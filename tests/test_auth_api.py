@@ -110,6 +110,7 @@ async def _flow():
             "ocr_base_url": "https://ocr.cn-north-4.myhuaweicloud.com",
             "ocr_project_id": "proj-1234",
             "ocr_ak": "AKTEST1234", "ocr_sk": "SKTEST5678",
+            "ocr_enabled": True,
             "asr_base_url": "http://127.0.0.1:9/v1/asr", "asr_api_key": "asr-key-0001"})
         assert r.status_code == 200 and r.json()["active"]["ocr_hw"] is True
 

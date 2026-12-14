@@ -18,6 +18,8 @@ services:
       # 昇腾 AI 云服务上的 Whisper 推理服务（德语语音）
       - LINGUANG_ASR_BASE_URL=${LINGUANG_ASR_BASE_URL:-}
       - LINGUANG_ASR_API_KEY=${LINGUANG_ASR_API_KEY:-}
+      # 本机 Vosk 德语离线 ASR（无需外部服务；模型由 deploy/fetch-asr-model.sh 下载并挂载）
+      - LINGUANG_ASR_LOCAL_MODEL=${LINGUANG_ASR_LOCAL_MODEL:-/models/vosk-de}
       # 华为云 OCR 手写识别（可选前置通道，失败回落视觉大模型）
       - LINGUANG_OCR_BASE_URL=${LINGUANG_OCR_BASE_URL:-}
       - LINGUANG_OCR_PROJECT_ID=${LINGUANG_OCR_PROJECT_ID:-}
@@ -68,12 +70,14 @@ services:
     volumes:
       # SQLite 落宿主 ./data，容器重建不丢学习数据
       - ./data:/data
+      # Vosk 德语模型：只读挂载，避免容器重建重复下载
+      - ./models:/models:ro
     restart: unless-stopped
     # M5：资源限制 + 禁提权，防止 OOM 拖垮宿主 / 攻击者从容器提权
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 1G
           cpus: "1.0"
     security_opt:
       - no-new-privileges:true

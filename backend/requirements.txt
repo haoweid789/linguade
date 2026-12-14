@@ -10,3 +10,6 @@ pydantic-settings==2.16.1
 redis==8.1.0
 httpx==0.28.1
 python-multipart==0.0.32
+# 华为云 OCR 官方 SDK（仅 OCR 可选通道使用；失败仍回落视觉大模型）
+huaweicloudsdkcore==3.1.226
+huaweicloudsdkocr==3.1.226

@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [未发布] — 本机语音转写、华为云 OCR SDK 与 IP 直连部署（2026-12-14）
+
+- 语音转写新增本机 Vosk 德语模型通道（`ASR_LOCAL_MODEL`）：浏览器录音由后端 ffmpeg 转 16kHz 单声道 PCM 后本地识别，不依赖公网 SpeechRecognition；外部 Whisper 仍为可选通道。
+- 华为云 OCR 改走官方 SDK（`huaweicloudsdkocr`），SDK 不可用时回落原有 httpx 调用，再回落视觉大模型。
+- 新增 IP 直连 HTTPS 部署：`docker-compose.https.yml`、`deploy/nginx.ip.conf`、`deploy/fetch-asr-model.sh`；证书脚本的域名与邮箱默认值改为环境变量，仓库内不内置真实地址。
+- 词库与内容清单同步更新；分级测评暗色选项后续微调。
+- 口径统一：后端提示语与注释中的模型能力表述统一为「模型」，与前端、文档保持一致。
+
 ## [未发布] — 知识点讲解接通服务端模型（2026-12-13）
 
 来源：用户反馈「知识点讲解」提示需要先配置大模型，但管理员已在服务端配置。

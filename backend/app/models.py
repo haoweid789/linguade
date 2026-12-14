@@ -253,23 +253,25 @@ _ADD_COLUMNS = [
 
 
 def _migrate(conn):
-    """轻量迁移：给已存在的表补列。SQLite 用 PRAGMA 探列；其它后端退回 ADD COLUMN IF NOT EXISTS。"""
+    """轻量迁移：给已存在的表补列。SQLite 用 PRAGMA 探列；其它后端用 ADD COLUMN IF NOT EXISTS。"""
+    is_sqlite = conn.dialect.name == "sqlite"
     for table, cols in _ADD_COLUMNS:
-        try:
-            rows = conn.exec_driver_sql(f"PRAGMA table_info({table})").fetchall()
-        except Exception:
-            rows = []
-        if rows:
-            existing = {r[1] for r in rows}
-            for name, decl in cols:
-                if name in existing:
-                    continue
-                try:
-                    conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
-                except Exception:
-                    pass
-            continue
-        # PRAGMA 不可用（非 SQLite）：逐个尝试幂等写法
+        if is_sqlite:
+            try:
+                rows = conn.exec_driver_sql(f"PRAGMA table_info({table})").fetchall()
+            except Exception:
+                rows = []
+            if rows:
+                existing = {r[1] for r in rows}
+                for name, decl in cols:
+                    if name in existing:
+                        continue
+                    try:
+                        conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+                    except Exception:
+                        pass
+                continue
+        # 非 SQLite（或 SQLite 无表信息）：使用 PostgreSQL 支持的幂等写法
         for name, decl in cols:
             try:
                 conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {name} {decl}")
@@ -285,6 +287,8 @@ def _migrate(conn):
 
 
 async def init_db():
+    # 建表与轻量迁移分开事务：PostgreSQL 上迁移语句失败不会回滚已建的表。
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    async with engine.begin() as conn:
         await conn.run_sync(_migrate)
